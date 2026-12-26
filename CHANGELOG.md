@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- The channel header no longer has star and pin icons. "Star channel" / "Unstar channel" ("Star direct message" in a DM) and "Pinned messages", with the pin count when there are pins, are now items in the channel's ⋮ menu and do what the icons did. On a phone they stay in the channel details. No migration. (PCORE-733)
+
 ## [0.1.21] - 2026-12-26
 
 Closes the gaps in Parletto on a phone: a Search button in channel, DM and thread headers that searches inside that conversation; a long press on a reaction to see who reacted, with quick reactions from your recent emoji on the phone sheet and the desktop hover bar; an image viewer that swipes between a message's images with pinch and double-tap zoom and an "n of m" counter; channel details (About, Members, Pinned, Files) from the channel's name, so a phone header is just the name and Search; and `*bold*`, `_italic_`, `~strike~` and `` `code` `` formatted as you type. Then a time format setting in Settings → Appearance: Auto (the device's language and region), 12-hour or 24-hour, for every time in the app. Upgrading from v0.1.20 runs two migrations, both one new column on `users` with no backfill: `users.recent_emoji` (`NOT NULL`, default `[]`, so existing people start with no recent emoji) and `users.time_format` (nullable, null is Auto). Both are quick. The channel JSON gains `member_count`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0120--v0121).
