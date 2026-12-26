@@ -23,7 +23,11 @@ import {
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
-import { useOrganizationRole, useChannels } from "../../lib/hooks";
+import {
+  useOrganizationRole,
+  useChannels,
+  useDirectMessages,
+} from "../../lib/hooks";
 import { useReadMarker } from "../../lib/hooks/useReadMarker";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
@@ -53,6 +57,7 @@ import { ApiError } from "../../lib/api";
 import type {
   Channel,
   ChannelBookmark,
+  ChannelWithMembership,
   NotificationLevel,
 } from "../../types";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
@@ -161,7 +166,26 @@ const ChannelShowPageContent: React.FC = () => {
 
   // After a failed refetch react-query keeps the old data, so check the error
   const channelNotFound = isNotFoundError(channelError);
-  const channel = channelNotFound ? undefined : channelData?.channel;
+  const loadedChannel = channelNotFound ? undefined : channelData?.channel;
+
+  // Get channels list to find General channel
+  const { data: channels = [] } = useChannels();
+  const { data: directMessages = [] } = useDirectMessages();
+
+  // While the channel loads, the header and the composer show from its
+  // sidebar entry (the user is a member of everything listed there), and
+  // only the messages wait (PCORE-732). A channel the sidebar doesn't have
+  // (a link to another organization's, or a public one not joined) waits
+  // for the channel itself.
+  const listedChannel = isLoading
+    ? [...channels, ...directMessages].find(
+        (c) =>
+          c.id === channelId &&
+          (!organizationId || c.organization_id === Number(organizationId))
+      )
+    : undefined;
+  const channel: ChannelWithMembership | undefined =
+    loadedChannel ?? (listedChannel && { ...listedChannel, is_member: true });
   const notificationLevel: NotificationLevel =
     channel?.membership?.notification_level ??
     (channel?.membership?.muted ? "muted" : "all");
@@ -174,9 +198,6 @@ const ChannelShowPageContent: React.FC = () => {
   useEffect(() => {
     setPinPlace?.(isDirectMessage ? "conversation" : "channel");
   }, [setPinPlace, isDirectMessage]);
-
-  // Get channels list to find General channel
-  const { data: channels = [] } = useChannels();
 
   // A channel in another of the user's organizations (a link or
   // notification from another tab or device): go there once (PCORE-610)
@@ -271,8 +292,9 @@ const ChannelShowPageContent: React.FC = () => {
   // organization, so switching back here opens it again (PCORE-619).
   // Not a preview of a public channel the user hasn't joined.
   const visitedChannelId =
-    channel?.is_member && channel.organization_id === Number(organizationId)
-      ? channel.id
+    loadedChannel?.is_member &&
+    loadedChannel.organization_id === Number(organizationId)
+      ? loadedChannel.id
       : null;
   useEffect(() => {
     if (!visitedChannelId) return;
@@ -486,7 +508,7 @@ const ChannelShowPageContent: React.FC = () => {
   // for the "New messages" divider
   const readMarker = useReadMarker(
     channelId,
-    channel,
+    loadedChannel,
     channelUpdatedAt,
     markAsRead
   );
@@ -502,7 +524,7 @@ const ChannelShowPageContent: React.FC = () => {
   const memberOnly = <T,>(action: T) => (previewing ? undefined : action);
 
   // Also while going to the channel's own organization
-  if (isLoading || otherOrganizationPath) {
+  if ((isLoading && !channel) || otherOrganizationPath) {
     return <LoadingSpinner text="Loading channel..." fullScreen />;
   }
 
@@ -786,7 +808,11 @@ const ChannelShowPageContent: React.FC = () => {
                 setSearchOverlayQuery(searchInConversationQuery(channel))
               }
               lastReadAt={readMarker.lastReadAt}
-              readStateReady={readMarker.ready}
+              // The list waits for the read state, as the channel may still be
+              // loading; if that fails it opens on the newest messages
+              readStateReady={
+                readMarker.ready || (!!channelError && !channelNotFound)
+              }
               // DMs keep the plain empty state
               intro={
                 channel.kind === "direct_message" ? undefined : (

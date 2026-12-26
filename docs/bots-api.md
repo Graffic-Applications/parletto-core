@@ -202,7 +202,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. Its `members` lists the others in it (`id`, `name`, `bot`), and `system_dm` is `true` only for Parletto's welcome DM. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`.
 
 ### Read one channel
 

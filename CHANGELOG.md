@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - The channel header no longer has star and pin icons. "Star channel" / "Unstar channel" ("Star direct message" in a DM) and "Pinned messages", with the pin count when there are pins, are now items in the channel's ⋮ menu and do what the icons did. On a phone they stay in the channel details. No migration. (PCORE-733)
+- Opening a channel or DM no longer blanks the whole page with "Loading channel...". The header and the composer show at once from the sidebar's entry, and only the messages pane says "Loading messages..." until they arrive. The channel and its messages now load at the same time instead of one after the other. You can type and send straight away, and the composer stays the same one when the channel finishes loading, so nothing typed is lost. The messages still open at the "New messages" divider or at the bottom, without a jump. A channel that isn't in the sidebar (a link to a public channel you haven't joined, or to another organization's) still loads as before. The DM list (`GET /api/v1/channels/direct_messages`) now carries each DM's `members` (id, name, bot) and `system_dm`, so a DM's header and Parletto's read-only welcome DM are right from the start. No migration. (PCORE-732)
 
 ## [0.1.21] - 2026-12-26
 
