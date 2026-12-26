@@ -142,7 +142,9 @@ export const UserSettingsPage: React.FC = () => {
                   href={reportProblemUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-gray-500 underline hover:text-gray-900"
+                  // On a phone a 44px tall tap area, over the version line
+                  // above and the footer's padding below
+                  className="relative text-gray-500 underline hover:text-gray-900 after:absolute after:-inset-y-4 after:inset-x-0 md:after:hidden"
                 >
                   Report a problem
                 </a>

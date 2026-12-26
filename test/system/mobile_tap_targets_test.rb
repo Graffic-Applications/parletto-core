@@ -174,6 +174,48 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_equal [ [ 24, 24 ] ], element_sizes("button[aria-label='Dismiss Get started']")
   end
 
+  # PCORE-791
+  test "long-press sheet Close, its emoji picker Close and Report a problem are 44px on a 390px phone" do
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Tap root text"
+    assert_selector "main", style: { transform: "none" }
+
+    long_press(*center_of("article[data-message-id='#{@root.id}'] .prose div"))
+    sheet = "[role='dialog'][aria-modal='true']"
+    # Wait for the sheet to finish sliding up, so taps land on its buttons
+    sheet_el = find("#{sheet}[style*='translateY(0']")
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet_el).zero?
+    end
+    assert_tap_targets("#{sheet} button[aria-label='Close']")
+    # The header keeps its height: its two lines, pb-2 and the border
+    text_height = element_sizes("#{sheet} div:has(> h3 + p)").first.last
+    assert_equal text_height + 9, element_sizes("#{sheet} div:has(> div > h3 + p)").first.last
+
+    # A finger tap, as a mouse click right after a long press is swallowed
+    tap_at(*center_of("#{sheet} button[aria-label='More reactions']"))
+    assert_selector "h3", text: "Choose emoji"
+    picker_header = "div:has(> h3 + button[aria-label='Close'])"
+    assert_tap_targets("#{picker_header} > button")
+    # py-3 around the 28px title and the border, as before
+    assert_equal 53, element_sizes(picker_header).first.last
+
+    visit user_settings_path
+    link = "a[href*='bug_report']"
+    assert_selector link, text: "Report a problem"
+    # A 14px tall link whose ::after spreads the hit area 16px up and down
+    assert_hit_area(link)
+  end
+
+  test "Report a problem keeps its size on desktop" do
+    visit user_settings_path
+    link = "a[href*='bug_report']"
+    assert_selector link, text: "Report a problem"
+    assert_operator element_sizes(link).first.last, :<, 20
+    assert_equal "none", page.evaluate_script("getComputedStyle(document.querySelector(arguments[0]), '::after').display", link)
+  end
+
   # The pills share a flex-wrap row with the 44px thread reply row
   test "reaction pills are 44px on a 390px phone and wrap inside the message column" do
     add_reactions
@@ -282,6 +324,26 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
+  end
+
+  def center_of(selector)
+    page.evaluate_script(<<~JS, selector)
+      (() => {
+        const r = document.querySelector(arguments[0]).getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      })()
+    JS
+  end
+
+  def long_press(x, y)
+    cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x: x, y: y } ])
+    sleep 0.7 # past useLongPress's 500ms
+    cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
+  end
+
+  def tap_at(x, y)
+    cdp("Input.dispatchTouchEvent", type: "touchStart", touchPoints: [ { x: x, y: y } ])
+    cdp("Input.dispatchTouchEvent", type: "touchEnd", touchPoints: [])
   end
 
   def emulate_phone
