@@ -13,6 +13,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Phone: your settings list no longer shows "About Me" highlighted as if it were open. On a phone the list is a page of its own, so no row is highlighted, as in Slack. On the computer, About Me stays highlighted while it is open beside the list. No migration; the apps need no new build. (PCORE-799)
 - Phone: the full-screen thread panel no longer has a thin grey line down its left edge, and its content now starts at the screen's edge instead of 1px in. The computer keeps the border between the channel and the thread. No migration; the apps need no new build. (PCORE-794)
 - Phone: the Activity, People and Files headers no longer have a tall empty band above the back arrow and title. They were about 92px tall; they now have the channel header's padding, so Activity's header is as tall as a channel's (57px) and People's search and the Files filters sit right under the title, leaving more of the screen for the list. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-796)
+- Phone: on Notifications settings → Notification schedule, "from [time] to [time]" stays on one line on a 360px screen, the two times sharing the width. Before, the second time wrapped onto a line of its own. On a narrow screen the time fields drop the desktop clock icon (a tap on a phone opens its own time picker); the computer layout is unchanged. No migration; the apps need no new build. (PCORE-793)
 
 ## [0.1.29] - 2026-12-26
 

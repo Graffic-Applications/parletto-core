@@ -40,6 +40,41 @@ class MobileSettingsFieldsTest < ApplicationSystemTestCase
     assert_equal "14px", font_size("input[aria-label='Search people, channels and messages']")
   end
 
+  # PCORE-793: with 16px time fields the second time wrapped onto its own line
+  test "the notification schedule's from–to row stays on one line on a phone" do
+    [ 360, 390 ].each do |width|
+      emulate_phone(width: width)
+      visit "/user/settings/notifications"
+      assert_selector "#notification_schedule_end"
+
+      layout = page.evaluate_script(<<~JS)
+        (() => {
+          const section = document.querySelector("section[aria-labelledby='notification-schedule-heading']");
+          const content = section.getBoundingClientRect().right - parseFloat(getComputedStyle(section).paddingRight);
+          const parts = ["label[for='notification_schedule_start']", "#notification_schedule_start",
+                         "label[for='notification_schedule_end']", "#notification_schedule_end"]
+            .map((selector) => document.querySelector(selector).getBoundingClientRect());
+          const middles = parts.map((box) => Math.round(box.top + box.height / 2));
+          // Narrower than its own text, a time field cuts "AM" off
+          const clipped = ["#notification_schedule_start", "#notification_schedule_end"].filter((selector) => {
+            const field = document.querySelector(selector);
+            const width = field.getBoundingClientRect().width;
+            field.style.width = "min-content";
+            field.style.flex = "none";
+            const needed = field.getBoundingClientRect().width;
+            field.style.width = field.style.flex = "";
+            return needed > width + 0.5;
+          });
+          return { middles, overflow: Math.round(parts[3].right - content), clipped };
+        })()
+      JS
+      assert_operator layout["middles"].max - layout["middles"].min, :<=, 2,
+                      "at #{width}px the from–to row wraps: #{layout['middles'].inspect}"
+      assert_operator layout["overflow"], :<=, 0, "at #{width}px the end time sticks out by #{layout['overflow']}px"
+      assert_empty layout["clipped"], "at #{width}px the time is cut off"
+    end
+  end
+
   test "a field focused on About Me clears the sticky Save bar on a phone" do
     # Short enough that the form scrolls under the bar
     emulate_phone(height: 700)
@@ -69,10 +104,10 @@ class MobileSettingsFieldsTest < ApplicationSystemTestCase
     page.driver.browser.execute_cdp(command, **params)
   end
 
-  def emulate_phone(height: 844)
+  def emulate_phone(width: 390, height: 844)
     cdp("Emulation.setUserAgentOverride", userAgent: IPHONE_UA)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
-    cdp("Emulation.setDeviceMetricsOverride", width: 390, height: height, deviceScaleFactor: 3, mobile: true)
+    cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 3, mobile: true)
   end
 
   def font_size(selector)
