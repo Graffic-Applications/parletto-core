@@ -61,14 +61,18 @@ describe("MessageBottomSheet accessibility", () => {
     jest.useRealTimers();
   });
 
-  it("is a modal dialog labelled by its Message options heading", () => {
+  it("is a modal dialog labelled as the options for the pressed message", () => {
     render(true);
 
     const sheet = dialog();
     expect(sheet).not.toBeNull();
     expect(sheet!.getAttribute("aria-modal")).toBe("true");
-    const title = document.getElementById(sheet!.getAttribute("aria-labelledby")!);
-    expect(title?.textContent?.trim()).toBe("Message options");
+    const name = sheet!
+      .getAttribute("aria-labelledby")!
+      .split(" ")
+      .map((id) => document.getElementById(id)?.textContent?.trim())
+      .join(" ");
+    expect(name).toBe("Message options: Unknown User Hello");
   });
 
   it("names the quick reactions and the more reactions button", () => {

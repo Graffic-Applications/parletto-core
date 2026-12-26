@@ -44,7 +44,7 @@ class ReactionPeopleTest < ApplicationSystemTestCase
     # Rows still below the screen mid-slide read as "" to WebDriver
     wait_for_slide_in(sheet)
     assert_equal [ "Bo Builder", "Ada Lovelace (you)" ], sheet.all("li").map { |li| li.text.sub(/\A[A-Z]\s*/, "") }
-    assert_no_selector SHEET, text: "Message options"
+    assert_no_selector SHEET, text: "Reply in thread"
     save_screenshot_if_requested("reaction-people-phone")
     # The long press didn't take the reaction back
     within(message_selector) { assert_selector pill, text: "2" }
