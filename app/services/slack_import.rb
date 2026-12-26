@@ -626,18 +626,25 @@ class SlackImport
   def import_conversation(label, folder, slack_id)
     @current_channel = @full_labels.include?(label) ? label : "##{label}"
     @conversation_id = slack_id
+    @created_archived = nil
     channel = nil
     messages_before = @messages
     write { channel = yield }
     import_messages(channel, read_channel_messages(folder))
-    write { mark_read(channel) }
+    write do
+      mark_read(channel)
+      date_archive(channel)
+    end
   rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::RecordNotSaved => e
     restore_channel_tallies(@committed)
     forget_rolled_back_users
     @channel_errors[label] = e.message
     return unless channel&.persisted?
 
-    write { mark_read(channel) }
+    write do
+      mark_read(channel)
+      date_archive(channel)
+    end
     @channels_stopped[label] = @messages - messages_before
   end
 
@@ -797,9 +804,23 @@ class SlackImport
       import_ref: slack_channel["id"],
       created_by: created_by
     )
+    @created_archived = slack_channel if channel.archived?
     # Or the organization keeps each channel, and the channel its messages
     @organization.channels.reset
     channel
+  end
+
+  # A channel this run created archived, archived until its messages are in
+  # so it never shows as live, is then archived as of its last message, or
+  # of its creation in Slack when it has none: the export doesn't say when it
+  # was archived. A channel an earlier run made, or one that existed, keeps
+  # its archived state.
+  def date_archive(channel)
+    return unless @created_archived
+
+    created = Integer(@created_archived["created"], exception: false)
+    time = channel.messages.maximum(:created_at) || (Time.zone.at(created) if created&.positive?)
+    channel.update_column(:archived_at, time) if time
   end
 
   def find_or_create_dm(users)
