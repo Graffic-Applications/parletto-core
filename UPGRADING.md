@@ -598,8 +598,8 @@ git checkout v0.1.22
 PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
-- **Message yourself:** a DM with just you, for notes, links and photos. The New DM picker lists you first, and "Message yourself" is beside the settings gear on a computer and in the organization menu on a phone. It is never unread and never notifies. For API clients, DM JSON gains `self_dm`; it is additive, and nothing was removed.
-- **Away from the user menu:** "Set yourself as away" / "Set yourself as active" in the phone's organization menu and in the menu behind your avatar at the bottom of the left rail on a computer. It is the same setting as `/away`, `/active` and "Show when I'm online".
+- **Message yourself:** a DM with just you, for notes, links and photos. The New DM picker lists you first, and "Message yourself" is beside the settings gear on a computer. (Since v0.1.27 it is no longer in the phone's organization menu; on a phone, use the New DM picker.) It is never unread and never notifies. For API clients, DM JSON gains `self_dm`; it is additive, and nothing was removed.
+- **Away from the user menu:** "Set yourself as away" / "Set yourself as active" in the menu behind your avatar at the bottom of the left rail on a computer, and on a phone in the "You" sheet behind your avatar in the top bar (in the organization menu before v0.1.27). It is the same setting as `/away`, `/active` and "Show when I'm online".
 - **Icon badge for the installed web app:** an app installed from Chrome or Edge shows your unread total on its icon. Web Push payloads gain `badge` with that total; it is additive, and a push without it leaves the badge alone.
 - **Pull to refresh on a phone:** the channel list, Notifications, Threads and the home dashboard refetch in place when pulled down from the top.
 - **Faster channel load:** opening a channel shows its header and composer at once, and only the messages pane loads. The DM list (`GET /api/v1/channels/direct_messages`) gains each DM's `members` and `system_dm`, also additive.
