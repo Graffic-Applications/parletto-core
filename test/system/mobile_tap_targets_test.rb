@@ -77,12 +77,12 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
   end
 
-  test "top bar Organization Settings, notifications bell and user avatar links are 44px on a 390px phone" do
+  test "top bar Organization Settings, notifications bell and user avatar are 44px on a 390px phone" do
     emulate_phone
     visit organization_path(@organization)
     gear = "[data-mobile-org-menu] a[title='Organization Settings']"
     bell = "[data-mobile-org-menu] a[data-inbox-bell]"
-    avatar = "[data-mobile-org-menu] a[href='/user/settings']"
+    avatar = "[data-mobile-org-menu] button[data-you-button]"
     assert_selector gear
     assert_selector bell
     assert_selector avatar
