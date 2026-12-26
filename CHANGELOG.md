@@ -8,6 +8,18 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone on a phone before a two-sentence reason could be read. The composer shows it above the toolbar when a file is refused; the members page under the invite form, or under the expired invitation whose Resend was refused; the invite links form under the form; and the join link and invitation pages above the Join button. It reads the server's reason exactly, has a Dismiss button, and wraps at phone widths. Only a `403` with code `upload_policy` or `membership_policy` is shown this way; every other error is unchanged. No migration. (PCORE-722)
+
+### Fixed
+
+- On a phone, the keyboard stays up after you tap Send, as in Slack, so you can type the next message straight away. Before, the send button took the focus from the composer, and the keyboard closed after every message. This holds in channels, DMs and threads. Desktop is unchanged. No migration. (PCORE-745)
+
+## [0.1.23] - 2026-12-26
+
+The Slack import now brings over DMs and group DMs as well as channels: a DM lands on the DM its people already have in Parletto (or a new one), a DM someone had with themselves goes onto their own self-DM, and a group DM becomes a group DM, with messages, threads and reactions, nobody notified and everything marked read. Reduce motion, as in Slack: Parletto follows the device's reduce-motion setting, or a Motion choice in Settings → Appearance, and pages, panels, sheets and toasts appear in place instead of sliding. For operators, the push job now logs one line per message with the ids of the devices that got it, those that failed and the recipients skipped as active, never any content. API change: `messages` on `GET /api/v1/channels/:id` is now opt-in via `?include=messages`, so API clients that read it must add the parameter; the web app never read it, and bots never had it. Upgrading from v0.1.22 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0122--v0123).
+
 ### Added
 
 - Reduce motion, as in Slack and the phone's own settings. When your device is set to reduce motion ("Reduce motion" on iPhone and Mac, "Remove animations" on Android), or you pick "Reduce motion" under Motion in Settings → Appearance, Parletto stops moving things around. Pages and panels appear in place instead of sliding in, the message and reaction sheets and the image viewer jump to where they end, toasts appear without sliding, and jumps to new messages scroll straight there. Loading spinners still turn. "Match device", the default, follows the device. The choice is kept on each device, not on your account. No migration. (PCORE-728)
@@ -17,7 +29,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - The push job now logs one info line per message, so the logs show who got a push without a look at the database: `WebPushJob: message <id> native delivered=[…] failed=[…] gone=[…] web delivered=[…] failed=[…] gone=[…] skipped_active=[…]`. It lists the ids of the iOS/Android devices and browser subscriptions that got the push, those that failed with the provider's HTTP status (`<id>:500`, or `<id>:error` when it couldn't be reached), and those deleted because APNs, FCM or the push service no longer knows them. `skipped_active` lists the ids of recipients left out because Parletto was open in the foreground. The line has ids only: never message content, tokens, endpoints or emails. No migration. (PCORE-711)
 - Opening a channel is quicker to place its "New messages" divider. `GET /api/v1/channels/:id` no longer includes the channel's latest page of `messages`, which the web app never read (it loads history from `GET /api/v1/channels/:id/messages`). On a channel of long messages the response went from about 260 ms and 245 KB to about 4 ms and under 1 KB in a local test. A script that reads `messages` from it can add `?include=messages` to get the same page as before. Bots are unchanged: their `GET /api/v1/channels/:id` never had messages. No migration. (PCORE-738)
-- A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone on a phone before a two-sentence reason could be read. The composer shows it above the toolbar when a file is refused; the members page under the invite form, or under the expired invitation whose Resend was refused; the invite links form under the form; and the join link and invitation pages above the Join button. It reads the server's reason exactly, has a Dismiss button, and wraps at phone widths. Only a `403` with code `upload_policy` or `membership_policy` is shown this way; every other error is unchanged. No migration. (PCORE-722)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.22, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ## [0.1.22] - 2026-12-26
 
@@ -825,7 +837,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.23...HEAD
+[0.1.23]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...v0.1.23
 [0.1.22]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...v0.1.20
