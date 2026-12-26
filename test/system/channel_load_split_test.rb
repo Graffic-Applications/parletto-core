@@ -87,4 +87,24 @@ class ChannelLoadSplitSystemTest < ApplicationSystemTestCase
     assert_selector "trix-editor[aria-label='Message #load-split-slow']", count: 1
     assert_equal [ "Already here", "Sent while loading" ], @slow.messages.order(:id).map { |m| m.content.to_plain_text.strip }
   end
+
+  test "on a phone, opening a channel's address shows its header and composer while its messages load" do
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 412, height: 915, deviceScaleFactor: 3, mobile: true)
+    HeldChannel.released = false
+    HeldChannel.channel_id = @slow.id
+    visit organization_organization_channel_path(@organization, @slow)
+
+    assert_selector "h2 [data-channel-details]", text: "load-split-slow"
+    assert_selector "trix-editor[aria-label='Message #load-split-slow']"
+    assert_text "Loading messages..."
+    assert_no_text "Already here"
+
+    HeldChannel.released = true
+    within("[role='log'][aria-label='Messages in #load-split-slow']") { assert_text "Already here" }
+    assert_no_text "Loading messages..."
+  ensure
+    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+  end
 end
