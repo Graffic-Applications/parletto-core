@@ -24,6 +24,7 @@ import {
   formatMessageTime,
   formatRelativeTime,
 } from "../../lib/utils/dateFormatting";
+import { useTimeFormat } from "../../lib/utils/timeFormat";
 import { PollCard } from "./PollCard";
 import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
@@ -269,6 +270,8 @@ export const Message: React.FC<MessageProps> = ({
   // Posted by an incoming webhook: its name, no user
   const app = message.app;
   const authorName = app?.name || message.user?.name || "Unknown User";
+  // Re-renders the times below when the 12/24-hour setting changes
+  useTimeFormat();
   const time = formatMessageTime(message.created_at);
   // A revealed message from someone blocked shows who it is from, as the
   // one above it may still be collapsed

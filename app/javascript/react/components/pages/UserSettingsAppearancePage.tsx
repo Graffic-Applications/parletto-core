@@ -9,6 +9,12 @@ import {
   isThemePreference,
   type ThemePreference,
 } from "../../lib/utils/theme";
+import {
+  TIME_FORMAT_OPTIONS,
+  isTimeFormatPreference,
+  localeUses24Hour,
+  type TimeFormatPreference,
+} from "../../lib/utils/timeFormat";
 
 const DESCRIPTIONS: Record<ThemePreference, string> = {
   light: "Dark text on a light background.",
@@ -16,8 +22,17 @@ const DESCRIPTIONS: Record<ThemePreference, string> = {
   system: "Follow your device's light or dark setting.",
 };
 
-// Light, Dark or Match system. Saved as soon as it is picked;
-// AuthContext applies it from the user, so there is no reload.
+// "15:45" in 24-hour, "3:45 PM" in 12-hour
+const timeFormatDescription = (value: TimeFormatPreference | null) => {
+  if (value === "24h") return "15:45";
+  if (value === "12h") return "3:45 PM";
+  return `Follow your device's language and region (now ${
+    localeUses24Hour() ? "15:45" : "3:45 PM"
+  }).`;
+};
+
+// Light, Dark or Match system, and the time format. Saved as soon as
+// picked; AuthContext applies both from the user, so there is no reload.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
@@ -46,12 +61,38 @@ export const UserSettingsAppearancePage: React.FC = () => {
     }
   };
 
+  // 12-hour, 24-hour or Auto (null)
+  const timeFormat = isTimeFormatPreference(user?.time_format)
+    ? user.time_format
+    : null;
+
+  const updateTimeFormat = async (next: TimeFormatPreference | null) => {
+    if (!user || next === timeFormat) return;
+    const previous = user.time_format ?? null;
+    // As with the theme: apply at once, put back on failure
+    setUser({ ...user, time_format: next });
+    setSaving(true);
+    try {
+      await usersService.update({ time_format: next });
+    } catch (error) {
+      console.error("Error updating time format:", error);
+      setUser((current) =>
+        (current?.time_format ?? null) === next
+          ? { ...current!, time_format: previous }
+          : current
+      );
+      toast.error("Failed to update the time format. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="p-6">
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you."
+          description="Choose how Parletto looks to you and how it shows times."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -95,6 +136,49 @@ export const UserSettingsAppearancePage: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        </fieldset>
+
+        <fieldset
+          className="mt-6 bg-white border border-gray-200 rounded-lg p-6"
+          aria-busy={saving}
+        >
+          <legend className="sr-only">Time format</legend>
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">
+            Time format
+          </h3>
+          <div className="space-y-3">
+            {TIME_FORMAT_OPTIONS.map((option) => {
+              const id = `time_format_${option.value ?? "auto"}`;
+              return (
+                <div
+                  key={id}
+                  className="relative flex items-start gap-3 p-3 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum"
+                >
+                  <input
+                    type="radio"
+                    id={id}
+                    name="time_format"
+                    value={option.value ?? "auto"}
+                    checked={timeFormat === option.value}
+                    onChange={() => void updateTimeFormat(option.value)}
+                    aria-describedby={`${id}_description`}
+                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                  />
+                  <div className="text-sm">
+                    <label
+                      htmlFor={id}
+                      className="block font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+                    >
+                      {option.label}
+                    </label>
+                    <p id={`${id}_description`} className="text-gray-600">
+                      {timeFormatDescription(option.value)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </fieldset>
       </div>

@@ -1,4 +1,5 @@
 import type { ThemePreference } from '../utils/theme';
+import type { TimeFormatPreference } from '../utils/timeFormat';
 import api from '../api';
 import { announceRecentEmoji } from '../utils/recentEmoji';
 import type { NotificationScheduleHours } from '../utils/notificationSchedule';
@@ -14,6 +15,8 @@ export interface User {
   // Email about unread DMs and mentions when away
   away_digest_enabled?: boolean;
   theme?: ThemePreference;
+  // 12-hour or 24-hour times; null is Auto (the device's locale)
+  time_format?: TimeFormatPreference | null;
   time_zone?: string | null;
   title?: string | null;
   pronouns?: string | null;
@@ -56,6 +59,8 @@ export const usersService = {
     presence_visible?: boolean;
     away_digest_enabled?: boolean;
   theme?: ThemePreference;
+  // 12-hour or 24-hour times; null is Auto (the device's locale)
+  time_format?: TimeFormatPreference | null;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears

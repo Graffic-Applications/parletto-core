@@ -4,6 +4,7 @@ import { Channel, OutgoingWebhook } from "../../types";
 import { outgoingWebhooksService } from "../../lib/services/outgoingWebhooks";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { formatLocaleString } from "../../lib/utils/dateFormatting";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -259,10 +260,10 @@ const deliveryStatus = (webhook: OutgoingWebhook) => {
     (!webhook.last_delivered_at ||
       webhook.last_error_at > webhook.last_delivered_at);
   if (failedLast && webhook.last_error_at) {
-    return `Last error ${new Date(webhook.last_error_at).toLocaleString()}: ${webhook.last_error}`;
+    return `Last error ${formatLocaleString(webhook.last_error_at)}: ${webhook.last_error}`;
   }
   if (webhook.last_delivered_at) {
-    return `Last delivered ${new Date(webhook.last_delivered_at).toLocaleString()} (HTTP ${webhook.last_status})`;
+    return `Last delivered ${formatLocaleString(webhook.last_delivered_at)} (HTTP ${webhook.last_status})`;
   }
   return "Nothing sent yet";
 };

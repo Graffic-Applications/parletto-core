@@ -5,15 +5,17 @@ import {
   isYesterday,
   formatDistanceToNow,
 } from "date-fns";
+import { formatLocaleDateTime, formatTime } from "./timeFormat";
 
 /**
  * Format a date string for message timestamps.
  * Returns "today at 3:45 PM", "yesterday at 3:45 PM", "Jan 15 at 3:45 PM",
  * or, from before this calendar year, "Jan 15, 2024 at 3:45 PM"
+ * (15:45 on a 24-hour clock, see timeFormat.ts)
  */
 export function formatMessageTime(dateString: string): string {
   const date = new Date(dateString);
-  const timeStr = format(date, "h:mm a");
+  const timeStr = formatTime(date);
 
   if (isToday(date)) {
     return `today at ${timeStr}`;
@@ -28,10 +30,10 @@ export function formatMessageTime(dateString: string): string {
 
 /**
  * Format a date string for the gutter of a grouped message.
- * Returns "3:45"
+ * Returns "3:45", or "15:45" on a 24-hour clock
  */
 export function formatGutterTime(dateString: string): string {
-  return format(new Date(dateString), "h:mm");
+  return formatTime(new Date(dateString), { withPeriod: false });
 }
 
 /**
@@ -40,7 +42,7 @@ export function formatGutterTime(dateString: string): string {
  */
 export function formatFullDateTime(dateString: string): string {
   const date = new Date(dateString);
-  return format(date, "MMM d, yyyy, h:mm a");
+  return `${format(date, "MMM d, yyyy")}, ${formatTime(date)}`;
 }
 
 /**
@@ -58,16 +60,16 @@ export function formatFullDate(dateString: string): string {
  */
 export function formatLongDateTime(dateString: string): string {
   const date = new Date(dateString);
-  return format(date, "MMMM d, yyyy, h:mm a");
+  return `${format(date, "MMMM d, yyyy")}, ${formatTime(date)}`;
 }
 
 /**
  * Format a date string using default locale string.
- * Returns the default toLocaleString() format
+ * Returns the default toLocaleString() format, with the clock in use
  */
 export function formatLocaleString(dateString: string): string {
   const date = new Date(dateString);
-  return date.toLocaleString();
+  return formatLocaleDateTime(date);
 }
 
 /**

@@ -6,6 +6,7 @@ import { botsService } from "../../lib/services/bots";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { BotBadge } from "../ui/BotBadge";
+import { formatLocaleString } from "../../lib/utils/dateFormatting";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -257,7 +258,7 @@ const BotRow: React.FC<BotRowProps> = ({
             <p className="text-xs text-gray-500 truncate">
               Added by {bot.created_by.name}
               {bot.last_used_at
-                ? ` · last used ${new Date(bot.last_used_at).toLocaleString()}`
+                ? ` · last used ${formatLocaleString(bot.last_used_at)}`
                 : " · never used"}
             </p>
           </div>

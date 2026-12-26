@@ -1,4 +1,5 @@
 import { addDays, addHours, addMinutes, format, isToday, isTomorrow, setHours, startOfDay } from "date-fns";
+import { formatHour, formatTime } from "./timeFormat";
 
 // The times "Remind me" offers. Tomorrow at 9 AM is in the
 // browser's time zone; the server only gets the resulting instant.
@@ -14,7 +15,10 @@ export const REMINDER_PRESETS: ReminderPreset[] = [
   { id: "3h", label: "In 3 hours", at: (now) => addHours(now, 3) },
   {
     id: "tomorrow",
-    label: "Tomorrow at 9 AM",
+    // "9 AM" or "09:00", the clock in use when the menu renders
+    get label() {
+      return `Tomorrow at ${formatHour(9)}`;
+    },
     at: (now) => setHours(startOfDay(addDays(now, 1)), 9),
   },
 ];
@@ -22,7 +26,7 @@ export const REMINDER_PRESETS: ReminderPreset[] = [
 // "today at 3:40 PM", "tomorrow at 9:00 AM" or "Nov 2 at 9:00 AM"
 export const formatReminderTime = (date: Date | string) => {
   const when = typeof date === "string" ? new Date(date) : date;
-  const time = format(when, "h:mm a");
+  const time = formatTime(when);
   if (isToday(when)) return `today at ${time}`;
   if (isTomorrow(when)) return `tomorrow at ${time}`;
   return `${format(when, "MMM d")} at ${time}`;
