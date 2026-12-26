@@ -102,7 +102,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     SlackImport::COUNTERS.each_value { |label| assert_includes docs, label }
     [ "Users: ", "Archived accounts (deleted in Slack or without an email, can't sign in): ", "Channels: ",
-      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "File dms.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
+      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "File groups.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
     (SlackImport::SKIPPED_SUBTYPES.keys + SlackImport::IMPORTED_SUBTYPES.compact).each do |subtype|
       assert_includes docs, "`#{subtype}`"
     end
