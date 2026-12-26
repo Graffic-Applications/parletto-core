@@ -6,6 +6,7 @@ import { ApiError } from "../api";
 import { channelsService } from "../services/channels";
 import { channelCommandsService } from "../services/channelCommands";
 import { usersService } from "../services/users";
+import { useManualAway } from "./useManualAway";
 import { reportChannelNotFound } from "../utils/channelAccess";
 import { handleApiError } from "../utils/errorHandling";
 import {
@@ -57,6 +58,7 @@ export const useSlashCommands = ({
 }: UseSlashCommandsOptions) => {
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
+  const { setAway } = useManualAway();
 
   const { data: botCommands } = useQuery({
     queryKey: channelCommandsQueryKey(channelId),
@@ -194,18 +196,13 @@ export const useSlashCommands = ({
             return { handled: true };
           }
 
+          // The same as Set yourself as away / active in the user menu
           case "away":
-            await updateUser(
-              { presence_visible: false },
-              "You appear away: others no longer see when you're online"
-            );
+            await setAway(true);
             return { handled: true };
 
           case "active":
-            await updateUser(
-              { presence_visible: true },
-              "Others can see when you're online"
-            );
+            await setAway(false);
             return { handled: true };
         }
       } catch (error) {
@@ -223,6 +220,7 @@ export const useSlashCommands = ({
       canEditTopic,
       onTopicChanged,
       updateUser,
+      setAway,
       user?.name,
     ]
   );

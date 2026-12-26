@@ -12,6 +12,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
@@ -173,6 +174,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // Alt+Up/Down opens the sidebar row above or below the open one
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
   // Shift+Esc or the organization menu clears every badge here
+  // Set yourself as away / active, the same as /away and /active
+  const manualAway = useManualAway();
   const markAllRead = useMarkAllRead(currentOrganization?.id, [
     ...channels.map((channel) => channel.id),
     ...directMessages.map((channel) => channel.id),
@@ -789,6 +792,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             ? { to: `/organizations/${currentOrganization.id}?welcome=1` }
             : undefined
         }
+        manualAway={{ away: manualAway.away, onToggle: manualAway.toggle }}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}

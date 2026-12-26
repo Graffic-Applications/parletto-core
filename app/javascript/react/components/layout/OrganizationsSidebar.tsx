@@ -9,8 +9,18 @@ import { useNotificationsPause } from "../../lib/hooks/useNotificationsPause";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { formatNotificationsPausedUntil } from "../../lib/utils/notificationPausePresets";
 import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
-import { BellOff, CheckCheck, Keyboard, Moon, Sparkles } from "lucide-react";
+import {
+  BellOff,
+  CheckCheck,
+  Circle,
+  CircleDot,
+  Keyboard,
+  Moon,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 import { InboxBell } from "./InboxBell";
+import { SidebarMenuButton } from "./SidebarRowMenu";
 
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
@@ -18,7 +28,13 @@ interface OrganizationsSidebarProps {
   /** Reopens the organization's welcome message on the dashboard, beside the
    * desktop gear and in the phone menu; set only when it has one. */
   welcomeMessage?: { to: string };
+  /** Set yourself as away / active, in the desktop avatar menu and the
+   * phone menu: away is the user's presence_visible turned off. */
+  manualAway?: { away: boolean; onToggle: () => void };
 }
+
+const manualAwayLabel = (away: boolean) =>
+  away ? "Set yourself as active" : "Set yourself as away";
 
 const markAllReadTitle = `Mark all as read (${markAllReadShortcutHint.label})`;
 
@@ -58,6 +74,7 @@ const DoNotDisturbBadge: React.FC<{ label: string; small?: boolean }> = ({
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
   welcomeMessage,
+  manualAway,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -318,6 +335,28 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                   </button>
                 )}
               </div>
+            )}
+            {manualAway && (
+              <button
+                type="button"
+                onClick={() => {
+                  manualAway.onToggle();
+                  setShowMobileMenu(false);
+                }}
+                data-manual-away-toggle
+                className="w-full flex items-center gap-3 px-3 py-2 min-h-11 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+              >
+                <span className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 text-gray-500">
+                  {manualAway.away ? (
+                    <CircleDot className="w-5 h-5" />
+                  ) : (
+                    <Circle className="w-5 h-5" />
+                  )}
+                </span>
+                <span className="flex-1 text-left text-sm font-medium">
+                  {manualAwayLabel(manualAway.away)}
+                </span>
+              </button>
             )}
             {onMarkAllRead && (
               <button
@@ -635,12 +674,28 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
             </div>
           )}
 
-          {/* User Avatar Link to Settings */}
+          {/* User Avatar: the user menu, with away / active and Preferences */}
           <div className="relative group">
-            <Link
-              to="/user/settings"
-              className="w-12 h-12 mx-auto rounded-full flex items-center justify-center text-off-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-parletto-plum hover:bg-parletto-plum/90 overflow-hidden"
-              title={user?.name || "User Settings"}
+            <SidebarMenuButton
+              label="User menu"
+              side="right"
+              className="w-12 h-12 mx-auto rounded-full flex items-center justify-center text-off-white font-semibold text-sm transition-all duration-200 hover:scale-105 bg-parletto-plum hover:bg-parletto-plum/90 overflow-hidden cursor-pointer"
+              items={[
+                ...(manualAway
+                  ? [
+                      {
+                        label: manualAwayLabel(manualAway.away),
+                        icon: manualAway.away ? CircleDot : Circle,
+                        onSelect: manualAway.onToggle,
+                      },
+                    ]
+                  : []),
+                {
+                  label: "Preferences",
+                  icon: Settings,
+                  onSelect: () => navigate("/user/settings"),
+                },
+              ]}
             >
               {user?.photo_url ? (
                 <img
@@ -651,7 +706,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
               ) : (
                 <span>{user?.name?.charAt(0).toUpperCase() || "U"}</span>
               )}
-            </Link>
+            </SidebarMenuButton>
             {pausedLabel && <DoNotDisturbBadge label={pausedLabel} />}
           </div>
         </div>

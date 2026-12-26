@@ -21,8 +21,13 @@ jest.mock("sonner", () => ({
 }));
 
 const mockRefreshUser = jest.fn().mockResolvedValue(undefined);
+const mockSetUser = jest.fn();
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
-  useAuth: () => ({ user: { name: "Ana" }, refreshUser: mockRefreshUser }),
+  useAuth: () => ({
+    user: { name: "Ana" },
+    refreshUser: mockRefreshUser,
+    setUser: mockSetUser,
+  }),
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
@@ -208,15 +213,30 @@ describe("useSlashCommands", () => {
     expect(usersService.update).not.toHaveBeenCalled();
   });
 
+  // The same state as Set yourself as away / active in the user menu
   it("/away and /active turn presence off and on", async () => {
+    (usersService.update as jest.Mock).mockResolvedValueOnce({
+      user: { name: "Ana", presence_visible: false },
+    });
     expect(await run("/away")).toEqual({ handled: true });
     expect(usersService.update).toHaveBeenLastCalledWith({
       presence_visible: false,
     });
+    // The signed-in user is updated at once, from the answer
+    expect(mockSetUser).toHaveBeenLastCalledWith({
+      name: "Ana",
+      presence_visible: false,
+    });
+    expect(toast.success).toHaveBeenLastCalledWith(
+      "You appear away: others no longer see when you're online"
+    );
     expect(await run("/active")).toEqual({ handled: true });
     expect(usersService.update).toHaveBeenLastCalledWith({
       presence_visible: true,
     });
+    expect(toast.success).toHaveBeenLastCalledWith(
+      "Others can see when you're online"
+    );
   });
 
   describe("bot commands", () => {
