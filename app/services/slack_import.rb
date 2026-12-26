@@ -9,12 +9,15 @@
 # organization members. Deleted Slack users and users without an email post
 # under an archived account of their own (their name, no sign-in, not a
 # member). Bots post as app messages under their name, and anyone the export
-# has no name for as one "Slack import" placeholder per organization. Only
-# public channels are imported.
+# has no name for as one "Slack import" placeholder per organization. Public
+# channels are imported, and DMs and group DMs (dms.json, mpims.json) between
+# members: onto their DM with exactly those people, a DM with oneself onto the
+# person's self-DM. Private channels (groups.json) are not.
 #
 # Running it again with the same export creates nothing new: each imported
 # message stores its Slack `ts` in messages.import_ref, unique per channel,
-# and each channel its Slack id in channels.import_ref.
+# and each channel its Slack id in channels.import_ref. A DM is found again by
+# its members.
 #
 # What makes the whole export unusable (see Archive, and a missing or empty
 # users.json or channels.json) raises Error before anything is written. What
@@ -68,9 +71,11 @@ class SlackImport
     non_messages: "Skipped entries that are not messages",
     unknown_emoji: "Skipped reactions with an emoji Parletto has no mapping for",
     unknown_reactors: "Skipped reactions by bots or people not in users.json",
-    private_conversations: "Skipped private channels and direct messages",
+    private_conversations: "Skipped private channels",
+    unmapped_dms: "Skipped DMs and group DMs with someone who is not a member (deleted, a bot, no email or not in users.json)",
+    empty_dms: "Skipped DMs and group DMs with no folder of messages in the export",
     deleted_channels: "Skipped channels deleted in Slack",
-    unreadable_entries: "Skipped entries in users.json or channels.json with no id or name",
+    unreadable_entries: "Skipped entries in users.json, channels.json, dms.json or mpims.json with no id or name",
     missing_folders: "Channels with no folder of messages in the export (no messages imported)",
     unlisted_folders: "Folders not listed in channels.json (not imported)"
   }.freeze
@@ -97,8 +102,10 @@ class SlackImport
   }.freeze
   DELETED_TEXT = "This message was deleted.".freeze
   PARENTLESS_NOTE = "<div><em>Reply in a Slack thread whose first message is not in the export</em></div>".freeze
-  # Private channels, group DMs and DMs, in the exports that have them
-  PRIVATE_FILES = %w[groups.json mpims.json dms.json].freeze
+  # Private channels, in the exports that have them
+  PRIVATE_FILES = %w[groups.json].freeze
+  # DMs and group DMs, in the exports that have them
+  DM_FILES = %w[dms.json mpims.json].freeze
   # Slack timestamps: seconds, then microseconds
   TS_FORMAT = /\A\d{1,12}(\.\d{1,9})?\z/
   UTF8_BOM = "\xEF\xBB\xBF".b
@@ -117,8 +124,8 @@ class SlackImport
   Imported = Struct.new(:id, :root, :user_id)
 
   attr_reader :created_users, :users_reused, :archived_created, :archived_reused, :channels_created,
-              :channels_already_imported, :channels_reused, :messages, :replies, :messages_reused, :reactions,
-              :counts, :other_subtypes, :channel_errors, :file_errors
+              :channels_already_imported, :channels_reused, :dms_created, :dms_reused, :messages, :replies,
+              :messages_reused, :reactions, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
 
   def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes, batch_seconds: BATCH_SECONDS,
                  batch_pause: BATCH_PAUSE)
@@ -136,6 +143,8 @@ class SlackImport
     @channels_created = 0
     @channels_already_imported = 0
     @channels_reused = 0
+    @dms_created = 0
+    @dms_reused = 0
     @messages = 0
     @replies = 0
     @messages_reused = 0
@@ -145,7 +154,11 @@ class SlackImport
     @channel_errors = {}
     # Channels that failed after committing some messages: name => messages saved
     @channels_stopped = {}
+    # How the summary names each DM: "the DM between Olive and Ben"
+    @dm_labels = Set.new
     @file_errors = {}
+    # dms.json or mpims.json that can't be read: file => reason
+    @list_errors = {}
   end
 
   def run
@@ -154,24 +167,25 @@ class SlackImport
       slack_users = read_entries("users.json", "users")
       slack_channels = read_entries("channels.json", "channels")
       count_private_conversations
+      slack_dms = read_dm_lists
       count_unlisted_folders(slack_channels)
       if @dry_run
         on_scratch_copy do
           ActiveRecord::Base.transaction do
-            import(slack_users, slack_channels)
+            import(slack_users, slack_channels, slack_dms)
             raise ActiveRecord::Rollback
           end
         end
       else
         # One members refetch for the import, not one per membership
-        MembershipBroadcast.batch { import(slack_users, slack_channels) }
+        MembershipBroadcast.batch { import(slack_users, slack_channels, slack_dms) }
       end
     end
     self
   rescue Error
     raise
   rescue StandardError => e
-    where = @current_channel ? " in ##{@current_channel}" : ""
+    where = @current_channel ? " in #{@current_channel}" : ""
     unless saved_anything?
       raise Error, "The import stopped#{where} on an unexpected error, and nothing was saved: #{e.class}: #{e.message}"
     end
@@ -208,17 +222,22 @@ class SlackImport
              "#{@archived_created} created, #{@archived_reused} reused"
     lines << "Channels: #{@channels_created} created, #{@channels_already_imported} already imported, " \
              "#{@channels_reused} matched to an existing channel by name"
+    if (@dms_created + @dms_reused).positive?
+      lines << "DMs and group DMs: #{@dms_created} created, #{@dms_reused} already there"
+    end
     lines << "Messages: #{@messages} imported (#{@replies} of them thread replies), #{@messages_reused} already imported"
     lines << "Reactions: #{@reactions}"
     lines << "Nothing new: everything in this export was imported before." if nothing_new?
     COUNTERS.each { |key, label| lines << "#{label}: #{@counts[key]}" if @counts[key].positive? }
     @other_subtypes.sort.each { |subtype, count| lines << "Skipped other message types (#{subtype}): #{count}" }
+    @list_errors.each { |file, error| lines << "File #{file} skipped: #{error}" }
     @file_errors.each { |file, error| lines << "Day file #{file} skipped: #{error}" }
-    @channel_errors.each do |name, error|
-      lines << if @channels_stopped.key?(name)
-        "Channel ##{name} stopped partway, with #{@channels_stopped[name]} of its messages saved: #{error}. Run the import again to add the rest."
+    @channel_errors.each do |label, error|
+      subject = @dm_labels.include?(label) ? label.upcase_first : "Channel ##{label}"
+      lines << if @channels_stopped.key?(label)
+        "#{subject} stopped partway, with #{@channels_stopped[label]} of its messages saved: #{error}. Run the import again to add the rest."
       else
-        "Channel ##{name} not imported: #{error}"
+        "#{subject} not imported: #{error}"
       end
     end
     if @created_users.any?
@@ -229,13 +248,13 @@ class SlackImport
   end
 
   def nothing_new?
-    @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @messages.zero? &&
+    @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @dms_created.zero? && @messages.zero? &&
       @reactions.zero? && @messages_reused.positive?
   end
 
   private
 
-  def import(slack_users, slack_channels)
+  def import(slack_users, slack_channels, slack_dms)
     # Hashing a password takes a quarter of a second with production's bcrypt
     # cost, too long to do inside a transaction for each new account
     new_users = build_new_users(slack_users)
@@ -244,6 +263,7 @@ class SlackImport
     @mrkdwn = Mrkdwn::Context.new(users_by_slack_id: @users_by_slack_id, names_by_slack_id: @names_by_slack_id,
                                   channel_names_by_id: @channel_names_by_id)
     slack_channels.each { |slack_channel| import_channel(slack_channel) }
+    slack_dms.each { |slack_dm| import_dm(slack_dm) }
     @current_channel = nil
   end
 
@@ -316,6 +336,37 @@ class SlackImport
     rescue Error
       # Not imported either way, so an unreadable one is no reason to stop
     end
+  end
+
+  # The entries of dms.json and mpims.json with an id, each with the folder
+  # of its messages ("folder", nil when the export has none): a group DM's
+  # is named after it, a DM's after its id. A file that can't be read is
+  # named in the summary, and the rest is imported.
+  def read_dm_lists
+    DM_FILES.flat_map do |relative|
+      next [] unless @path.join(relative).file?
+
+      entries = parse_json(@path.join(relative))
+      next skip_list_file(relative, "not a list") unless entries.is_a?(Array)
+
+      entries.filter_map do |entry|
+        unless entry.is_a?(Hash) && entry["id"].is_a?(String) && entry["id"].present?
+          @counts[:unreadable_entries] += 1
+          next
+        end
+
+        names = [ entry["name"], entry["id"] ].select { |name| name.is_a?(String) && safe_folder_name?(name) }
+        @private_folders.merge(names)
+        entry.merge("folder" => names.find { |name| @path.join(name).directory? })
+      end
+    rescue JSON::ParserError => e
+      skip_list_file(relative, e.message == "the file is empty" ? "the file is empty" : "not valid JSON (#{e.message})")
+    end
+  end
+
+  def skip_list_file(relative, reason)
+    @list_errors[relative] = reason
+    []
   end
 
   def count_unlisted_folders(slack_channels)
@@ -501,23 +552,51 @@ class SlackImport
   # its own, counts included, and the import goes on. One that fails later
   # keeps the messages it committed, which are marked read like the rest.
   def import_channel(slack_channel)
-    name = @current_channel = slack_channel["name"]
+    name = slack_channel["name"]
+    import_conversation(name, name) do
+      find_or_create_channel(slack_channel).tap { |channel| add_channel_members(channel, slack_channel["members"]) }
+    end
+  end
+
+  # A DM or group DM between members, onto their DM with exactly those
+  # people; one with oneself onto their self-DM. Anyone else in it (deleted,
+  # a bot, no email) can't be a member, so it is skipped, as is one with no
+  # messages in the export.
+  def import_dm(slack_dm)
+    slack_ids = Array(slack_dm["members"]).map(&:to_s).uniq
+    users = slack_ids.filter_map { |slack_id| @users_by_slack_id[slack_id] }
+    if users.empty? || users.size < slack_ids.size
+      @counts[:unmapped_dms] += 1
+      return
+    end
+    unless slack_dm["folder"]
+      @counts[:empty_dms] += 1
+      return
+    end
+
+    names = users.map(&:name)
+    label = users.one? ? "the self-DM of #{names.first}" : "the #{"group " if users.size > 2}DM between #{names.to_sentence}"
+    @dm_labels << label
+    import_conversation(label, slack_dm["folder"]) { find_or_create_dm(users) }
+  end
+
+  # Imports the messages in +folder+ into the channel the block finds or
+  # creates. +label+ is a channel's name, or a DM's in @dm_labels.
+  def import_conversation(label, folder)
+    @current_channel = @dm_labels.include?(label) ? label : "##{label}"
     channel = nil
     messages_before = @messages
-    write do
-      channel = find_or_create_channel(slack_channel)
-      add_channel_members(channel, slack_channel["members"])
-    end
-    import_messages(channel, read_channel_messages(name))
+    write { channel = yield }
+    import_messages(channel, read_channel_messages(folder))
     write { mark_read(channel) }
-  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique => e
+  rescue ActiveRecord::RecordInvalid, ActiveRecord::RecordNotUnique, ActiveRecord::RecordNotSaved => e
     restore_channel_tallies(@committed)
     forget_rolled_back_users
-    @channel_errors[name] = e.message
+    @channel_errors[label] = e.message
     return unless channel&.persisted?
 
     write { mark_read(channel) }
-    @channels_stopped[name] = @messages - messages_before
+    @channels_stopped[label] = @messages - messages_before
   end
 
   # Runs the block on a copy of the database when it is SQLite. A transaction
@@ -570,7 +649,8 @@ class SlackImport
     Process.clock_gettime(Process::CLOCK_MONOTONIC)
   end
 
-  TALLIES = %i[@channels_created @channels_already_imported @channels_reused @messages @replies @messages_reused @reactions].freeze
+  TALLIES = %i[@channels_created @channels_already_imported @channels_reused @dms_created @dms_reused @messages @replies
+               @messages_reused @reactions].freeze
 
   def channel_tallies
     TALLIES.to_h { |name| [ name, instance_variable_get(name) ] }
@@ -623,6 +703,24 @@ class SlackImport
     # Or the organization keeps each channel, and the channel its messages
     @organization.channels.reset
     @channels_created += 1
+    channel
+  end
+
+  def find_or_create_dm(users)
+    channel = if users.one?
+      Channel.find_or_create_self_dm(users.first.id, @organization).tap { |dm| users.first.ensure_membership_in(dm) }
+    else
+      Channel.find_or_create_dm(users.map(&:id), @organization)
+    end
+    raise ActiveRecord::RecordNotSaved, "Parletto could not create the DM" unless channel
+
+    # Or the organization keeps each DM it built
+    @organization.channels.reset
+    if channel.previously_new_record?
+      @dms_created += 1
+    else
+      @dms_reused += 1
+    end
     channel
   end
 
