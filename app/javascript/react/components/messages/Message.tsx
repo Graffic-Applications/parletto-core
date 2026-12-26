@@ -466,9 +466,24 @@ export const Message: React.FC<MessageProps> = ({
           )}
           {!continuation && (
             <div className="flex items-center gap-2 mb-1">
-              <strong className="text-gray-900 text-sm font-semibold">
-                {authorName}
-              </strong>
+              {/* The name opens their profile too, as the avatar does */}
+              {!app && message.user ? (
+                <UserPopover user={message.user} openOnClick className="inline-flex min-w-0">
+                  <button
+                    type="button"
+                    className="text-left hover:underline"
+                    data-author-name
+                  >
+                    <strong className="text-gray-900 text-sm font-semibold">
+                      {authorName}
+                    </strong>
+                  </button>
+                </UserPopover>
+              ) : (
+                <strong className="text-gray-900 text-sm font-semibold">
+                  {authorName}
+                </strong>
+              )}
               {app && (
                 <span
                   className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"

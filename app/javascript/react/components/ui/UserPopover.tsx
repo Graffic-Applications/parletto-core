@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { Clock, MessageCircle, X } from "lucide-react";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
@@ -15,6 +16,11 @@ import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { ReportDialog } from "../dialogs/ReportDialog";
 import { browserTimeZone, localTimeLine } from "../../lib/utils/localTime";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import { BACKDROP_CLICK_GUARD_MS } from "../messages/MessageBottomSheet";
+
+// Below Tailwind's sm, as in Message.tsx: a profile sheet there, a card above
+const PHONE_LAYOUT_QUERY = "(max-width: 639.98px)";
 
 // What the popover shows: a message author, or a row of the People
 // directory
@@ -61,6 +67,10 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   // next click on it, a click outside or Escape. A tap on a phone, where
   // the emulated hover has already opened it, pins it the same way.
   const pinnedRef = useRef(false);
+  // On a phone a tap opens a profile sheet from the bottom, as Slack's does
+  const phone = useMediaQuery(PHONE_LAYOUT_QUERY);
+  const [sheetShown, setSheetShown] = useState(false);
+  const openedAtRef = useRef(0);
   const navigate = useNavigate();
   const { currentOrganization } = useOrganization();
   const { user: currentUser } = useAuth();
@@ -97,10 +107,26 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
     };
   }, [isVisible]);
 
+  // The sheet slides up once it is in the page
+  useEffect(() => {
+    if (!isVisible || !phone) {
+      setSheetShown(false);
+      return;
+    }
+    openedAtRef.current = Date.now();
+    const timer = setTimeout(() => {
+      setSheetShown(true);
+      popoverRef.current?.focus();
+    }, 10);
+    return () => clearTimeout(timer);
+  }, [isVisible, phone]);
+
   useEffect(() => {
     if (!isVisible) return;
 
     const handleClickOutside = (e: MouseEvent) => {
+      // The sheet's backdrop closes it
+      if (phone) return;
       if (
         popoverRef.current &&
         triggerRef.current &&
@@ -136,16 +162,19 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [isVisible, openOnClick]);
+  }, [isVisible, openOnClick, phone]);
 
+  // A phone's emulated hover would open it before the tap
   const handleMouseEnter = () => {
-    if (!openOnClick) {
+    if (!openOnClick && !phone) {
       setIsVisible(true);
     }
   };
 
   const handleTriggerClick = () => {
-    if (openOnClick) {
+    if (phone) {
+      setIsVisible(true);
+    } else if (openOnClick) {
       setIsVisible((open) => !open);
     } else if (isVisible && pinnedRef.current) {
       setIsVisible(false);
@@ -156,7 +185,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   };
 
   const handleMouseLeave = (e: React.MouseEvent) => {
-    if (openOnClick || pinnedRef.current) return;
+    if (openOnClick || phone || pinnedRef.current) return;
     // Check if mouse is moving to popover
     const relatedTarget = e.relatedTarget as Node;
     if (
@@ -224,7 +253,9 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
 
   // Calculate popover position
   useEffect(() => {
-    if (!isVisible || !popoverRef.current || !triggerRef.current) return;
+    if (!isVisible || phone || !popoverRef.current || !triggerRef.current) {
+      return;
+    }
 
     // Use requestAnimationFrame to ensure popover is rendered before calculating position
     requestAnimationFrame(() => {
@@ -280,12 +311,157 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
       popover.style.top = `${finalTop}px`;
       popover.style.left = `${finalLeft}px`;
     });
-  }, [isVisible, openOnClick]);
+  }, [isVisible, openOnClick, phone]);
 
   // The page column slides in with a transform, which would make it the
   // containing block of a fixed popover; the click mode opens on any row
   const portal = (popover: React.ReactElement) =>
     openOnClick ? createPortal(popover, document.body) : popover;
+
+  const openReport = () => {
+    setIsVisible(false);
+    setReportOpen(true);
+  };
+  const toggleBlock = () => {
+    setIsVisible(false);
+    void (isBlocked ? blockedUsers?.unblock(user) : blockedUsers?.block(user));
+  };
+
+  // Slack's profile on a phone: a big photo, who they are and their
+  // time, then Message. Clicks stop here, or they would reach the
+  // trigger and the message row behind the portal.
+  const profileSheet = createPortal(
+    <>
+      <div
+        className="fixed inset-0 bg-black/50 z-50 transition-opacity duration-300"
+        style={{ opacity: sheetShown ? 1 : 0 }}
+        onClick={(e) => {
+          e.stopPropagation();
+          if (Date.now() - openedAtRef.current < BACKDROP_CLICK_GUARD_MS) return;
+          setIsVisible(false);
+        }}
+      />
+      <div
+        ref={popoverRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={user.name}
+        tabIndex={-1}
+        data-user-profile-sheet
+        className="fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 max-h-[85vh] pb-safe flex flex-col outline-none transition-transform duration-300 ease-out"
+        style={{ transform: sheetShown ? "translateY(0)" : "translateY(100%)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex justify-end pt-2">
+          <button
+            type="button"
+            onClick={() => setIsVisible(false)}
+            className="w-11 h-11 flex items-center justify-center text-gray-400 hover:text-gray-600"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-4 pb-4">
+          <div className="relative w-24 h-24">
+            <div className="w-24 h-24 rounded-2xl bg-parletto-plum flex items-center justify-center text-off-white font-semibold text-3xl overflow-hidden">
+              {user.photo_url ? (
+                <img
+                  src={user.photo_url}
+                  alt={user.name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span>{user.name?.charAt(0).toUpperCase() || "U"}</span>
+              )}
+            </div>
+            {!user.bot && isOnline(user.id) && (
+              <OnlineDot className="absolute -bottom-1 -right-1" />
+            )}
+          </div>
+          <div className="mt-3 flex items-center gap-2 flex-wrap">
+            <h3 className="text-xl font-bold text-gray-900 break-words">
+              {user.name}
+            </h3>
+            <StatusEmoji status={status} />
+            {user.guest && <GuestBadge />}
+            {user.bot && <BotBadge />}
+          </div>
+          {(user.title || user.pronouns) && (
+            <div className="text-gray-600 text-sm mt-0.5 break-words">
+              {[user.title, user.pronouns].filter(Boolean).join(" · ")}
+            </div>
+          )}
+          {status?.text && (
+            <div
+              aria-hidden="true"
+              className="text-gray-700 text-sm mt-2 break-words"
+            >
+              {status.text}
+            </div>
+          )}
+          {localTime && (
+            <div className="flex items-center gap-2 text-gray-600 text-sm mt-2">
+              <Clock className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {localTime}
+            </div>
+          )}
+          {user.description && (
+            <p className="text-gray-700 text-sm mt-2 whitespace-pre-line break-words">
+              {user.description}
+            </p>
+          )}
+          <div className="mt-4 flex flex-col gap-2">
+            {isCurrentUser && (
+              <Button
+                onClick={() => {
+                  setIsVisible(false);
+                  navigate("/user/settings/about");
+                }}
+                size="lg"
+                variant="outline"
+                className="w-full"
+              >
+                Edit profile
+              </Button>
+            )}
+            {canMessage && !isCurrentUser && (
+              <Button
+                onClick={handleSendDM}
+                disabled={isCreatingDM}
+                size="lg"
+                className="w-full"
+              >
+                <MessageCircle className="w-4 h-4 mr-2" aria-hidden="true" />
+                {isCreatingDM ? "Opening..." : "Message"}
+              </Button>
+            )}
+            {blockedUsers && !user.bot && !isCurrentUser && (
+              <div className="flex gap-2">
+                <Button
+                  onClick={toggleBlock}
+                  size="lg"
+                  variant="outline"
+                  className="flex-1 px-4"
+                >
+                  {isBlocked ? "Unblock" : "Block"}
+                </Button>
+                <Button
+                  onClick={openReport}
+                  size="lg"
+                  variant="outline"
+                  className="flex-1 px-4"
+                >
+                  Report
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </>,
+    document.body
+  );
 
   return (
     <div className={`relative ${className}`} ref={triggerRef}>
@@ -296,7 +472,9 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
       >
         {children}
       </div>
+      {isVisible && phone && profileSheet}
       {isVisible &&
+        !phone &&
         portal(
           <div
             ref={popoverRef}
@@ -408,12 +586,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
             {blockedUsers && !user.bot && !isCurrentUser && (
               <div className="flex gap-2 mt-2">
                 <Button
-                  onClick={() => {
-                    setIsVisible(false);
-                    void (isBlocked
-                      ? blockedUsers.unblock(user)
-                      : blockedUsers.block(user));
-                  }}
+                  onClick={toggleBlock}
                   size="sm"
                   variant="ghost"
                   className="flex-1"
@@ -421,10 +594,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                   {isBlocked ? "Unblock" : "Block"}
                 </Button>
                 <Button
-                  onClick={() => {
-                    setIsVisible(false);
-                    setReportOpen(true);
-                  }}
+                  onClick={openReport}
                   size="sm"
                   variant="ghost"
                   className="flex-1"

@@ -71,7 +71,7 @@ describe("deleted message", () => {
     render(<Message message={deleted} />);
 
     expect(container.textContent).toContain("This message was deleted");
-    expect(container.querySelector("button")).toBeNull();
+    expect(container.querySelector("button:not([data-author-name])")).toBeNull();
   });
 
   it("lets an organization owner load the deleted text from the show endpoint", async () => {
