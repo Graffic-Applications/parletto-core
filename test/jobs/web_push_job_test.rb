@@ -573,6 +573,33 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert other.reload.last_used_at
   end
 
+  test "each message logs one line with the subscriptions delivered to, failed and gone" do
+    other = subscribe_device(@ana)
+    gone = subscribe_device(@ana)
+    statuses = { @ana_device.endpoint => 201, other.endpoint => 500, gone.endpoint => 410 }
+
+    lines = capture_push_summaries do
+      deliver(status: ->(url) { statuses.fetch(url) }) { post("<div>#{chip('@Ana Member')} hi</div>") }
+    end
+
+    message = @channel.messages.last
+    assert_equal [
+      "WebPushJob: message #{message.id} native delivered=[] failed=[] gone=[] " \
+      "web delivered=[#{@ana_device.id}] failed=[#{other.id}:500] gone=[#{gone.id}] skipped_active=[]"
+    ], lines
+  end
+
+  test "a message deleted before the job runs logs no line" do
+    lines = capture_push_summaries do
+      deliver do
+        message = post("<div>#{chip('@Ana Member')} oops</div>")
+        message.update!(deleted_at: Time.current)
+      end
+    end
+
+    assert_empty lines
+  end
+
   test "a failure to enqueue never stops the message being created" do
     WebPushJob.stub(:perform_later, ->(*) { raise "queue is down" }) do
       message = post("<div>#{chip('@Ana Member')} hi</div>")

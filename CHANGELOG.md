@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- The push job now logs one info line per message, so the logs show who got a push without a look at the database: `WebPushJob: message <id> native delivered=[…] failed=[…] gone=[…] web delivered=[…] failed=[…] gone=[…] skipped_active=[…]`. It lists the ids of the iOS/Android devices and browser subscriptions that got the push, those that failed with the provider's HTTP status (`<id>:500`, or `<id>:error` when it couldn't be reached), and those deleted because APNs, FCM or the push service no longer knows them. `skipped_active` lists the ids of recipients left out because Parletto was open in the foreground. The line has ids only: never message content, tokens, endpoints or emails. No migration. (PCORE-711)
+
 ## [0.1.22] - 2026-12-26
 
 Message yourself, as in Slack: a DM with just you for notes, links and photos, opened from the New DM picker, the "Message yourself" button beside the settings gear on a computer or the organization menu on a phone, never unread and never notifying. Set yourself as away or active from the user menu, the same setting as `/away`. An installed web app shows your unread total as a badge on its icon. On a phone, pull down to refresh the channel list, Notifications, Threads and the home dashboard. Opening a channel now shows its header and composer at once while only the messages load, and the header is tidier: star and pinned messages moved into the ⋮ menu, and a short channel name on a computer is no longer cut off. Upgrading from v0.1.21 runs one migration, which adds a nullable `channels.self_dm_user_id` column with a unique index on (`organization_id`, `self_dm_user_id`) and no backfill, so it is quick. DM JSON gains `self_dm` and a push carries `badge`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0121--v0122).
