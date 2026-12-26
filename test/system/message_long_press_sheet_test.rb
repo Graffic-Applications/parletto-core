@@ -83,6 +83,26 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
     assert_current_path(%r{/threads/#{@theirs.id}})
   end
 
+  # Slack's: the thread opens ready to type, keyboard up. The tap focuses
+  # a stand-in at once (iOS raises the keyboard only inside the gesture),
+  # and the thread's reply composer takes the focus over (PCORE-746)
+  test "Reply in thread opens the thread with its reply composer focused" do
+    open_channel_on_phone
+
+    open_sheet(text_of(@theirs))
+    tap(find(SHEET).find("button", text: "Reply in thread"))
+    assert_current_path(%r{/threads/#{@theirs.id}})
+    reply_composer = find("trix-editor[aria-label='Reply in thread']")
+
+    # Trix takes the focus a moment after the thread mounts
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "reply composer not focused" unless page.active_element == reply_composer
+    end
+    assert_no_selector "input[data-thread-reply-focus]", visible: :all
+    page.send_keys("Typed straight away")
+    assert_selector "trix-editor[aria-label='Reply in thread']", text: "Typed straight away"
+  end
+
   test "Escape and the backdrop close the sheet" do
     open_channel_on_phone
 

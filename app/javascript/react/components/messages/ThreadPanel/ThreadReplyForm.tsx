@@ -10,6 +10,7 @@ import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../../lib/hooks/useEditLastOnArrowUp";
 import { TypingIndicator } from "../TypingIndicator";
 import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
+import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -46,8 +47,11 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   alsoSendRef.current = alsoSend;
   const { scrollDelayed } = useScrollToBottom(repliesContainerRef);
   // Opening a thread puts the caret in its composer, but not on phones and
-  // tablets, where focus pops the keyboard over the thread being read
-  const [autoFocus] = useState(() => !focusPopsKeyboard());
+  // tablets, where focus pops the keyboard over the thread being read,
+  // unless it was opened with "Reply in thread"
+  const [autoFocus] = useState(
+    () => !focusPopsKeyboard() || claimThreadReplyFocus(rootMessageId)
+  );
   const { clearDraft } = useDraft(
     userId ? draftKey(userId, organizationId, "thread", rootMessageId) : null,
     formRef,

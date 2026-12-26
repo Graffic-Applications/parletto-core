@@ -40,6 +40,7 @@ import {
 } from "../../lib/hooks/useCustomEmojiPicker";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
+import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
@@ -259,6 +260,9 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleOpenThread = () => {
     if (inThreadPanel) return;
+    // The thread opens to reply in it: raise the keyboard now, inside the
+    // tap, for its reply composer to take over
+    holdKeyboardForThreadReply(message.thread_root_id ?? message.id);
     // Start closing animation, then open thread
     setIsClosing(true);
     setIsAnimating(false);
