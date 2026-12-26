@@ -15,6 +15,11 @@ import {
   localeUses24Hour,
   type TimeFormatPreference,
 } from "../../lib/utils/timeFormat";
+import {
+  REDUCED_MOTION_OPTIONS,
+  type ReducedMotionPreference,
+} from "../../lib/utils/reducedMotion";
+import { useReducedMotion } from "../../lib/hooks/useReducedMotion";
 
 const DESCRIPTIONS: Record<ThemePreference, string> = {
   light: "Dark text on a light background.",
@@ -31,12 +36,24 @@ const timeFormatDescription = (value: TimeFormatPreference | null) => {
   }).`;
 };
 
-// Light, Dark or Match system, and the time format. Saved as soon as
-// picked; AuthContext applies both from the user, so there is no reload.
+const reducedMotionDescription = (
+  value: ReducedMotionPreference,
+  systemReduces: boolean
+) =>
+  value === "on"
+    ? "Panels, sheets and notices appear in place, without sliding or zooming."
+    : `Animate, unless your device is set to reduce motion (now ${
+        systemReduces ? "reduced" : "animated"
+      }).`;
+
+// Light, Dark or Match system, the time format, and Reduce motion. Saved as soon as
+// picked; AuthContext applies the first two from the user, so there is no
+// reload. Reduce motion is kept on this device, like the device setting.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const [saving, setSaving] = useState(false);
+  const reducedMotion = useReducedMotion();
   const theme: ThemePreference = isThemePreference(user?.theme)
     ? user.theme
     : "system";
@@ -92,7 +109,7 @@ export const UserSettingsAppearancePage: React.FC = () => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you and how it shows times."
+          description="Choose how Parletto looks to you, how it shows times, and how much it moves."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -174,6 +191,49 @@ export const UserSettingsAppearancePage: React.FC = () => {
                     </label>
                     <p id={`${id}_description`} className="text-gray-600">
                       {timeFormatDescription(option.value)}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+        <fieldset className="mt-6 bg-white border border-gray-200 rounded-lg p-6">
+          <legend className="sr-only">Motion</legend>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">Motion</h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Saved on this device only.
+          </p>
+          <div className="space-y-3">
+            {REDUCED_MOTION_OPTIONS.map((option) => {
+              const id = `reduce_motion_${option.value}`;
+              return (
+                <div
+                  key={id}
+                  className="relative flex items-start gap-3 p-3 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum"
+                >
+                  <input
+                    type="radio"
+                    id={id}
+                    name="reduce_motion"
+                    value={option.value}
+                    checked={reducedMotion.preference === option.value}
+                    onChange={() => reducedMotion.setPreference(option.value)}
+                    aria-describedby={`${id}_description`}
+                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                  />
+                  <div className="text-sm">
+                    <label
+                      htmlFor={id}
+                      className="block font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+                    >
+                      {option.label}
+                    </label>
+                    <p id={`${id}_description`} className="text-gray-600">
+                      {reducedMotionDescription(
+                        option.value,
+                        reducedMotion.systemReduces
+                      )}
                     </p>
                   </div>
                 </div>

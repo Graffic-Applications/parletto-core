@@ -1,6 +1,7 @@
 import { useEffect, RefObject } from "react";
 import type { TrixEditorElement } from "../types/trix";
 import { isMobileDevice } from "../utils/browser_detection";
+import { scrollBehavior } from "../utils/reducedMotion";
 
 export interface UseTrixMobileKeyboardOptions {
   editorRef: RefObject<TrixEditorElement | null>;
@@ -30,7 +31,7 @@ export const useTrixMobileKeyboard = (
       setTimeout(() => {
         if (editor) {
           editor.scrollIntoView({
-            behavior: "smooth",
+            behavior: scrollBehavior(),
             block: "center",
           });
         }

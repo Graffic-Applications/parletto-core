@@ -4,6 +4,13 @@
    and lib/utils/theme.ts from the user's Light, Dark or Match system choice. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Reduce motion: data-reduced-motion on <html>, set by the React layout and
+   lib/hooks/useReducedMotion from the device's prefers-reduced-motion or the
+   Settings → Appearance choice. motion-safe:/motion-reduce: follow it, not the
+   media query alone, so the setting counts too. */
+@custom-variant motion-safe (&:where(html:not([data-reduced-motion]), html:not([data-reduced-motion]) *));
+@custom-variant motion-reduce (&:where([data-reduced-motion], [data-reduced-motion] *));
+
 @theme {
   /* Brand Colors */
   --color-parletto-plum: oklch(41.45% 0.1379 343.69);
@@ -394,4 +401,26 @@ dialog[open].bottom-positioned::backdrop {
 
 .voice-clip-player__time {
   @apply shrink-0 text-xs tabular-nums text-gray-600;
+}
+
+/* Reduce motion (see the motion-safe variant above): nothing slides, zooms,
+   shimmers or pulses. Transitions end at once in their final state (the
+   sheets, the image viewer, toasts); animations run a single instant frame so
+   their end events still fire. Spinners keep turning: they say something is
+   loading. framer-motion's slide-ins are JS, turned off by MotionConfig. */
+@layer base {
+  [data-reduced-motion] *:not(.animate-spin),
+  [data-reduced-motion] *::before,
+  [data-reduced-motion] *::after {
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  [data-reduced-motion],
+  [data-reduced-motion] * {
+    scroll-behavior: auto !important;
+  }
 }
