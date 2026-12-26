@@ -15,6 +15,8 @@ export interface Member {
   bot?: boolean;
   /** Not in the channel: mentioning them adds them */
   addable?: boolean;
+  /** Their photo, shown beside the name; null without one */
+  photo_url?: string | null;
   hint?: string;
 }
 
@@ -79,8 +81,10 @@ const groupSuggestions = (data: { user_groups?: UserGroupJson[] }) =>
     : NO_SUGGESTIONS;
 
 /**
- * @channel and @here, offered above the members in channels (not DMs). Their
- * negative ids keep them apart from members in option ids.
+ * @channel and @here, offered after the members and user groups in channels
+ * (not DMs), so the first person is the default pick and one Enter or a
+ * stray tap doesn't notify everyone. Their negative ids keep them apart
+ * from members in option ids.
  */
 export const MENTION_KEYWORDS: Member[] = [
   {
@@ -99,13 +103,34 @@ export const MENTION_KEYWORDS: Member[] = [
   },
 ];
 
+/**
+ * The suggestions whose name contains +query+: those where it starts a word
+ * first, then the rest, each in +candidates+' order (people, groups,
+ * keywords). "@cha" puts @channel above a Richard; "@c" keeps Carol above
+ * @channel.
+ */
+export const rankMentionMatches = (candidates: Member[], query: string) => {
+  const needle = query.toLowerCase();
+  const wordStarts: Member[] = [];
+  const inside: Member[] = [];
+  candidates.forEach((member) => {
+    const name = member.name.toLowerCase();
+    if (!name.includes(needle)) return;
+    const startsWord = name
+      .split(/[\s._-]+/)
+      .some((word) => word.startsWith(needle));
+    (startsWord ? wordStarts : inside).push(member);
+  });
+  return [...wordStarts, ...inside];
+};
+
 interface UseMentionAutocompleteOptions {
   membersUrl: string;
   /** The channel the members are of, when there is one */
   channelId?: number;
   editorRef: React.RefObject<HTMLElement | null>;
   enabled?: boolean;
-  /** Offer @channel, @here and the user groups above the members */
+  /** Offer the user groups, @channel and @here after the members */
   offerKeywords?: boolean;
 }
 
@@ -242,12 +267,10 @@ export const useMentionAutocomplete = (
   const filterMembers = useCallback(
     (searchQuery: string) => {
       const candidates = offerKeywords
-        ? [...MENTION_KEYWORDS, ...groups, ...members]
+        ? [...members, ...groups, ...MENTION_KEYWORDS]
         : members;
       const filtered = searchQuery
-        ? candidates.filter((member) =>
-            member.name.toLowerCase().includes(searchQuery.toLowerCase())
-          )
+        ? rankMentionMatches(candidates, searchQuery)
         : candidates;
       setFilteredMembers(filtered);
       setSelectedIndex(filtered.length > 0 ? 0 : -1);

@@ -526,6 +526,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         selectedIndex={mentionAutocomplete.selectedIndex}
         position={mentionAutocomplete.position}
         onSelectMember={mentionAutocomplete.selectMember}
+        showAvatars
       />
 
       <MentionAutocompleteDropdown
