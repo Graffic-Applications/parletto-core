@@ -101,7 +101,7 @@ namespace :parletto do
 
   namespace :import do
     # All the work is in SlackImport; see docs/slack-import.md.
-    desc "Import a Slack workspace export (the zip, or the folder it unzips to) into an organization: parletto:import:slack[ORG_SLUG,/path/to/export.zip] (DRY_RUN=1 prints the summary and saves nothing)"
+    desc "Import a Slack workspace export (the zip, or the folder it unzips to) into an organization: parletto:import:slack[ORG_SLUG,/path/to/export.zip] (DRY_RUN=1 prints the summary and saves nothing; SLACK_IMPORT_FILES=1 copies the uploaded files, with SLACK_TOKEN when the export's links need one)"
     task :slack, [ :org_slug, :path ] => :environment do |_task, args|
       usage = 'Usage: bin/rails "parletto:import:slack[ORG_SLUG,/path/to/export.zip]"'
       abort usage if args[:org_slug].blank? || args[:path].blank?
@@ -109,7 +109,8 @@ namespace :parletto do
       organization = Organization.find_by(slug: args[:org_slug])
       abort "No organization with slug #{args[:org_slug]}." unless organization
 
-      import = SlackImport.new(organization: organization, path: args[:path], dry_run: ENV["DRY_RUN"] == "1")
+      import = SlackImport.new(organization: organization, path: args[:path], dry_run: ENV["DRY_RUN"] == "1",
+                                copy_files: ENV["SLACK_IMPORT_FILES"] == "1")
       begin
         import.run
       rescue SlackImport::Error => e

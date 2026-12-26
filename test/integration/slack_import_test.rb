@@ -103,8 +103,10 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     docs = Rails.root.join("docs/slack-import.md").read
 
     SlackImport::COUNTERS.each_value { |label| assert_includes docs, label }
+    SlackImport::FileCopy::REASONS.each_value { |reason| assert_includes docs, "(not imported: Slack file, #{reason})" }
     [ "Users: ", "Archived accounts (deleted in Slack or without an email, can't sign in): ", "Channels: ",
-      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "Pins: ", "File groups.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
+      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "Pins: ", "Files copied: ", "Files to copy (a dry run downloads nothing): ",
+      "Files not copied (a line with the file name and the reason instead): ", "File groups.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
     (SlackImport::SKIPPED_SUBTYPES.keys + SlackImport::IMPORTED_SUBTYPES.compact).each do |subtype|
       assert_includes docs, "`#{subtype}`"
     end
@@ -611,5 +613,245 @@ class SlackImportTest < ActionDispatch::IntegrationTest
   test "a path that is not an export raises a clear error" do
     error = assert_raises(SlackImport::Error) { import(Rails.root.join("tmp/no-such-export")) }
     assert_match(/no-such-export does not exist. Pass the Slack export zip, or the folder it unzips to./, error.message)
+  end
+
+  # --- Copying files (SLACK_IMPORT_FILES=1). No real network: FileCopy gets
+  # fake connections that serve @downloads (url => response or error). ---
+
+  NOTES_URL = "https://files.slack.com/files-pri/T0-F001/notes.pdf".freeze
+  NOTES_TS = "1709380200.000500".freeze
+  PDF = "%PDF-1.4 notes".b.freeze
+
+  class FakeResponse
+    def initialize(code:, headers: {}, chunks: [])
+      @code = code
+      @headers = headers.transform_keys(&:downcase)
+      @chunks = chunks
+    end
+
+    def code = @code.to_s
+    def [](name) = @headers[name.downcase]
+
+    def read_body
+      @chunks.each { |chunk| yield chunk }
+    end
+  end
+
+  class FakeConnection
+    def initialize(page, requests)
+      @page = page
+      @requests = requests
+    end
+
+    def start
+      yield self
+    end
+
+    def request(request)
+      @requests << request
+      raise @page if @page.is_a?(Exception)
+
+      yield @page
+    end
+  end
+
+  def pdf_page(body = PDF)
+    FakeResponse.new(code: 200, headers: { "Content-Type" => "application/pdf" }, chunks: [ body ])
+  end
+
+  def file_copy(token: nil, max_bytes: ApplicationConstants::MAX_FILE_SIZE)
+    @requests ||= []
+    SlackImport::FileCopy.new(organization: @organization, token: token, max_bytes: max_bytes, connection_factory: lambda { |uri|
+      page = @downloads.fetch(uri.to_s) { raise "unexpected request to #{uri}" }
+      FakeConnection.new(page, @requests)
+    })
+  end
+
+  def import_files(path = EXPORT, **options)
+    import(path, file_copy: file_copy(**options.extract!(:token, :max_bytes)), **options)
+  end
+
+  def copied_blobs(message)
+    message.reload.content.embeds.map(&:blob)
+  end
+
+  test "with SLACK_IMPORT_FILES a file uploaded to Slack is copied into its message, as an attachment" do
+    @downloads = { NOTES_URL => pdf_page }
+    result = nil
+    assert_difference -> { ActiveStorage::Blob.count } => 1 do
+      result = import_files
+    end
+
+    message = message_with_ts(NOTES_TS)
+    blob = copied_blobs(message).sole
+    assert_equal "notes.pdf", blob.filename.to_s
+    assert_equal "application/pdf", blob.content_type
+    assert_equal PDF, blob.download
+    assert_equal "F001", blob.metadata["slack_file_id"]
+    assert_equal @olive.id, blob.metadata["uploaded_by_id"]
+    assert_match %r{\Aorganizations/#{@organization.id}/files/\w+\.pdf\z}, blob.key
+    html = message.content.body.to_html
+    assert_includes html, %(sgid="#{blob.attachable_sgid}")
+    assert_not_includes message.plain_text, "not imported"
+    # No token: none is sent
+    assert_nil @requests.sole["Authorization"]
+
+    assert_equal 1, result.files_copied
+    assert_includes result.summary, "Files copied: 1, 0 already copied"
+    # The external link and the hidden file are as before
+    assert_includes result.summary, "Files not imported (a line with the file name or link instead): 2"
+    spec = message_with_ts("1709380600.000900")
+    assert_includes spec.content.body.to_html, %(📎 <a href="https://docs.example.com/spec">Spec doc</a>)
+    assert_includes spec.plain_text, "📎 A file (not imported: deleted or hidden in Slack)"
+  end
+
+  test "the copy reads url_private_download first, and sends SLACK_TOKEN only when the link has no token of its own" do
+    with_export do |dir|
+      day = Pathname(dir).join("release-planning/2024-03-02.json")
+      day.write(day.read.sub(%("url_private": "#{NOTES_URL}"),
+                             %("url_private": "#{NOTES_URL}", "url_private_download": "#{NOTES_URL}?download=1", "mimetype": "application/pdf")))
+      @downloads = { "#{NOTES_URL}?download=1" => pdf_page }
+      result = import_files(dir, token: "xoxp-secret-token")
+
+      assert_equal "Bearer xoxp-secret-token", @requests.sole["Authorization"]
+      assert_equal 1, result.files_copied
+      assert_not_includes result.summary, "xoxp"
+    end
+  end
+
+  test "SLACK_TOKEN is not sent with a link that carries a token, nor to a host other than Slack's" do
+    with_export do |dir|
+      day = Pathname(dir).join("release-planning/2024-03-02.json")
+      day.write(day.read.sub(NOTES_URL, "#{NOTES_URL}?t=xoxe-from-the-export"))
+      @downloads = { "#{NOTES_URL}?t=xoxe-from-the-export" => FakeResponse.new(code: 302, headers: { "Location" => "https://cdn.example.com/notes.pdf" }),
+                     "https://cdn.example.com/notes.pdf" => pdf_page }
+      import_files(dir, token: "xoxp-secret-token")
+
+      assert_equal 2, @requests.size, "follows the redirect"
+      assert_equal [ nil, nil ], @requests.map { |request| request["Authorization"] }
+      assert_equal PDF, copied_blobs(message_with_ts(NOTES_TS)).sole.download
+    end
+  end
+
+  test "a file over the upload size limit is not downloaded and keeps its line, with the reason" do
+    @downloads = {}
+    result = nil
+    assert_no_difference -> { ActiveStorage::Blob.count } do
+      result = import_files(max_bytes: 50_000) # the export says 52,344 bytes
+    end
+
+    assert_empty @requests
+    assert_equal "📎 notes.pdf (not imported: Slack file, too large)", message_with_ts(NOTES_TS).plain_text
+    assert_includes result.summary, "Files not copied (a line with the file name and the reason instead): 1 (1 too large)"
+    assert_not_includes result.summary, "Files not imported (a line with the file name or link instead): 3"
+  end
+
+  test "a download that turns out larger than the limit is stopped and not stored" do
+    @downloads = { NOTES_URL => pdf_page("x" * 60_000) }
+    with_export do |dir|
+      day = Pathname(dir).join("release-planning/2024-03-02.json")
+      day.write(day.read.sub(%("size": 52344, ), ""))
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        import_files(dir, max_bytes: 50_000)
+      end
+    end
+
+    assert_equal "📎 notes.pdf (not imported: Slack file, too large)", message_with_ts(NOTES_TS).plain_text
+  end
+
+  test "a file the upload policy refuses keeps its line, with the reason" do
+    policy = DenyingPolicy.new("Over your plan's storage")
+    @downloads = {}
+    result = with_upload_policy(policy) { import_files }
+
+    assert_equal :slack_import, policy.calls.sole.last[:kind]
+    assert_equal 52_344, policy.calls.sole.last[:byte_size]
+    assert_equal "📎 notes.pdf (not imported: Slack file, refused by the upload policy)", message_with_ts(NOTES_TS).plain_text
+    assert_includes result.summary, "Files not copied (a line with the file name and the reason instead): 1 (1 refused by the upload policy)"
+  end
+
+  test "a 403 keeps the line with the reason; each re-run tries again and replaces the line once the file comes" do
+    {
+      FakeResponse.new(code: 403) => "no access",
+      FakeResponse.new(code: 200, headers: { "Content-Type" => "text/html" }, chunks: [ "<html>Sign in</html>" ]) => "no access",
+      FakeResponse.new(code: 404) => "not found",
+      Net::OpenTimeout.new => "timed out",
+      FakeResponse.new(code: 500) => "download failed"
+    }.each do |page, reason|
+      @downloads = { NOTES_URL => page }
+      result = nil
+      assert_no_difference -> { ActiveStorage::Blob.count } do
+        result = import_files
+      end
+
+      assert_equal "📎 notes.pdf (not imported: Slack file, #{reason})", message_with_ts(NOTES_TS).plain_text
+      assert_includes result.summary, "Files not copied (a line with the file name and the reason instead): 1 (1 #{reason})"
+      assert_includes result.summary, "Files copied: 0, 0 already copied"
+    end
+
+    @downloads = { NOTES_URL => pdf_page }
+    result = import_files
+    message = message_with_ts(NOTES_TS)
+    assert_equal "notes.pdf", copied_blobs(message).sole.filename.to_s
+    assert_not_includes message.plain_text, "not imported"
+    assert_includes result.summary, "Files copied: 1, 0 already copied"
+    assert_not_includes result.summary, "Files not copied"
+    assert_not_includes result.summary, "Nothing new"
+  end
+
+  test "a re-run never copies a file twice" do
+    @downloads = { NOTES_URL => pdf_page }
+    import_files
+    @requests.clear
+
+    result = nil
+    assert_no_difference [ -> { ActiveStorage::Blob.count }, -> { ActiveStorage::Attachment.count }, -> { Message.count } ] do
+      result = import_files
+    end
+
+    assert_empty @requests
+    assert_equal 1, copied_blobs(message_with_ts(NOTES_TS)).size
+    assert_includes result.summary, "Files copied: 0, 1 already copied"
+    assert_includes result.summary, "Nothing new: everything in this export was imported before."
+  end
+
+  test "a re-run with SLACK_IMPORT_FILES copies the files into messages an earlier run imported without them" do
+    import
+    message = message_with_ts(NOTES_TS)
+    updated_at = message.updated_at
+
+    @downloads = { NOTES_URL => pdf_page }
+    result = import_files
+
+    message.reload
+    assert_equal "notes.pdf", copied_blobs(message).sole.filename.to_s
+    assert_not_includes message.plain_text, "not imported"
+    assert_equal updated_at, message.updated_at
+    assert_equal 0, result.messages
+    assert_includes result.summary, "Files copied: 1, 0 already copied"
+  end
+
+  test "without SLACK_IMPORT_FILES nothing is downloaded and files stay a line" do
+    result = nil
+    assert_no_difference -> { ActiveStorage::Blob.count } do
+      result = import
+    end
+
+    assert_equal "📎 notes.pdf (not imported: Slack file)", message_with_ts(NOTES_TS).plain_text
+    assert_not_includes result.summary, "Files copied"
+    assert_not_includes result.summary, "Files not copied"
+    assert_includes result.summary, "Files not imported (a line with the file name or link instead): 3"
+  end
+
+  test "a dry run with SLACK_IMPORT_FILES downloads nothing and counts the files it would copy" do
+    @downloads = {}
+    result = nil
+    assert_no_difference -> { ActiveStorage::Blob.count } do
+      result = import_files(dry_run: true)
+    end
+
+    assert_empty @requests
+    assert_includes result.summary, "Files to copy (a dry run downloads nothing): 1"
+    assert_includes result.summary, "Files not imported (a line with the file name or link instead): 2"
   end
 end

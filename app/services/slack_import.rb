@@ -37,7 +37,13 @@
 # in one transaction and rolls it back at the end; with SQLite, on a copy of
 # the database in a temporary folder, so that its transaction keeps nobody
 # from writing (PCORE-513). Nothing else is written to disk but the temporary
-# folder a zip is unzipped into.
+# folder a zip is unzipped into, and, with copy_files, the files copied.
+#
+# With copy_files (SLACK_IMPORT_FILES=1), the files uploaded to Slack are
+# downloaded (FileCopy) and attached to their messages, between writes: a
+# message with files to copy starts a write of its own, after its downloads.
+# A re-run adds the files missing from messages imported before, found by
+# their Slack file id.
 #
 # Messages are created directly rather than through MessageCreationService, so
 # nobody is notified and no link previews are fetched; messages pinned in Slack
@@ -133,11 +139,15 @@ class SlackImport
   attr_reader :created_users, :users_reused, :archived_created, :archived_reused, :channels_created,
               :channels_already_imported, :channels_reused, :private_created, :private_already_imported,
               :private_reused, :dms_created, :dms_reused, :messages, :replies,
-              :messages_reused, :reactions, :pins, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
+              :messages_reused, :reactions, :pins, :files_copied,
+              :files_already_copied, :files_to_copy, :files_not_copied, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
 
+  # +copy_files+ copies the files uploaded to Slack into Parletto (FileCopy);
+  # +file_copy+ is the FileCopy to use, for tests
   def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes, batch_seconds: BATCH_SECONDS,
-                 batch_pause: BATCH_PAUSE)
+                 batch_pause: BATCH_PAUSE, copy_files: false, file_copy: nil)
     @organization = organization
+    @file_copy = file_copy || (FileCopy.new(organization: organization) if copy_files)
     @source = path.to_s
     @dry_run = dry_run
     @max_bytes = max_bytes
@@ -161,6 +171,11 @@ class SlackImport
     @messages_reused = 0
     @reactions = 0
     @pins = 0
+    @files_copied = 0
+    @files_already_copied = 0
+    @files_to_copy = 0
+    # Files FileCopy could not copy: reason => count
+    @files_not_copied = Hash.new(0)
     @counts = Hash.new(0)
     @other_subtypes = Hash.new(0)
     @channel_errors = {}
@@ -245,6 +260,17 @@ class SlackImport
     lines << "Messages: #{@messages} imported (#{@replies} of them thread replies), #{@messages_reused} already imported"
     lines << "Reactions: #{@reactions}"
     lines << "Pins: #{@pins}"
+    if @file_copy && @dry_run
+      lines << "Files to copy (a dry run downloads nothing): #{@files_to_copy}"
+    elsif @file_copy
+      lines << "Files copied: #{@files_copied}, #{@files_already_copied} already copied"
+    end
+    if @files_not_copied.any?
+      reasons = @files_not_copied.sort_by { |reason, count| [ -count, reason ] }
+        .map { |reason, count| "#{count} #{FileCopy::REASONS.fetch(reason)}" }
+      lines << "Files not copied (a line with the file name and the reason instead): " \
+               "#{@files_not_copied.values.sum} (#{reasons.join(", ")})"
+    end
     lines << "Nothing new: everything in this export was imported before." if nothing_new?
     COUNTERS.each { |key, label| lines << "#{label}: #{@counts[key]}" if @counts[key].positive? }
     @other_subtypes.sort.each { |subtype, count| lines << "Skipped other message types (#{subtype}): #{count}" }
@@ -267,7 +293,8 @@ class SlackImport
 
   def nothing_new?
     @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @private_created.zero? &&
-      @dms_created.zero? && @messages.zero? && @reactions.zero? && @pins.zero? && @messages_reused.positive?
+      @dms_created.zero? && @messages.zero? && @reactions.zero? && @pins.zero? && @files_copied.zero? &&
+      @messages_reused.positive?
   end
 
   private
@@ -699,11 +726,13 @@ class SlackImport
   end
 
   TALLIES = %i[@channels_created @channels_already_imported @channels_reused @private_created @private_already_imported
-               @private_reused @dms_created @dms_reused @messages @replies @messages_reused @reactions @pins].freeze
+               @private_reused @dms_created @dms_reused @messages @replies @messages_reused @reactions @pins @files_copied
+               @files_already_copied @files_to_copy].freeze
 
   def channel_tallies
     TALLIES.to_h { |name| [ name, instance_variable_get(name) ] }
-      .merge(counts: @counts.dup, other_subtypes: @other_subtypes.dup, file_errors: @file_errors.dup)
+      .merge(counts: @counts.dup, other_subtypes: @other_subtypes.dup, file_errors: @file_errors.dup,
+             files_not_copied: @files_not_copied.dup)
   end
 
   def restore_channel_tallies(tallies)
@@ -711,6 +740,7 @@ class SlackImport
     @counts = tallies[:counts]
     @other_subtypes = tallies[:other_subtypes]
     @file_errors = tallies[:file_errors]
+    @files_not_copied = tallies[:files_not_copied]
   end
 
   # Accounts first created in a channel that was rolled back are gone again
@@ -890,19 +920,29 @@ class SlackImport
     # Who can pin there
     @member_ids = channel.channel_memberships.pluck(:user_id).to_set
 
-    # A batch of messages per transaction, committed every BATCH_SECONDS
+    # A batch of messages per transaction, committed every BATCH_SECONDS. A
+    # message with files to copy starts a batch of its own, its files
+    # downloaded before it, so no download holds the write lock.
     index = 0
     while index < entries.size
-      write do
-        started = monotonic_now
-        loop do
-          import_entry(channel, entries[index], by_ts)
-          index += 1
-          break if index == entries.size || monotonic_now - started >= @batch_seconds
+      first = index
+      copies = prepare_files(entries[first], by_ts)
+      begin
+        write do
+          started = monotonic_now
+          loop do
+            import_entry(channel, entries[index], by_ts, (copies if index == first))
+            index += 1
+            break if index == entries.size || monotonic_now - started >= @batch_seconds ||
+              files_to_copy?(entries[index])
+          end
+          # A mention may have made some of them meanwhile; those are left out
+          ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
+          @new_participations = []
         end
-        # A mention may have made some of them meanwhile; those are left out
-        ThreadParticipation.insert_all(@new_participations) if @new_participations.any?
-        @new_participations = []
+      rescue StandardError
+        discard_copies(copies)
+        raise
       end
       # channel.messages.new keeps every message it built, with its rich text:
       # 1.9 GB at 50,000 messages until PCORE-509
@@ -910,12 +950,14 @@ class SlackImport
     end
   end
 
-  def import_entry(channel, entry, by_ts)
+  # +copies+ are the entry's files prepare_files copied
+  def import_entry(channel, entry, by_ts, copies = nil)
     return unless importable?(entry)
 
     ts = entry["ts"].to_s
     if by_ts.key?(ts)
       @messages_reused += 1
+      add_files(by_ts[ts].id, entry, copies) if copies.present?
       return
     end
 
@@ -927,34 +969,38 @@ class SlackImport
     end
     parentless = thread_ts.present? && thread_ts != ts && root.nil?
 
-    imported = create_message(channel, entry, root, parentless)
+    imported = create_message(channel, entry, root, parentless, copies)
     by_ts[ts] = imported if imported
     # A pinned message Parletto could not store
     @counts[:pins] += 1 if imported.nil? && entry["pinned_to"].present?
   end
 
   def importable?(entry)
-    subtype = entry["subtype"]
-    reason =
-      if entry["type"] != "message" || !entry["ts"].to_s.match?(TS_FORMAT) then :non_messages
-      elsif SKIPPED_SUBTYPES.key?(subtype) then SKIPPED_SUBTYPES[subtype]
-      elsif entry["text"].to_s.strip == DELETED_TEXT && entry["user"].to_s == SLACKBOT_ID then :deleted_messages
-      elsif entry["text"].to_s.strip == DELETED_TEXT && entry["hidden"] then :deleted_messages
-      end
-    if reason
+    reason = skip_reason(entry)
+    return true unless reason
+
+    if reason == :other_subtype
+      @other_subtypes[entry["subtype"]] += 1
+    else
       @counts[reason] += 1
-      return false
     end
-    unless IMPORTED_SUBTYPES.include?(subtype)
-      @other_subtypes[subtype] += 1
-      return false
-    end
-    true
+    false
   end
 
-  def create_message(channel, entry, root, parentless)
+  # Why an entry is not imported: a COUNTERS key, :other_subtype, or nil
+  def skip_reason(entry)
+    subtype = entry["subtype"]
+    if entry["type"] != "message" || !entry["ts"].to_s.match?(TS_FORMAT) then :non_messages
+    elsif SKIPPED_SUBTYPES.key?(subtype) then SKIPPED_SUBTYPES[subtype]
+    elsif entry["text"].to_s.strip == DELETED_TEXT && entry["user"].to_s == SLACKBOT_ID then :deleted_messages
+    elsif entry["text"].to_s.strip == DELETED_TEXT && entry["hidden"] then :deleted_messages
+    elsif !IMPORTED_SUBTYPES.include?(subtype) then :other_subtype
+    end
+  end
+
+  def create_message(channel, entry, root, parentless, copies)
     author, app_name = author_for(entry)
-    html = message_html(entry)
+    html = message_html(entry, copies)
     if html.nil?
       @counts[:empty_messages] += 1
       return
@@ -973,6 +1019,7 @@ class SlackImport
                                    edited_at: edited_at, imported: true)
     unless message.save
       @counts[:unstorable] += 1
+      discard_copies(copies)
       return
     end
 
@@ -987,6 +1034,7 @@ class SlackImport
     @messages += 1
     import_reactions(message, entry["reactions"])
     import_pin(message, author, entry["pinned_to"]) if entry["pinned_to"].present?
+    tally_copies(copies)
     Imported.new(message.id, root.nil?, author.id)
   end
 
@@ -1000,18 +1048,115 @@ class SlackImport
 
   # The text, then a line per file. A bot message with no text of its own
   # shows its attachments' text.
-  def message_html(entry)
+  def message_html(entry, copies = nil)
     text = entry["text"].to_s
     text = attachments_text(entry["attachments"]) if text.strip.empty?
     parts = [ Mrkdwn.to_html(text, @mrkdwn) ]
-    files = entry["files"] || [ entry["file"] ].compact
-    Array(files).each do |file|
-      next unless file.is_a?(Hash)
-
-      parts << file_html(file)
-      @counts[:files] += 1
+    entry_files(entry).each do |file|
+      copy = copies&.[](file["id"].to_s)
+      parts << file_html(file, copy)
+      # Copies are counted once the message is saved (tally_copies)
+      @counts[:files] += 1 unless copy
     end
     parts.compact.join.presence
+  end
+
+  def entry_files(entry)
+    Array(entry["files"] || [ entry["file"] ].compact).select { |file| file.is_a?(Hash) }
+  end
+
+  # The files of an entry FileCopy can copy: uploaded to Slack, with an id,
+  # neither deleted, hidden nor a link to elsewhere
+  def uploaded_files(entry)
+    entry_files(entry).select { |file| file["id"].present? && !external_url(file) && file_name(file) }
+  end
+
+  def files_to_copy?(entry)
+    @file_copy.present? && skip_reason(entry).nil? && uploaded_files(entry).any?
+  end
+
+  # The entry's uploaded files, copied before the write that adds them to
+  # their message (see import_messages): Slack file id => its blob, or the
+  # FileCopy::REASONS key it was not copied for, or :attached when an earlier
+  # run copied it into the message, or :dry_run (a dry run downloads nothing)
+  def prepare_files(entry, by_ts)
+    return unless files_to_copy?(entry)
+
+    imported = by_ts[entry["ts"].to_s]
+    attached = imported ? copied_slack_ids(imported.id) : Set.new
+    uploaded_files(entry).to_h do |file|
+      id = file["id"].to_s
+      copy = if attached.include?(id) then :attached
+      elsif @dry_run then :dry_run
+      else
+        begin
+          @file_copy.copy(file, user: @users_by_slack_id[entry["user"].to_s] || placeholder)
+        rescue FileCopy::Failed => e
+          e.reason
+        end
+      end
+      [ id, copy ]
+    end
+  end
+
+  # The Slack ids of the files copied into a message
+  def copied_slack_ids(message_id)
+    rich_texts = ActionText::RichText.where(record_type: "Message", record_id: message_id, name: "content")
+    ActiveStorage::Blob.joins(:attachments)
+      .where(active_storage_attachments: { name: "embeds", record_type: "ActionText::RichText", record_id: rich_texts.select(:id) })
+      .filter_map { |blob| blob.metadata[FileCopy::SLACK_ID_KEY] }.to_set
+  end
+
+  # Files this run copied for a message an earlier run imported (without
+  # them, or when they failed then): each takes the place of its line, or
+  # goes at the end when the line is gone
+  def add_files(message_id, entry, copies)
+    @files_already_copied += copies.count { |_, copy| copy == :attached }
+    pending = copies.reject { |_, copy| copy == :attached }
+    return if pending.empty?
+
+    message = Message.find(message_id)
+    before = message.content.body.to_html
+    fragment = message.content.body.fragment.update do |source|
+      uploaded_files(entry).each do |file|
+        next unless (copy = pending.delete(file["id"].to_s))
+
+        html = file_html(file, copy)
+        pattern = /\A📎 #{Regexp.escape(file_name(file))} \(not imported: Slack file(, [^()]*)?\)\z/
+        line = source.css("div").find { |div| div.text.match?(pattern) }
+        line ? line.replace(html) : source.add_child(html)
+        tally_copy(copy)
+      end
+      source
+    end
+    return if fragment.to_html == before
+
+    # Adding the files is not an edit: updated_at stays
+    updated_at = message.updated_at
+    ActiveRecord::Base.no_touching { message.update!(content: fragment.to_html) }
+    message.update_column(:updated_at, updated_at)
+  end
+
+  def tally_copies(copies)
+    copies&.each_value { |copy| tally_copy(copy) }
+  end
+
+  def tally_copy(copy)
+    case copy
+    when ActiveStorage::Blob then @files_copied += 1
+    when :attached then @files_already_copied += 1
+    when :dry_run then @files_to_copy += 1
+    else @files_not_copied[copy] += 1
+    end
+  end
+
+  # Copies whose message was not saved
+  def discard_copies(copies)
+    copies&.each_value do |copy|
+      copy.purge if copy.is_a?(ActiveStorage::Blob)
+    rescue StandardError => e
+      Rails.logger.error "[SlackImport] Could not remove copied file #{copy.id}: #{e.message}"
+    end
   end
 
   def attachments_text(attachments)
@@ -1023,21 +1168,38 @@ class SlackImport
     end.join("\n")
   end
 
-  # A Slack file as a line of text. The export holds only links to the files
-  # (url_private needs a token of the workspace), so nothing is downloaded.
-  # A later download pass would replace this line with an attachment: the
-  # line, its message's import_ref and the file's id are all it needs.
-  def file_html(file)
-    name = (file["name"].presence || file["title"].presence)&.to_s&.squish
-    url = file["url_external"].to_s if file["mode"] == "external" || file["is_external"]
-    if url&.match?(%r{\Ahttps?://}i)
+  # A Slack file as a line of text, or, copied (+copy+ is its blob), as an
+  # attachment the way the composer embeds one. The export holds only links
+  # to the files (url_private needs a token of the workspace), so without
+  # SLACK_IMPORT_FILES nothing is downloaded. A file that was not copied
+  # keeps its line, with the reason.
+  def file_html(file, copy = nil)
+    if copy.is_a?(ActiveStorage::Blob)
+      url = PresignedUrlService.generate_for_blob(blob: copy)&.dig(:url)
+      return ActionText::Attachment.from_attachable(copy, url: url).to_html
+    end
+
+    name = file_name(file)
+    url = external_url(file)
+    if url
       %(<div>📎 <a href="#{ERB::Util.html_escape(url)}">#{ERB::Util.html_escape(name || url)}</a></div>)
     elsif name
-      "<div>📎 #{ERB::Util.html_escape(name)} (not imported: Slack file)</div>"
+      reason = ", #{FileCopy::REASONS[copy]}" if FileCopy::REASONS.key?(copy)
+      "<div>📎 #{ERB::Util.html_escape(name)} (not imported: Slack file#{reason})</div>"
     else
       # mode "tombstone" (deleted) or "hidden_by_limit" (beyond a free plan's history)
       "<div>📎 A file (not imported: deleted or hidden in Slack)</div>"
     end
+  end
+
+  def file_name(file)
+    (file["name"].presence || file["title"].presence)&.to_s&.squish
+  end
+
+  # A file linked from elsewhere (Google Drive and the like)
+  def external_url(file)
+    url = file["url_external"].to_s if file["mode"] == "external" || file["is_external"]
+    url if url&.match?(%r{\Ahttps?://}i)
   end
 
   # A message pinned in its Slack conversation is pinned here too, quietly,
