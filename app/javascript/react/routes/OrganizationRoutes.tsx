@@ -6,6 +6,7 @@ import { ChannelShowPage } from "../components/pages/ChannelShowPage";
 import { ChannelNewPage } from "../components/pages/ChannelNewPage";
 import { NewDMPage } from "../components/pages/NewDMPage";
 import { MentionsPage } from "../components/pages/MentionsPage";
+import { ActivityPage } from "../components/pages/ActivityPage";
 import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
 import { DraftsPage } from "../components/pages/DraftsPage";
 import { UnreadsPage } from "../components/pages/UnreadsPage";
@@ -107,6 +108,19 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <MentionsPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // The phone bell's page: mentions, thread replies, reactions, invitations
+    path: "/organizations/:organizationId/activity",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <ActivityPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
