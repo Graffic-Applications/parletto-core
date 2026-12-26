@@ -141,12 +141,16 @@ export const Header: React.FC<HeaderProps> = ({
               {/* With the phone's second line the two stack in the button's
                   44px (24 + 16), so the header row does not grow */}
               <span className="flex flex-col min-w-0 text-left">
-                <span
-                  className={`text-lg font-semibold truncate ${
-                    subtitle ? "max-md:leading-6" : ""
-                  }`}
-                >
-                  {name}
+                {/* The chevron stays next to the name, not after a long topic */}
+                <span className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`text-lg font-semibold min-w-0 truncate ${
+                      subtitle ? "max-md:leading-6" : ""
+                    }`}
+                  >
+                    {name}
+                  </span>
+                  <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
                 </span>
                 {subtitle && (
                   <span
@@ -157,7 +161,6 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 )}
               </span>
-              <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </h2>
         ) : (
