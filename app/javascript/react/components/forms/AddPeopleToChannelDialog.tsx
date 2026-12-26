@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  PHONE_DIALOG_BODY,
+} from "../ui/dialog";
 import { channelsService } from "@/lib/services/channels";
 import { useNavigate } from "react-router-dom";
 import { BotBadge } from "../ui/BotBadge";
@@ -168,93 +174,98 @@ export default function AddPeopleToChannelDialog({
 
   return (
     <Dialog open={showAddMembersDialog} onOpenChange={setShowAddMembersDialog}>
-      <DialogContent>
+      <DialogContent fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>Add People to Channel</DialogTitle>
         </DialogHeader>
-        <div>
-          {errors.length > 0 && (
-            <div className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded mb-4">
-              <h3 className="font-semibold mb-2">
-                Please fix the following errors:
-              </h3>
-              <ul className="list-disc list-inside">
-                {errors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Add People (optional)
-            </label>
-            <div className="relative">
-              <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-parletto-plum focus-within:ring-2 focus-within:ring-parletto-plum min-h-[42px] bg-white">
-                <div className="flex flex-wrap gap-2 items-center">
-                  {selectedMembers.map((member) => (
-                    <span
-                      key={member.id}
-                      className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
-                    >
-                      {member.name}
-                      {member.bot && <BotBadge />}
-                      <button
-                        type="button"
-                        onClick={() => removeMember(member.id)}
-                        className="hover:text-parletto-plum/90"
-                      >
-                        ×
-                      </button>
-                    </span>
+        <div className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col">
+          <div className={PHONE_DIALOG_BODY}>
+            {errors.length > 0 && (
+              <div className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded mb-4">
+                <h3 className="font-semibold mb-2">
+                  Please fix the following errors:
+                </h3>
+                <ul className="list-disc list-inside">
+                  {errors.map((error, index) => (
+                    <li key={index}>{error}</li>
                   ))}
-                </div>
-                <input
-                  type="text"
-                  ref={memberInputRef}
-                  placeholder="Type a name…"
-                  autoFocus
-                  value={memberSearchQuery}
-                  onChange={(e) => setMemberSearchQuery(e.target.value)}
-                  onKeyDown={onKeyDown}
-                  className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
-                />
+                </ul>
               </div>
-              {suggestions.length > 0 && (
-                <div
-                  ref={memberDropdownRef}
-                  aria-label="People and bots to add"
-                  className="absolute mt-1 z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48"
-                >
-                  {suggestions.map((member, index) => (
-                    <button
-                      key={member.id}
-                      type="button"
-                      onClick={() => toggleMember(member)}
-                      aria-current={index === activeIndex ? "true" : undefined}
-                      className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2 ${
-                        index === activeIndex ? "bg-gray-100" : ""
-                      }`}
-                    >
-                      <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <div className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
-                          {member.name}
-                          {member.bot && <BotBadge />}
-                        </div>
-                        {member.email && (
-                          <div className="text-xs text-gray-500">
-                            {member.email}
-                          </div>
-                        )}
-                      </div>
-                    </button>
-                  ))}
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-2">
+                Add People (optional)
+              </label>
+              <div className="relative">
+                <div className="relative flex items-center flex-wrap gap-2 px-3 py-2 border border-gray-300 rounded-md focus-within:border-parletto-plum focus-within:ring-2 focus-within:ring-parletto-plum min-h-[42px] bg-white">
+                  <div className="flex flex-wrap gap-2 items-center">
+                    {selectedMembers.map((member) => (
+                      <span
+                        key={member.id}
+                        className="inline-flex items-center gap-1 px-2 py-1 bg-parletto-plum/10 text-parletto-plum rounded text-sm"
+                      >
+                        {member.name}
+                        {member.bot && <BotBadge />}
+                        <button
+                          type="button"
+                          onClick={() => removeMember(member.id)}
+                          aria-label={`Remove ${member.name}`}
+                          // A 44px target on a phone, inside the chip
+                          className="hover:text-parletto-plum/90 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-w-11 max-md:min-h-11 max-md:-my-2.5 max-md:-mr-2"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    ref={memberInputRef}
+                    placeholder="Type a name…"
+                    autoFocus
+                    value={memberSearchQuery}
+                    onChange={(e) => setMemberSearchQuery(e.target.value)}
+                    onKeyDown={onKeyDown}
+                    className="flex-1 min-w-[120px] border-0 focus:outline-none p-0"
+                  />
                 </div>
-              )}
+                {suggestions.length > 0 && (
+                  <div
+                    ref={memberDropdownRef}
+                    aria-label="People and bots to add"
+                    // A phone lists them under the field, in the scrolling body
+                    className="absolute mt-1 z-9999 bg-white border border-gray-200 rounded-md shadow-xl max-h-48 overflow-y-auto min-w-48 max-md:static max-md:max-h-none max-md:shadow-none"
+                  >
+                    {suggestions.map((member, index) => (
+                      <button
+                        key={member.id}
+                        type="button"
+                        onClick={() => toggleMember(member)}
+                        aria-current={index === activeIndex ? "true" : undefined}
+                        className={`w-full text-left px-4 py-2 hover:bg-gray-50 flex items-center gap-2 ${
+                          index === activeIndex ? "bg-gray-100" : ""
+                        }`}
+                      >
+                        <div className="w-8 h-8 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-xs">
+                          {member.name.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="text-sm font-medium text-gray-900 flex items-center gap-1.5">
+                            {member.name}
+                            {member.bot && <BotBadge />}
+                          </div>
+                          {member.email && (
+                            <div className="text-xs text-gray-500">
+                              {member.email}
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -265,14 +276,14 @@ export default function AddPeopleToChannelDialog({
               // Nobody picked yet: a typed name alone adds no one (Skip
               // opens the channel without adding anyone)
               disabled={addingMembers || selectedMembers.length === 0}
-              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50"
+              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 min-h-11 md:min-h-0"
             >
               {addingMembers ? "Adding..." : "Add People"}
             </button>
             <button
               type="button"
               onClick={() => setShowAddMembersDialog(false)}
-              className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors"
+              className="bg-gray-500 hover:bg-gray-600 text-white font-medium py-2 px-4 rounded-md transition-colors min-h-11 md:min-h-0"
             >
               {onMembersAdded ? "Cancel" : "Skip"}
             </button>
