@@ -257,6 +257,15 @@ describe("ChannelDetailsDialog", () => {
     expect(row.textContent).toContain("mockup.png");
     expect(row.textContent).toContain("Bea");
 
+    // The image opens in the viewer over the details; closing it goes back
+    await click(row.querySelector("button[aria-label='View mockup.png']") as HTMLElement);
+    const viewer = () => document.querySelector("[data-image-viewer-card] img");
+    expect(viewer()!.getAttribute("src")).toBe("/uploads/mockup.png");
+    await click(document.querySelector("button[aria-label='Close'][class*='rounded-full']") as HTMLElement);
+    expect(viewer()).toBeNull();
+    expect(dialog()).not.toBeNull();
+    expect(panel().querySelector("[data-file-row='40']")).not.toBeNull();
+
     // Its message link closes the details and goes to the message
     await click(Array.from(row.querySelectorAll("a")).find((a) => a.textContent === "Open message")!);
     expect(dialog()).toBeNull();

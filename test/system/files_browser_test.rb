@@ -59,6 +59,13 @@ class FilesBrowserSystemTest < ApplicationSystemTestCase
 
     find("select[aria-label='Type']").select("Images")
     assert_selector "[data-file-row]", count: 1
+    # The image opens in the app's viewer, not a new tab
+    within("[data-file-row]") { click_button "mockup.png" }
+    assert_selector "[data-image-viewer-card] img[src*='/uploads/']"
+    assert_equal 1, windows.size
+    find("button[aria-label='Close']").click
+    assert_no_selector "[data-image-viewer-card]"
+
     within("[data-file-row]") do
       assert_text "mockup.png"
       click_link "#design"
