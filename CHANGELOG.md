@@ -10,6 +10,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Changed
 
+- The push job now logs one info line per message, so the logs show who got a push without a look at the database: `WebPushJob: message <id> native delivered=[…] failed=[…] gone=[…] web delivered=[…] failed=[…] gone=[…] skipped_active=[…]`. It lists the ids of the iOS/Android devices and browser subscriptions that got the push, those that failed with the provider's HTTP status (`<id>:500`, or `<id>:error` when it couldn't be reached), and those deleted because APNs, FCM or the push service no longer knows them. `skipped_active` lists the ids of recipients left out because Parletto was open in the foreground. The line has ids only: never message content, tokens, endpoints or emails. No migration. (PCORE-711)
 - Opening a channel is quicker to place its "New messages" divider. `GET /api/v1/channels/:id` no longer includes the channel's latest page of `messages`, which the web app never read (it loads history from `GET /api/v1/channels/:id/messages`). On a channel of long messages the response went from about 260 ms and 245 KB to about 4 ms and under 1 KB in a local test. A script that reads `messages` from it can add `?include=messages` to get the same page as before. Bots are unchanged: their `GET /api/v1/channels/:id` never had messages. No migration. (PCORE-738)
 
 ## [0.1.22] - 2026-12-26
