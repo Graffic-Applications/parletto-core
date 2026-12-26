@@ -36,8 +36,7 @@ class ChannelAddBotsTest < ApplicationSystemTestCase
 
     channel = @organization.channels.find_by!(name: "bot-room")
     assert_current_path organization_organization_channel_path(@organization, channel)
-    find("button[aria-label='Channel actions']").click
-    click_button "Members"
+    open_channel_details("Members")
     within("ul[aria-label='Channel members']") do
       assert_selector "li", text: "Spar agent"
       within("li", text: "Spar agent") { assert_selector "[data-testid='bot-badge']" }

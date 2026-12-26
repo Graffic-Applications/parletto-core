@@ -1,8 +1,7 @@
 require "application_system_test_case"
 
-# Pin a message from its menu, see the Pinned count in the header's
-# three-dot menu go up,
-# and open a pinned message from the list, even one beyond the first page.
+# Pin a message from its menu, see the count in the channel details'
+# Pinned tab go up, and open a pinned message from the list, even one beyond the first page.
 class PinnedMessagesSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -17,18 +16,19 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
-  # Pinned messages is an item in the channel header's three-dot menu, with
-  # the count in its label; the header has no pin icon (PCORE-733)
+  # The pins are in the Pinned tab of the channel details, opened from its
+  # name, with the count above the list; the header has no pin icon or menu
+  # (PCORE-733, PCORE-780)
   def assert_pinned_item(count)
     assert_no_selector "button[aria-label^='Pinned messages']"
-    find("button[aria-label='Channel actions']").click
-    assert_selector "button[aria-label='Pinned messages (#{count})']"
-    find("button[aria-label='Channel actions']").click
+    open_pinned(count)
+    find("body").send_keys(:escape)
+    assert_no_selector "[data-testid='channel-details']"
   end
 
   def open_pinned(count)
-    find("button[aria-label='Channel actions']").click
-    find("button[aria-label='Pinned messages (#{count})']").click
+    open_channel_details("Pinned")
+    within("[data-testid='channel-details']") { assert_text(/\b#{count} pinned messages?\b/) }
   end
 
   test "pins a message from its menu and opens an older pin from the Pinned list" do

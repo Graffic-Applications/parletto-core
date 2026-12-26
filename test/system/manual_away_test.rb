@@ -35,8 +35,7 @@ class ManualAwayTest < ApplicationSystemTestCase
     using_session(:olive) do
       log_in_as(@olive)
       visit organization_organization_channel_path(@organization, @channel)
-      find("button[aria-label='Channel actions']").click
-      click_button "Members"
+      open_channel_details("Members")
       assert bruno_row.has_no_css?(".bg-green-500", visible: :all)
     end
 

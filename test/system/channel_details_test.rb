@@ -1,8 +1,9 @@
 require "application_system_test_case"
 
 # The channel details (PCORE-725): the channel's name in the header opens
-# About, Members, Pinned and Files tabs. On a phone the header has only the
-# name and Search, and the details fill the screen.
+# About, Members, Pinned and Files tabs, and everything done to the channel.
+# On a phone the header has only the name and Search, and the details fill
+# the screen; a computer's header has the Messages / Canvas tabs too.
 class ChannelDetailsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -46,6 +47,12 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     # Under the name only the topic, no member count (PCORE-785)
     assert_selector "[data-testid='channel-header-subtitle']", exact_text: "Where the details live"
     assert_no_selector "button[data-channel-details]", text: "member"
+    # Messages / Canvas keep their own row under the header (PCORE-780 is a
+    # computer's only)
+    tablist = find("[role='tablist'][aria-label='Channel views']")
+    name = find("button[data-channel-details]")
+    assert_operator tablist.rect.y, :>=, name.rect.y + name.rect.height
+    assert_equal WIDTH, tablist.rect.width.round
 
     find("button[data-channel-details]", text: "details-room").click
 
@@ -131,23 +138,26 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     assert_equal "all", membership.reload.notification_level
   end
 
-  test "on a computer the name opens the details as a panel, Escape closes it, and the header keeps its buttons" do
+  test "on a computer the header has the tabs where its menu was; the name opens the details as a panel, Escape closes it" do
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "The plan"
     assert_selector "main", style: { transform: "none" }
-    assert_selector "button[aria-label='Channel actions']"
     assert_selector "[data-testid='channel-topic']", text: "Where the details live"
-    # Star and Pinned are in the three-dot menu, not icons on the header (PCORE-733)
+    # No menu of its own (PCORE-780): its actions are in the details
+    assert_no_selector "button[aria-label='Channel actions']"
     assert_no_selector "[data-testid='channel-star']"
     assert_no_selector "button[aria-label^='Pinned messages']"
-    find("button[aria-label='Channel actions']").click
-    assert_selector "[data-testid='channel-star']", exact_text: "Star channel"
-    assert_selector "button[aria-label='Pinned messages (0)']"
-    find("button[aria-label='Channel actions']").click
+    # Messages / Canvas in the header row, on the same line as the name
+    tablist = find("[role='tablist'][aria-label='Channel views']")
+    name = find("button[data-channel-details]")
+    assert_operator (tablist.rect.y + tablist.rect.height / 2 - (name.rect.y + name.rect.height / 2)).abs, :<, 4
+    assert_selector "[role='tablist'][aria-label='Channel views']", count: 1
 
     find("button[data-channel-details]").click
     within("[role='dialog']") do
       assert_text "Where the details live"
+      assert_button "Star"
+      assert_button "Search in this channel"
       find("[role='tab']", text: "Pinned").click
       assert_text "Nothing is pinned yet"
     end

@@ -41,7 +41,7 @@ const FOCUS_RING =
 /**
  * The bar under the channel header: the channel's bookmarks as
  * links that open in a new tab, each with a menu to edit or remove it. Hidden
- * while the channel has none; "Add bookmark" is then in the header menu.
+ * while the channel has none; "Add bookmark" is then in the channel details.
  * Refetched whenever a member changes a bookmark.
  */
 export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({

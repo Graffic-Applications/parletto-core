@@ -15,6 +15,7 @@ import {
   LogOut,
   Megaphone,
   Pencil,
+  Search,
   Star,
   Trash2,
 } from "lucide-react";
@@ -74,6 +75,9 @@ interface ChannelDetailsDialogProps {
   onLeave?: () => void;
   onDelete?: () => void;
   onAddPeople?: () => void;
+  // Opens the sidebar message search with in:<channel> filled in; a
+  // computer's only, as a phone has the header's Search
+  onSearchInChannel?: () => void;
   canRemoveMembers?: boolean;
 }
 
@@ -290,9 +294,14 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onLeave,
   onDelete,
   onAddPeople,
+  onSearchInChannel,
   canRemoveMembers = false,
 }) => {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // Run once it has closed, for what focuses something outside it (the
+  // search box): the focus trap holds focus while it is open, and gives it
+  // back to the name as it closes
+  const afterClose = useRef<(() => void) | null>(null);
   const isDM = channel.kind === "direct_message";
   const isPrivate = channel.kind === "private_channel";
   const tabs: ChannelDetailsTab[] = previewing
@@ -432,6 +441,19 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
             {isStarred ? "Starred" : "Star"}
           </button>
         )}
+        {onSearchInChannel && (
+          <button
+            type="button"
+            onClick={() => {
+              afterClose.current = onSearchInChannel;
+              onClose();
+            }}
+            className={`${actionClass} max-md:hidden`}
+          >
+            <Search className="w-4 h-4" aria-hidden="true" />
+            Search in this channel
+          </button>
+        )}
         {!isDM && onRename && (
           <button type="button" onClick={closeThen(onRename)} className={actionClass}>
             <Pencil className="w-4 h-4" aria-hidden="true" />
@@ -496,6 +518,14 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
     <Dialog open={tab !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-testid="channel-details"
+        onCloseAutoFocus={(event) => {
+          const action = afterClose.current;
+          afterClose.current = null;
+          if (action) {
+            event.preventDefault();
+            action();
+          }
+        }}
         // Full screen on a phone, inside the notch and home indicator
         className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none p-safe gap-0 flex flex-col border-none sm:rounded-none md:left-[50%] md:top-[50%] md:translate-x-[-50%] md:translate-y-[-50%] md:h-[min(85vh,680px)] md:max-w-lg md:p-0 md:border md:rounded-lg overflow-hidden"
       >

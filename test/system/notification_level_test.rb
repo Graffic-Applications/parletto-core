@@ -1,8 +1,8 @@
 require "application_system_test_case"
 
-# The channel header's actions menu sets the channel's
-# notification level: All messages, Only mentions or Muted. The pick is
-# checked in the menu and kept after a reload.
+# The channel details set the channel's notification level: All messages,
+# Only mentions or Nothing in a sheet, Mute as a switch of its own. The pick
+# is kept after a reload.
 class NotificationLevelSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -13,37 +13,31 @@ class NotificationLevelSystemTest < ApplicationSystemTestCase
     log_in_as(@user)
   end
 
-  def open_actions
-    find("button[aria-label='Channel actions']").click
+  def assert_level_shown(label)
+    assert_selector "[data-testid='channel-details-notification-level']", exact_text: label
   end
 
-  def level_option(label, checked:)
-    find("[role='group'][aria-label='Notifications'] button[role='menuitemradio'][aria-checked='#{checked}']",
-      text: label)
-  end
-
-  test "set Only mentions, then Muted, then back to All messages from the header menu" do
+  test "on a computer set Only mentions, then Muted, then back to All messages from the details" do
     visit organization_organization_channel_path(@organization, @channel)
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
 
-    open_actions
-    level_option("All messages", checked: true)
-    level_option("Only mentions", checked: false).click
+    open_channel_details
+    assert_level_shown "All messages"
+    find("[data-testid='channel-details'] button[aria-haspopup='dialog']", text: "Notifications").click
+    find("[data-testid='notification-level-sheet'] [role='radio']", text: "Only mentions").click
     assert_text "Notifying you of mentions only"
     assert_equal "mentions", @membership.reload.notification_level
 
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
-    open_actions
-    level_option("Only mentions", checked: true)
-    level_option("Muted", checked: false).click
+    open_channel_details
+    assert_level_shown "Only mentions"
+    find("button[role='switch'][aria-checked='false']", text: "Mute channel").click
     assert_text "Channel muted"
     assert @membership.reload.muted
 
-    open_actions
-    level_option("Muted", checked: true)
-    level_option("All messages", checked: false).click
+    find("button[role='switch'][aria-checked='true']", text: "Mute channel").click
     assert_text "Notifying you of all messages"
     assert_equal "all", @membership.reload.notification_level
   end

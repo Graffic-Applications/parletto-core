@@ -1,6 +1,6 @@
 /**
  * Pin and unpin from the message menu (desktop and mobile), and the
- * channel header's Pinned list, which opens a message with its ?message= link.
+ * channel's Pinned list, which opens a message with its ?message= link.
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -14,10 +14,9 @@ import {
 import { MessageContextMenu } from "../../../app/javascript/react/components/messages/MessageContextMenu";
 import { MessageBottomSheet } from "../../../app/javascript/react/components/messages/MessageBottomSheet";
 import { PinnedMessagesDialog } from "../../../app/javascript/react/components/dialogs/PinnedMessagesDialog";
-import { Header } from "../../../app/javascript/react/components/layout/Header";
 import { pinsService } from "../../../app/javascript/react/lib/services/pins";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
-import type { Channel, Message, Pin } from "../../../app/javascript/react/types";
+import type { Message, Pin } from "../../../app/javascript/react/types";
 import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -251,41 +250,6 @@ describe("pinned messages", () => {
     await renderInChannel(<PinnedMessagesDialog isOpen onClose={() => {}} />);
 
     expect(document.body.textContent).toContain("Nothing is pinned yet");
-  });
-
-  it("shows the count on the Pinned messages item of the header's menu, and opens the list", async () => {
-    const onShowPinned = jest.fn();
-    await renderInChannel(
-      <Header
-        channel={{ id: 3, name: "general", kind: "public_channel" } as Channel}
-        pinnedCount={2}
-        onShowPinned={onShowPinned}
-      />
-    );
-
-    // Not on the header itself: in the three-dot menu
-    expect(button("Pinned messages (2)")).toBeUndefined();
-    await act(async () => button("Channel actions")!.click());
-    expect(document.querySelector("[data-testid='pinned-count']")?.textContent).toBe("2");
-    await act(async () => button("Pinned messages (2)")!.click());
-
-    expect(onShowPinned).toHaveBeenCalled();
-  });
-
-  it("shows no count on the Pinned messages item when nothing is pinned", async () => {
-    await renderInChannel(
-      <Header
-        channel={{ id: 3, name: "general", kind: "public_channel" } as Channel}
-        pinnedCount={0}
-        onShowPinned={() => {}}
-      />
-    );
-
-    await act(async () => button("Channel actions")!.click());
-    const pinned = button("Pinned messages (0)")!;
-    expect(pinned).not.toBeNull();
-    expect(pinned.querySelector("[data-testid='pinned-count']")).toBeNull();
-    expect(pinned.textContent).not.toContain("0");
   });
 
   it("refreshes the pins when a member pins or unpins in this channel", async () => {

@@ -134,6 +134,17 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     end
   end
 
+  # Opens the channel details from the name in the header, where everything
+  # done to the channel is (the header has no menu since PCORE-780), on the
+  # given tab
+  def open_channel_details(tab = "About")
+    find("button[data-channel-details]").click
+    within("[data-testid='channel-details']") do
+      find("[role='tab']", text: tab, exact_text: true).click
+      assert_selector "[role='tab'][aria-selected='true']", text: tab, exact_text: true
+    end
+  end
+
   # Waits until the element's box is the same three frames in a row, so a
   # click isn't aimed at where a sliding toast or menu was a moment ago.
   def wait_until_still(element)
