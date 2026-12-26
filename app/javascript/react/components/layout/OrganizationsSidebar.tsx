@@ -16,7 +16,6 @@ import {
   CircleDot,
   Keyboard,
   Moon,
-  NotebookPen,
   Settings,
   Sparkles,
 } from "lucide-react";
@@ -27,9 +26,6 @@ import { YouSheet } from "./YouSheet";
 interface OrganizationsSidebarProps {
   /** Set only while the current organization has something unread. */
   onMarkAllRead?: () => void;
-  /** Opens your DM with yourself (notes to self), beside the desktop gear.
-   * Not in the phone menu (PCORE-777): on a phone it is first in New DM. */
-  onMessageYourself?: () => void;
   /** Reopens the organization's welcome message on the dashboard, beside the
    * desktop gear and in the phone menu; set only when it has one. */
   welcomeMessage?: { to: string };
@@ -78,7 +74,6 @@ const DoNotDisturbBadge: React.FC<{ label: string; small?: boolean }> = ({
 
 export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
-  onMessageYourself,
   welcomeMessage,
   manualAway,
 }) => {
@@ -624,20 +619,6 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 data-notifications-paused
               >
                 <BellOff className="w-6 h-6" />
-              </button>
-            </div>
-          )}
-          {/* Your DM with yourself, Slack's notes to self */}
-          {onMessageYourself && (
-            <div className="relative group">
-              <button
-                type="button"
-                onClick={onMessageYourself}
-                className="w-12 h-12 mx-auto rounded-lg flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-200 transition-all duration-200 hover:scale-105 cursor-pointer"
-                title="Message yourself"
-                aria-label="Message yourself"
-              >
-                <NotebookPen className="w-6 h-6" />
               </button>
             </div>
           )}
