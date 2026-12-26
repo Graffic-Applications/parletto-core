@@ -92,12 +92,12 @@ export const FilesPage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
-      <div className="p-6 border-b border-gray-200 bg-white">
+      <div className="px-4 py-1.5 md:p-6 border-b border-gray-200 bg-white" data-page-header>
         <div className="flex flex-row items-center gap-2">
           <BackButton onBack={() => navigate(organizationId ? base : "/")} />
           <ChannelName icon={<Files className="w-4 h-4" />} text="Files" />
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-1 mb-1.5 md:mt-4 md:mb-0 flex flex-wrap gap-2">
           <select
             aria-label="Channel"
             value={channelId ?? ""}
