@@ -137,6 +137,8 @@ Rails.application.routes.draw do
     get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
     get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
     get "mentions", to: "mentions#index", as: "organization_mentions"
+    # The phone bell's page
+    get "activity", to: "mentions#index", as: "organization_activity"
     get "saved", to: "saved_messages#index", as: "organization_saved_messages"
     get "drafts", to: "drafts#index", as: "organization_drafts"
     # Every channel and DM with unread messages on one page
