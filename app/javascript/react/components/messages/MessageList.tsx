@@ -228,8 +228,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const { openThread, closeThread } = useThreadPanel();
     const { markAsRead, markUnread } = useNotifications();
     const { scrollDelayed } = useScrollToBottom(containerRef);
-    // The list is only rendered once there are messages to show
-    const listMounted = !loading && messages.length > 0;
+    // Loading until the messages and the read state are both in: the list
+    // is only rendered after that, once there are messages to show
+    const pending = loading || !readStateReady;
+    const listMounted = !pending && messages.length > 0;
     useKeepAtBottom(containerRef, listMounted);
 
     // Whether the list was near the newest message before the latest ones
@@ -649,7 +651,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // Scroll to the linked message and highlight it. A reply is highlighted
     // in its thread, which opens here unless the thread URL already opened it.
     useEffect(() => {
-      if (loading || !readStateReady || !linkTarget) return;
+      if (pending || !linkTarget) return;
       const { id, threadRootId: targetRootId } = linkTarget;
       if (!targetRootId) {
         return highlightMessage(id, () => containerRef.current);
@@ -661,7 +663,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         handleViewThread(targetRootId, id);
       }
       return highlightMessage(id);
-    }, [loading, readStateReady, linkTarget]);
+    }, [pending, linkTarget]);
 
     // Place the "New messages" divider before the first unread message,
     // loading older pages up to it (UNREAD_LOAD_CAP at most). A message link
@@ -774,7 +776,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       followNewest,
     ]);
 
-    if (loading || !readStateReady) {
+    if (pending) {
       return (
         <div className="flex-1 overflow-y-auto flex items-center justify-center">
           <LoadingSpinner text="Loading messages..." fullScreen />
