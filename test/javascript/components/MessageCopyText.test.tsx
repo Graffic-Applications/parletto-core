@@ -115,15 +115,19 @@ describe("Copy text", () => {
       return true;
     });
     Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
-    renderInChannel(<MessageContextMenu message={message()} />);
-    await openMoreMenu();
+    try {
+      renderInChannel(<MessageContextMenu message={message()} />);
+      await openMoreMenu();
 
-    await act(async () => copyButton()!.click());
+      await act(async () => copyButton()!.click());
 
-    expect(execCommand).toHaveBeenCalledWith("copy");
-    expect(copied).toBe("Hello there\nsecond line");
-    expect(toast.success).toHaveBeenCalledWith("Text copied");
-    expect(document.querySelector("textarea")).toBeNull();
+      expect(execCommand).toHaveBeenCalledWith("copy");
+      expect(copied).toBe("Hello there\nsecond line");
+      expect(toast.success).toHaveBeenCalledWith("Text copied");
+      expect(document.querySelector("textarea")).toBeNull();
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
   });
 
   it("says so when the clipboard refuses", async () => {

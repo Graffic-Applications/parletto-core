@@ -106,6 +106,27 @@ describe("pending invitation Copy link", () => {
     expect(toast.success).toHaveBeenCalledWith("Invitation link copied");
   });
 
+  it("copies the link where the clipboard API is denied, as in Android's web view", async () => {
+    writeText.mockRejectedValue(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+    let copied: string | undefined;
+    const execCommand = jest.fn(() => {
+      copied = document.querySelector("textarea")?.value;
+      return true;
+    });
+    Object.defineProperty(document, "execCommand", { value: execCommand, configurable: true });
+    try {
+      await render([invitation({ signup_url: invitationUrl })]);
+
+      await act(async () => copyButton()!.click());
+
+      expect(copied).toBe(invitationUrl);
+      expect(toast.success).toHaveBeenCalledWith("Invitation link copied");
+      expect(container.querySelector("[role=status]")).toBeNull();
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+  });
+
   it("shows the link to copy by hand when the clipboard is unavailable", async () => {
     writeText.mockRejectedValue(new Error("insecure context"));
     await render([invitation({ signup_url: invitationUrl })]);

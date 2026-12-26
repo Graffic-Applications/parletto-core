@@ -10,6 +10,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { OrganizationSettingsBotsSection } from "./OrganizationSettingsBotsSection";
 import { OrganizationSettingsOutgoingWebhooksSection } from "./OrganizationSettingsOutgoingWebhooksSection";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -75,7 +76,7 @@ const WebhookFormDialog: React.FC<WebhookFormDialogProps> = ({
   const copyUrl = async () => {
     if (!url) return;
     try {
-      await navigator.clipboard.writeText(url);
+      await copyToClipboard(url);
       toast.success("Webhook URL copied");
     } catch {
       toast.error("Couldn't copy. Select the URL and copy it instead.");

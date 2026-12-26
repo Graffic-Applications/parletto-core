@@ -29,6 +29,7 @@ import type { TrixEditorElement } from "../../lib/types/trix";
 import type { ChannelCanvas } from "../../types";
 import { TrixEditor } from "../editor";
 import { Button, LoadingSpinner } from "../ui";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 import { ChannelCanvasHistoryDialog } from "./ChannelCanvasHistoryDialog";
 
 export const channelCanvasQueryKey = (channelId: number) => [
@@ -387,23 +388,32 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
 };
 
 // Copies the text, and the HTML where the browser allows it, so it pastes
-// back into Trix with its formatting
+// back into Trix with its formatting. The Android app's WebView refuses
+// both, so the text alone goes through copyToClipboard's fallback there.
 const CopyTextButton: React.FC<{ text: string; html: string }> = ({
   text,
   html,
 }) => {
+  const copyRich = async () => {
+    if (typeof ClipboardItem === "undefined" || !navigator.clipboard?.write) {
+      return false;
+    }
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([text], { type: "text/plain" }),
+          "text/html": new Blob([html], { type: "text/html" }),
+        }),
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const copy = async () => {
     try {
-      if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
-        await navigator.clipboard.write([
-          new ClipboardItem({
-            "text/plain": new Blob([text], { type: "text/plain" }),
-            "text/html": new Blob([html], { type: "text/html" }),
-          }),
-        ]);
-      } else {
-        await navigator.clipboard.writeText(text);
-      }
+      if (!(await copyRich())) await copyToClipboard(text);
       toast.success("Your text was copied");
     } catch {
       toast.error("Couldn't copy: select the text and copy it instead");

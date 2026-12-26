@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { BotBadge } from "../ui/BotBadge";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 
 const errorText = (err: unknown, fallback: string) => {
   const maybeErr = err as { errors?: unknown; message?: string };
@@ -63,7 +64,7 @@ const BotFormDialog: React.FC<BotFormDialogProps> = ({
   const copyToken = async () => {
     if (!token) return;
     try {
-      await navigator.clipboard.writeText(token);
+      await copyToClipboard(token);
       toast.success("Bot token copied");
     } catch {
       toast.error("Couldn't copy. Select the token and copy it instead.");

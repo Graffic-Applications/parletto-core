@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../../lib/services/users";
+import { copyToClipboard } from "../../lib/utils/clipboard";
 
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
@@ -25,7 +26,7 @@ const errorMessage = (err: unknown, fallback: string) => {
 
 const copyText = async (text: string, what: string) => {
   try {
-    await navigator.clipboard.writeText(text);
+    await copyToClipboard(text);
     toast.success(`${what} copied`);
   } catch {
     toast.error(`Couldn't copy. Select the ${what.toLowerCase()} and copy it instead.`);
