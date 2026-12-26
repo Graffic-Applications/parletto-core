@@ -34,6 +34,9 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
 jest.mock("../../../app/javascript/react/lib/hooks/useInbox", () => ({
   useInbox: () => ({ notifications: [], unreadCount: 0 }),
 }));
+jest.mock("../../../app/javascript/react/lib/hooks/useActivityCount", () => ({
+  useActivityCount: () => ({ total: 0 }),
+}));
 
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   organizationsService: {
