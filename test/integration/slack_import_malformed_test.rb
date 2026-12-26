@@ -310,7 +310,7 @@ class SlackImportMalformedTest < ActionDispatch::IntegrationTest
       @created_in_channel = 0
     end
 
-    def create_message(channel, entry, root, parentless)
+    def create_message(channel, entry, root, parentless, copies)
       if channel.name == @fail_in && (@created_in_channel += 1) == @fail_at
         Message.create!(channel: channel, user: User.last, content: "Half of a batch")
         raise IOError, "disk on fire"

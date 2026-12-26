@@ -39,9 +39,33 @@ The quotes matter in most shells because of the square brackets. Without Docker,
   - `#channel` references
   
   A mention of anyone else becomes their name as text (`@Dana Gone`), and an id Slack has no name for stays as it is (`@U0123`). `@here`, `@channel` and `@everyone` stay as text and notify nobody.
-- **Files.** The export holds only links to files, behind a Slack sign-in, so files are not copied. Each file becomes a line in its message. A file uploaded to Slack becomes "📎 notes.pdf (not imported: Slack file)". A file linked from elsewhere (Google Drive and the like) becomes a link to it. A file Slack had already deleted or hidden becomes "📎 A file (not imported: deleted or hidden in Slack)". Download the files you need from Slack before the workspace closes.
+- **Files.** The export holds only links to files, behind a Slack sign-in, so by default files are not copied. Each file becomes a line in its message. A file uploaded to Slack becomes "📎 notes.pdf (not imported: Slack file)". A file linked from elsewhere (Google Drive and the like) becomes a link to it. A file Slack had already deleted or hidden becomes "📎 A file (not imported: deleted or hidden in Slack)". To copy the uploaded files into Parletto, run the import with `SLACK_IMPORT_FILES=1` (**since v0.1.27**), see [Copying files](#copying-files). Otherwise, download the files you need from Slack before the workspace closes.
 - **Reactions.** Imported for the common emoji, by members and archived accounts. "+1" and "thumbsup" from the same person count once. A reaction with one of the workspace's custom emoji (**since v0.1.25**) comes over as the organization's custom emoji with the same name, ignoring case and Slack's skin tone suffix. The export has no emoji images, so to keep those reactions, add your Slack custom emoji in Organization Settings with the same names before you import. Other custom emoji and less common ones are skipped. Slack lists at most 50 people per reaction, so only those are imported.
 - **Pins** (**since v0.1.25**). A message pinned in Slack (its `pinned_to` names its channel, private channel or DM) is pinned in Parletto too, in the conversation it is imported into, thread replies included. The export doesn't say who pinned it or when, so it shows as pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the time of the message. Pins are added only with the messages they are on, so an import run before v0.1.25 doesn't get them on a second run, and a message someone unpinned in Parletto since is not pinned again. Parletto has no limit on pins in a channel.
+
+## Copying files
+
+**Since v0.1.27.** With `SLACK_IMPORT_FILES=1`, the import downloads each file uploaded to Slack and attaches it to its message, as if it had been uploaded in Parletto, with its name and type. Without it, nothing is downloaded and files stay a line, as above.
+
+```bash
+docker compose exec -e SLACK_IMPORT_FILES=1 -e SLACK_TOKEN=xoxb-... web bin/rails "parletto:import:slack[acme,/tmp/slack-export.zip]"
+```
+
+- **Where from.** Each file's `url_private_download` in the export, or its `url_private`. Some exports put a token in those links (`?t=...`), and then nothing else is needed. For the others, set `SLACK_TOKEN` to a Slack token of the workspace with the `files:read` scope: a bot token (`xoxb-`) of a Slack app you install in the workspace, or a user token (`xoxp-`). It is sent only to Slack (`slack.com` hosts, redirects included) and only for links without a token of their own, and it is never logged or printed. Do it before the Slack workspace closes: once it is gone, so are its files.
+- **Limits.** A file larger than Parletto's upload limit (50 MB) is not copied; when the export gives its size, it isn't even downloaded. The server's upload policy is asked as for any upload (a hosted Parletto may limit storage by plan). Each download has bounded timeouts (10 seconds to connect, 30 seconds without data, 5 minutes in all) and goes to a temporary file, never into memory.
+- **What isn't copied.** A file that can't be copied keeps its line, with the reason: "📎 notes.pdf (not imported: Slack file, no access)". The reasons are:
+  - (not imported: Slack file, no access): Slack answered 401 or 403, or its sign-in page. Set `SLACK_TOKEN`, or check its `files:read` scope.
+  - (not imported: Slack file, not found): Slack answered 404; the file was deleted since the export.
+  - (not imported: Slack file, too large): over the upload limit.
+  - (not imported: Slack file, refused by the upload policy): the server's upload policy said no, for example the organization's storage is full.
+  - (not imported: Slack file, timed out): Slack took too long.
+  - (not imported: Slack file, download failed): another error from Slack or the network.
+  - (not imported: Slack file, no download link): the export has no `https` link for it.
+
+  They are counted in the summary under **Files not copied**. Files linked from elsewhere, and files deleted or hidden in Slack, are as above.
+- **Running it again.** Each copied file remembers its Slack file id, so a file is never copied twice. A run with `SLACK_IMPORT_FILES=1` also copies the files of messages an earlier run imported without them, or failed to copy (say, before you set `SLACK_TOKEN`): each takes the place of its line. Messages are not otherwise changed.
+- **A dry run** downloads nothing. Its summary counts the files a real run would try to copy, under **Files to copy (a dry run downloads nothing)**.
+- **While it runs.** Files are downloaded between the import's writes, never during one, so a slow download doesn't hold anyone up. A message with files is saved right after its files are downloaded. The import takes longer by the time the downloads take.
 
 Nobody is notified (pins included: nobody gets a "pinned a message" line or a live update), and imported channels, private channels and DMs are marked read for everyone.
 
@@ -55,7 +79,7 @@ Slack marks messages that are not plain posts with a `subtype`. This is what hap
 | `thread_broadcast`, `reply_broadcast` | imported as a thread reply also sent to the channel | Messages |
 | `bot_message` | imported under the bot's name | Messages |
 | `me_message` | imported as a regular message | Messages |
-| `file_share` | imported, with a line per file | Messages, and Files not imported |
+| `file_share` | imported, with a line per file (or the files themselves, see [Copying files](#copying-files)) | Messages, and Files not imported (or Files copied) |
 | `tombstone`, `message_deleted`, or "This message was deleted." | skipped | Skipped deleted messages |
 | `channel_join`, `channel_leave`, `group_join`, `group_leave` | skipped | Skipped joins and leaves |
 | `channel_topic`, `channel_purpose`, `channel_name`, `channel_archive`, `channel_unarchive` | skipped. The current purpose (or topic) becomes the description of a new channel. | Skipped topic, purpose, name and archive changes |
@@ -77,6 +101,8 @@ DMs and group DMs: 3 created, 0 already there
 Messages: 15 imported (3 of them thread replies), 0 already imported
 Reactions: 3
 Pins: 1
+Files copied: 1, 0 already copied
+Files not copied (a line with the file name and the reason instead): 2 (1 no access, 1 too large)
 Thread replies whose parent is not in the export (imported as channel messages with a note): 2
 Files not imported (a line with the file name or link instead): 3
 Messages by people not in users.json (posted by Slack import): 1
@@ -108,8 +134,11 @@ What each line means:
 - **Nothing new: everything in this export was imported before.** Printed when a run found nothing to add.
 - **Reactions: N.** Reactions imported.
 - **Pins: N.** Messages pinned, see Pins above.
+- **Files copied: N, N already copied.** With `SLACK_IMPORT_FILES=1`: files copied into their messages, and files an earlier run copied. See [Copying files](#copying-files).
+- **Files to copy (a dry run downloads nothing): N.** The same, in a dry run with `SLACK_IMPORT_FILES=1`.
+- **Files not copied (a line with the file name and the reason instead): N (N no access, ...).** With `SLACK_IMPORT_FILES=1`: files that could not be copied, by reason. See [Copying files](#copying-files).
 - **Thread replies whose parent is not in the export (imported as channel messages with a note).** See Threads above.
-- **Files not imported (a line with the file name or link instead).** One per file. See Files above.
+- **Files not imported (a line with the file name or link instead).** One per file. See Files above. With `SLACK_IMPORT_FILES=1`, only files linked from elsewhere, deleted or hidden in Slack, or without an id in the export.
 - **Messages by people not in users.json (posted by Slack import).** The message has a user id that is not in `users.json` and no name. It is posted by one "Slack import" account per organization, which is not a member and cannot sign in.
 - **Skipped deleted messages, Skipped joins and leaves, Skipped topic, purpose, name and archive changes, Skipped pins, Skipped reminders, Skipped bookmarks, Skipped other message types (subtype).** See the table above. Skipped pins also counts pinned messages that could not be pinned: the message itself was skipped (no text, or one Parletto can't store), or its `pinned_to` names another conversation.
 - **Skipped messages with no text.** Nothing to show: no text, attachments or files.
@@ -134,7 +163,7 @@ What each line means:
 
 ## Running it again
 
-Running it again with the same export is safe. Channels and private channels already imported are recognised by their Slack id, DMs by their people, messages by their channel and Slack timestamp, people by their email and archived accounts by their Slack id, and nothing is created twice, pins included. The summary counts them as already imported. So you can rerun it after fixing a problem, or run it on a later export to add the newer messages. A newer reply goes into its thread when the parent was imported before.
+Running it again with the same export is safe. Channels and private channels already imported are recognised by their Slack id, DMs by their people, messages by their channel and Slack timestamp, people by their email and archived accounts by their Slack id, and nothing is created twice, pins and copied files included. The summary counts them as already imported. So you can rerun it after fixing a problem, or run it on a later export to add the newer messages. A newer reply goes into its thread when the parent was imported before.
 
 ## Problems with the export
 
@@ -164,7 +193,7 @@ Fix the problem and run the same command again. It finds what was saved by its S
 
 A channel Parletto can't create is left out, with a line **Channel #name not imported: reason**, and the rest is imported. A channel that fails after some of its messages are saved keeps them, read for everyone, with a line **Channel #name stopped partway, with N of its messages saved: reason. Run the import again to add the rest.** Both exit with status 1.
 
-Files are never copied, so nothing is left on disk: a zip is unzipped into a temporary folder that is removed at the end, whatever happens. The same goes for the copy of the database a dry run makes with SQLite.
+Nothing is left on disk but the files copied into messages that were saved (`SLACK_IMPORT_FILES=1`): a file copied for a message that is then not saved is deleted again (or, if the import is killed in between, a day later, as an upload nobody sent). A zip is unzipped into a temporary folder that is removed at the end, whatever happens. The same goes for the copy of the database a dry run makes with SQLite.
 
 ## Large exports
 
