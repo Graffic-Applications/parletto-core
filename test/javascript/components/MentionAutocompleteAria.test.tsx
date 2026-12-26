@@ -8,6 +8,7 @@ import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { TrixEditor } from "../../../app/javascript/react/components/editor/TrixEditor";
+import { optionText } from "../support/optionText";
 
 // Trix does not run in jsdom. The other editor hooks are stubbed; the real
 // useMentionAutocomplete runs against a fake Trix editor object.
@@ -129,7 +130,7 @@ describe("mention autocomplete accessibility", () => {
     const list = listbox()!;
     expect(list).not.toBeNull();
     expect(list.getAttribute("aria-label")).toBe("Mention suggestions");
-    expect(options().map((o) => o.textContent)).toEqual([
+    expect(options().map(optionText)).toEqual([
       "Ben Invitee",
       "Benedikt Other",
     ]);

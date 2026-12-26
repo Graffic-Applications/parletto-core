@@ -678,7 +678,20 @@ module Api
       # The member lists' rows as hashes of +columns+, plucked: a thousand
       # people as User records cost more than the query (PCORE-473)
       def member_rows(users, columns: member_columns)
-        users.pluck(*columns.map { |column| User.arel_table[column] }).map { |row| columns.zip(row).to_h }
+        rows = users.pluck(*columns.map { |column| User.arel_table[column] }).map { |row| columns.zip(row).to_h }
+        photos = member_photo_urls(rows.map { |row| row[:id] })
+        rows.each { |row| row[:photo_url] = photos[row[:id]] }
+      end
+
+      # The photos of +user_ids+ by user id, in one query: the mention
+      # suggestions show them beside the names (PCORE-763)
+      def member_photo_urls(user_ids)
+        return {} if user_ids.empty?
+
+        ActiveStorage::Blob.joins(:attachments)
+          .where(active_storage_attachments: { record_type: "User", name: "photo", record_id: user_ids })
+          .select("active_storage_blobs.*", "active_storage_attachments.record_id AS photo_user_id")
+          .to_h { |blob| [ blob.photo_user_id, PresignedUrlService.url_for_blob(blob) ] }
       end
 
       # The users of +member_ids+ that create and update add: the

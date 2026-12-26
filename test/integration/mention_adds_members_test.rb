@@ -174,7 +174,7 @@ class MentionAddsMembersTest < ActionDispatch::IntegrationTest
     # Members first, then whom a mention adds; never the outside guest of the private channel
     assert_equal [ "Gail Guest", "Olive Owner", "Ledger bot", "Otto Outsider" ], body.map { |member| member["name"] }
     bot = body.find { |member| member["name"] == "Ledger bot" }
-    assert_equal({ "id" => @bot.user_id, "name" => "Ledger bot", "bot" => true, "guest" => false, "addable" => true }, bot)
+    assert_equal({ "id" => @bot.user_id, "name" => "Ledger bot", "bot" => true, "photo_url" => nil, "guest" => false, "addable" => true }, bot)
     assert_not body.find { |member| member["name"] == "Olive Owner" }.key?("addable")
 
     # Without the param, the members only
