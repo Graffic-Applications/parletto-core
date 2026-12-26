@@ -3,6 +3,8 @@
  * with About, Members, Pinned and Files tabs. About has the topic, who created
  * it and when, the member count, the id with Copy link, and the actions; the
  * other tabs reuse the Members and Pinned lists and the Files rows.
+ * Notifications are one row that opens a sheet with All / Mentions / Nothing,
+ * and a separate Mute switch, as in Slack (PCORE-771).
  */
 import React, { act, useState } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -18,7 +20,10 @@ import { ChannelPinsProvider } from "../../../app/javascript/react/contexts/Chan
 import { channelsService } from "../../../app/javascript/react/lib/services/channels";
 import { pinsService } from "../../../app/javascript/react/lib/services/pins";
 import { filesService } from "../../../app/javascript/react/lib/services/files";
-import type { ChannelWithMembership } from "../../../app/javascript/react/types";
+import type {
+  ChannelWithMembership,
+  NotificationLevel,
+} from "../../../app/javascript/react/types";
 
 jest.mock("sonner", () => ({
   toast: Object.assign(jest.fn(), { success: jest.fn(), error: jest.fn() }),
@@ -87,6 +92,17 @@ const buttonNamed = (label: string) =>
   Array.from(document.querySelectorAll("button")).find(
     (b) => b.textContent?.trim() === label || b.getAttribute("aria-label") === label
   ) as HTMLButtonElement | undefined;
+const notificationsRow = () =>
+  Array.from(dialog()!.querySelectorAll('button[aria-haspopup="dialog"]')).find((b) =>
+    b.textContent?.startsWith("Notifications")
+  ) as HTMLButtonElement;
+const levelShown = () =>
+  document.querySelector('[data-testid="channel-details-notification-level"]')!.textContent;
+const sheet = () =>
+  document.querySelector('[data-testid="notification-level-sheet"]') as HTMLElement | null;
+const sheetRadios = () => Array.from(sheet()!.querySelectorAll('[role="radio"]')) as HTMLElement[];
+const muteSwitch = () =>
+  dialog()!.querySelector('button[role="switch"][aria-describedby="channel-details-mute-hint"]') as HTMLElement;
 const click = async (element: Element) => {
   act(() => {
     (element as HTMLElement).click();
@@ -109,7 +125,8 @@ describe("ChannelDetailsDialog", () => {
   const Page: React.FC<{
     channel: ChannelWithMembership;
     previewing?: boolean;
-  }> = ({ channel: shown, previewing }) => {
+    level: NotificationLevel;
+  }> = ({ channel: shown, previewing, level }) => {
     const [detailsTab, setDetailsTab] = useState<ChannelDetailsTab | null>(null);
     return (
       <>
@@ -123,7 +140,7 @@ describe("ChannelDetailsDialog", () => {
           onEditTopic={actions.onEditTopic}
           onToggleStar={actions.onToggleStar}
           onSetNotificationLevel={actions.onSetNotificationLevel}
-          notificationLevel="mentions"
+          notificationLevel={level}
           onLeave={actions.onLeave}
           onAddPeople={actions.onAddPeople}
         />
@@ -131,7 +148,11 @@ describe("ChannelDetailsDialog", () => {
     );
   };
 
-  const render = async (shown = channel(), previewing = false) => {
+  const render = async (
+    shown = channel(),
+    previewing = false,
+    level: NotificationLevel = "mentions"
+  ) => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     act(() =>
       root.render(
@@ -142,7 +163,7 @@ describe("ChannelDetailsDialog", () => {
                 path="/organizations/:organizationId/channels/:id/*"
                 element={
                   <ChannelPinsProvider channelId={3}>
-                    <Page channel={shown} previewing={previewing} />
+                    <Page channel={shown} previewing={previewing} level={level} />
                     <Location />
                   </ChannelPinsProvider>
                 }
@@ -294,10 +315,9 @@ describe("ChannelDetailsDialog", () => {
 
     await click(buttonNamed("Star")!);
     expect(actions.onToggleStar).toHaveBeenCalled();
-    const radios = Array.from(dialog()!.querySelectorAll('[role="radio"]'));
-    expect(radios.map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    await click(radios[2]);
-    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("muted");
+    await click(notificationsRow());
+    await click(sheetRadios()[2]);
+    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("nothing");
     expect(dialog()).not.toBeNull();
 
     await click(buttonNamed("Edit topic")!);
@@ -308,6 +328,60 @@ describe("ChannelDetailsDialog", () => {
     await click(buttonNamed("Leave channel")!);
     expect(actions.onLeave).toHaveBeenCalled();
     expect(dialog()).toBeNull();
+  });
+
+  it("one Notifications row shows the level and opens a sheet of All / Mentions / Nothing", async () => {
+    await render();
+    await openDetails();
+    expect(notificationsRow().disabled).toBe(false);
+    expect(levelShown()).toBe("Only mentions");
+    expect(sheet()).toBeNull();
+
+    await click(notificationsRow());
+    expect(sheet()).not.toBeNull();
+    expect(sheetRadios().map((r) => r.textContent)).toEqual([
+      "All messagesEvery new message notifies you",
+      "Only mentionsOnly messages that mention you",
+      "NothingNo notifications, but it still shows unread",
+    ]);
+    expect(sheetRadios().map((r) => r.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
+
+    // Picking the level already set changes nothing but closes the sheet
+    await click(sheetRadios()[1]);
+    expect(actions.onSetNotificationLevel).not.toHaveBeenCalled();
+    expect(sheet()).toBeNull();
+
+    await click(notificationsRow());
+    await click(sheetRadios()[0]);
+    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("all");
+    expect(sheet()).toBeNull();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it("Mute is its own switch: on mutes, off goes back to All messages", async () => {
+    await render();
+    await openDetails();
+    expect(muteSwitch().getAttribute("aria-checked")).toBe("false");
+    await click(muteSwitch());
+    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("muted");
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    actions.onSetNotificationLevel.mockClear();
+    await render(channel(), false, "muted");
+    await openDetails();
+    expect(muteSwitch().getAttribute("aria-checked")).toBe("true");
+    // Muted still notifies of mentions; the level waits until unmuted
+    expect(notificationsRow().disabled).toBe(true);
+    expect(levelShown()).toBe("Only mentions");
+    await click(muteSwitch());
+    expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("all");
+  });
+
+  it("a DM's switch is Mute conversation", async () => {
+    await render(channel({ kind: "direct_message", members: [{ id: 2, name: "Bea" }] }));
+    await openDetails();
+    expect(muteSwitch().textContent).toContain("Mute conversation");
   });
 
   it("Add people in the Members tab closes it first", async () => {

@@ -335,7 +335,7 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            {/* Notification level: all messages, only mentions
+            {/* Notification level: all messages, only mentions, nothing
                 or muted */}
             {onSetNotificationLevel && (
               <div
