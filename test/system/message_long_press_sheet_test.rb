@@ -1,6 +1,6 @@
 require "application_system_test_case"
 
-# On a phone, a long press on a message opens the "Message options" sheet,
+# On a phone, a long press on a message opens the message options sheet,
 # Slack's action sheet: quick reactions, Reply in thread, Copy text and
 # link, Pin, and Edit/Delete for the author only, as on the desktop hover
 # toolbar. A scroll, a link or a desktop mouse press doesn't open it
@@ -11,6 +11,7 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
   WIDTH = 390
   SHEET = "[role='dialog'][aria-modal='true']".freeze
+  PREVIEW = "[data-testid='message-sheet-preview']".freeze
 
   def setup
     @created_objects = []
@@ -39,7 +40,7 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
 
     open_sheet(text_of(@mine))
     sheet = find(SHEET)
-    sheet.assert_text "Message options"
+    sheet.assert_selector PREVIEW, text: "My own words here"
     %w[👍 ❤️ 😂].each { |emoji| sheet.assert_selector "button[aria-label='React with #{emoji}']" }
     sheet.assert_selector "button[aria-label='More reactions']"
     [ "Reply in thread", "Copy text", "Copy link", "Pin to channel", "Edit message", "Delete message" ].each do |label|
@@ -52,6 +53,36 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
     assert_no_selector SHEET
     within(message_selector(@mine)) { assert_selector "button[title='Long Press Sheet']", text: "1" }
     assert_equal "", evaluate_script("document.body.style.overflow")
+  end
+
+  # The sheet covers the pressed message, so, as in Slack, its header
+  # says which one it is: the author and the first line, on one line
+  # (PCORE-747)
+  test "the sheet's header shows the pressed message's author and first line" do
+    long = Message.create!(user: @other, channel: @channel,
+                           content: "<div>#{'A long first line that runs past the edge of a phone ' * 3}<br>Second line</div>")
+    open_channel_on_phone
+    assert_text "A long first line"
+
+    open_sheet(text_of(long))
+    sheet = find(SHEET)
+    title_id, preview_id = sheet["aria-labelledby"].split(" ")
+    # "Message options:" is there for screen readers only
+    assert_equal "Message options:\nOther Person", find(id: title_id).text
+    preview = sheet.find(PREVIEW)
+    assert_equal preview_id, preview[:id]
+    assert_match(/\AA long first line/, preview.text)
+    sheet.assert_no_text "Second line"
+    # One line, cut with an ellipsis, inside the 390px screen
+    assert evaluate_script("arguments[0].scrollWidth > arguments[0].clientWidth", preview.native)
+    assert_operator evaluate_script("arguments[0].getBoundingClientRect().right", preview.native), :<=, WIDTH
+    assert_operator evaluate_script("arguments[0].getBoundingClientRect().height", preview.native), :<, 30
+    save_screenshot_if_requested("long-press-sheet-preview")
+
+    page.driver.browser.action.send_keys(:escape).perform
+    assert_no_selector SHEET
+    open_sheet(text_of(@theirs))
+    find(SHEET).assert_selector PREVIEW, text: "Their words a link"
   end
 
   test "someone else's message has no Edit or Delete, and Pin pins it" do

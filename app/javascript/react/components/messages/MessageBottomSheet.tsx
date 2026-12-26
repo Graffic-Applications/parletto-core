@@ -1,4 +1,4 @@
-import React, { useRef, useEffect, useState, useId } from "react";
+import React, { useRef, useEffect, useState, useId, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Message } from "../../types";
 import { messagesService } from "../../lib/services/messages";
@@ -43,6 +43,7 @@ import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
+import { messagePlainText } from "../../lib/utils/messagePlainText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import {
   pinActionLabel,
@@ -118,6 +119,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const openedAtRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const titleId = useId();
+  const previewId = useId();
+  const authorName = message.app?.name || message.user?.name || "Unknown User";
+  // The first line of its text, cut to one line by CSS
+  const preview = useMemo(() => {
+    if (message.deleted) return "This message was deleted";
+    const firstLine = messagePlainText(message.content ?? "").split("\n")[0];
+    return firstLine || message.poll?.question || "Attachment";
+  }, [message.deleted, message.content, message.poll?.question]);
 
   const isOwnMessage = currentUserId === message.user_id;
   // Someone else's message can be reported, and its author blocked unless
@@ -619,7 +628,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
         ref={sheetRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={titleId}
+        aria-labelledby={`${titleId} ${previewId}`}
         tabIndex={-1}
         className={`fixed bottom-0 left-0 right-0 bg-white rounded-t-2xl shadow-2xl z-60 sm:hidden max-h-[80vh] pb-safe flex flex-col outline-none ${
           isDragging ? "" : "transition-transform duration-300 ease-out"
@@ -646,11 +655,22 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
             <div className="w-12 h-1 bg-gray-300 rounded-full" />
           </div>
 
-          {/* Header */}
-          <div className="flex items-center justify-between px-4 pb-2 border-b border-gray-200">
-            <h3 id={titleId} className="text-lg font-semibold text-gray-900">
-              Message options
-            </h3>
+          {/* Header: which message this is, as in Slack, since the sheet
+              covers the message that was pressed */}
+          <div className="flex items-center justify-between gap-2 px-4 pb-2 border-b border-gray-200">
+            <div className="min-w-0 flex-1">
+              <h3 id={titleId} className="truncate text-base font-semibold text-gray-900">
+                <span className="sr-only">Message options: </span>
+                {authorName}
+              </h3>
+              <p
+                id={previewId}
+                data-testid="message-sheet-preview"
+                className="truncate text-sm text-gray-600"
+              >
+                {preview}
+              </p>
+            </div>
             <button
               onClick={closeSheet}
               className="p-2 -mr-2 text-gray-400 hover:text-gray-600"
