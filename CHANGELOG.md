@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- On a phone, a link preview under someone else's message no longer runs off the right edge of the screen. A long page title made the card wider than the message column, so the title and description were cut off mid-word by the screen edge. The card now fits the column and the title ends with "…", as in Slack. Previews under your own messages, and on a computer, look the same as before. No migration. (PCORE-761)
+
 ## [0.1.25] - 2026-12-26
 
 More phone polish, as in Slack: the channel header shows the member count and the topic under the channel name, tapping your avatar opens a "You" sheet with your status, Pause notifications, Away and Preferences, the search filters can be tapped to type them, and the iOS app goes back with a swipe from the left edge (this one needs a new iOS app build). The Slack import brings over pins and reactions with the workspace's custom emoji, and dates archived channels from the export. Upgrading from v0.1.24 needs no migration and no configuration changes, and the Android app needs no new build. See [UPGRADING.md](UPGRADING.md#v0124--v0125).
