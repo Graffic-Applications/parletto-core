@@ -248,7 +248,7 @@ export const ActivityPage: React.FC = () => {
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden" data-activity-page>
-      <div className="p-6 border-b border-gray-200 bg-white">
+      <div className="px-4 py-1.5 md:p-6 border-b border-gray-200 bg-white" data-page-header>
         <div className="flex flex-row items-center gap-2">
           <BackButton
             onBack={() => navigate(organizationId ? `/organizations/${organizationId}` : "/")}
