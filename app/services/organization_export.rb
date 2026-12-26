@@ -150,6 +150,8 @@ class OrganizationExport
         created_at: channel.created_at
       }
       data[:member_ids] = member_ids.fetch(channel.id, []) unless channel.public_channel?
+      # A DM with yourself, not one whose other member left
+      data[:self_dm] = true if channel.self_dm?
       data[:bookmarks] = bookmarks.fetch(channel.id, []).map { |bookmark| bookmark_data(bookmark) }
       data[:canvas] = canvases[channel.id] && canvas_data(canvases[channel.id])
       data

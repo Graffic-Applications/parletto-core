@@ -87,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
   const topic = channel.description ?? "";
   const name = isDM
     ? channel.members
-      ? formatDMRecipients(channel.members)
+      ? formatDMRecipients(channel.members, channel.self_dm)
       : "Direct message"
     : channel.name;
   const nameIcon = isDM ? (
