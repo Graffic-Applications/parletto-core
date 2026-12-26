@@ -1,12 +1,62 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent } from "../ui/dialog";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import { PHONE_QUERY } from "../layout/AppToaster";
 
 export interface ViewerImage {
   url: string;
   // The attachment link (an app URL), which opens outside the app too; the
   // image itself is on the assets CDN, which only the app can read
   downloadUrl?: string;
+  // The attachment's file name, for the file handed to the share sheet
+  filename?: string;
+}
+
+const canShareFiles = () =>
+  typeof navigator !== "undefined" &&
+  typeof navigator.share === "function" &&
+  typeof navigator.canShare === "function";
+
+const fileNameFor = (image: ViewerImage) =>
+  image.filename ||
+  decodeURIComponent(new URL(image.url, window.location.href).pathname.split("/").pop() || "") ||
+  "image";
+
+// The image as a File for navigator.share, fetched as soon as it shows: iOS
+// only opens the share sheet from a tap, and loses the tap across a fetch.
+// image.url, not downloadUrl: the assets Worker answers the app with CORS
+// (or it is the app's own /uploads), while the attachment link redirects to
+// a storage URL that doesn't. null until it is ready, or where the browser
+// can't share files (Android's WebView: no Web Share at all).
+function useShareableFile(image: ViewerImage, enabled: boolean): File | null {
+  const [file, setFile] = useState<{ url: string; file: File } | null>(null);
+
+  useEffect(() => {
+    if (!enabled || !canShareFiles()) return;
+    let cancelled = false;
+    fetch(image.url, { credentials: "include" })
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.blob();
+      })
+      .then((blob) => {
+        const shared = new File([blob], fileNameFor(image), {
+          type: blob.type || "image/jpeg",
+        });
+        if (!cancelled && navigator.canShare({ files: [shared] })) {
+          setFile({ url: image.url, file: shared });
+        }
+      })
+      .catch(() => {
+        // No Share button; the download link stays
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [image, enabled]);
+
+  return file?.url === image.url ? file.file : null;
 }
 
 interface ImageDialogProps {
@@ -83,6 +133,30 @@ const ImageViewer: React.FC<{
 
   const count = images.length;
   const image = images[index];
+
+  // On a phone: full-bleed black, and Share (Save to Photos, send it on)
+  // in place of Download where the browser can share the file
+  const phone = useMediaQuery(PHONE_QUERY);
+  const shareFile = useShareableFile(image, phone);
+  const downloadRef = useRef<HTMLAnchorElement>(null);
+  const [shareFailed, setShareFailed] = useState(false);
+
+  const share = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!shareFile) return;
+    try {
+      await navigator.share({ files: [shareFile] });
+    } catch (error) {
+      // Dismissing the sheet is fine; anything else falls back to the download
+      if ((error as DOMException)?.name === "AbortError") return;
+      setShareFailed(true);
+    }
+  };
+
+  // The Download link replaced the Share button: start it
+  useEffect(() => {
+    if (shareFailed) downloadRef.current?.click();
+  }, [shareFailed]);
 
   const go = useCallback(
     (step: number) => {
@@ -294,7 +368,7 @@ const ImageViewer: React.FC<{
     <Dialog open onOpenChange={onClose}>
       <DialogContent
         showClose={false}
-        className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none overflow-hidden p-0 border-none bg-transparent shadow-none sm:rounded-none"
+        className="inset-0 translate-x-0 translate-y-0 w-full h-full max-w-none overflow-hidden p-0 border-none bg-black sm:bg-transparent shadow-none sm:rounded-none"
         onClick={closeOnBackdropClick}
       >
         {count > 1 && (
@@ -307,27 +381,50 @@ const ImageViewer: React.FC<{
           </div>
         )}
         <div className="fixed top-4 right-4 z-20 flex items-center gap-3">
-          <a
-            href={image.downloadUrl || image.url}
-            download
-            className={`${controlClass} cursor-pointer`}
-            aria-label="Download image"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
+          {shareFile && !shareFailed ? (
+            <button
+              onClick={share}
+              className={controlClass}
+              aria-label="Share image"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="2"
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-              />
-            </svg>
-          </a>
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 15V3m0 0L8 7m4-4l4 4M7 11H6a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2v-6a2 2 0 00-2-2h-1"
+                />
+              </svg>
+            </button>
+          ) : (
+            <a
+              ref={downloadRef}
+              href={image.downloadUrl || image.url}
+              download
+              className={`${controlClass} cursor-pointer`}
+              aria-label="Download image"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <svg
+                className="w-5 h-5"
+                fill="none"
+                stroke="currentColor"
+                viewBox="0 0 24 24"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                />
+              </svg>
+            </a>
+          )}
           <button onClick={onClose} className={controlClass} aria-label="Close">
             <svg
               className="w-5 h-5"
@@ -391,7 +488,7 @@ const ImageViewer: React.FC<{
         )}
         <div
           ref={stageRef}
-          className="w-full h-full flex items-center justify-center p-4 touch-none select-none"
+          className="w-full h-full flex items-center justify-center sm:p-4 touch-none select-none"
           data-image-dialog-backdrop
           onClick={closeOnBackdropClick}
           onPointerDown={onPointerDown}
@@ -400,7 +497,7 @@ const ImageViewer: React.FC<{
           onPointerCancel={onPointerCancel}
         >
           <div
-            className={`relative bg-white rounded-lg overflow-hidden max-w-[90vw] max-h-[90vh] flex items-center justify-center p-4 will-change-transform ${
+            className={`relative sm:bg-white sm:rounded-lg overflow-hidden max-w-full sm:max-w-[90vw] sm:max-h-[90vh] flex items-center justify-center sm:p-4 will-change-transform ${
               view.animate
                 ? "motion-safe:transition-transform motion-safe:duration-200"
                 : ""
@@ -413,7 +510,7 @@ const ImageViewer: React.FC<{
             <img
               src={image.url}
               alt={count > 1 ? `Image ${index + 1} of ${count}` : ""}
-              className="max-w-full max-h-[85vh] object-contain rounded"
+              className="max-w-full max-h-[100dvh] sm:max-h-[85vh] object-contain sm:rounded"
               style={{ display: "block" }}
               draggable={false}
             />

@@ -71,4 +71,59 @@ class ImageViewerSystemTest < ApplicationSystemTestCase
     within(viewer) { find("button[aria-label='Close']").click }
     assert_no_selector "[role='dialog']"
   end
+
+  IPHONE_WIDTH = 390
+
+  def teardown
+    if @share_script
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @share_script)
+      page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+      page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    end
+    super
+  end
+
+  # PCORE-762: on a phone the viewer is solid black, and Share hands the
+  # image itself to the system sheet (Save to Photos). navigator.share is a
+  # recorder here: the real one opens a sheet the test can't close.
+  test "on a phone the viewer is full-bleed black and Share hands over the image file" do
+    @share_script = page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+      window.__shared = [];
+      Object.defineProperty(navigator, "canShare", { configurable: true,
+        value: (data) => !!(data && data.files && data.files.length) });
+      Object.defineProperty(navigator, "share", { configurable: true,
+        value: async (data) => { window.__shared.push(data.files.map((f) => [f.name, f.type, f.size])); } });
+    JS
+    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: IPHONE_WIDTH, height: 844,
+      deviceScaleFactor: 3, mobile: true)
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    all("img.attachment__preview-image")[1].click
+
+    within(viewer) do
+      assert_selector "[data-image-viewer-counter]", text: "2 of 3"
+      assert_equal "rgba(0, 0, 0, 1)", page.find(:xpath, ".").native.css_value("background-color")
+      # No white card around the image
+      assert_equal "rgba(0, 0, 0, 0)", find("[data-image-viewer-card]").native.css_value("background-color")
+      assert_no_selector "a[aria-label='Download image']"
+      find("button[aria-label='Share image']").click
+    end
+
+    assert_equal [ [ [ "second.png", "image/png", @blobs[1].byte_size ] ] ], wait_for_shared
+    # Sharing leaves the viewer open
+    assert_selector "[data-image-viewer-counter]", text: "2 of 3"
+  end
+
+  def wait_for_shared
+    deadline = Time.current + Capybara.default_max_wait_time
+    shared = []
+    while Time.current < deadline
+      shared = page.evaluate_script("window.__shared")
+      break if shared.any?
+      sleep 0.05
+    end
+    shared
+  end
 end
