@@ -9,6 +9,10 @@ const RESISTANCE = 0.5;
 const SLOP_PX = 8;
 // How long "Updated" shows after the refresh
 export const UPDATED_SHOWN_MS = 1000;
+// Dispatched (bubbling) from inside the scroller when the touch became
+// something else, e.g. a long press that opened a sheet: the rest of that
+// touch doesn't pull
+export const CANCEL_PULL_EVENT = "parletto:cancel-pull";
 
 export type PullStatus = "idle" | "pulling" | "ready" | "refreshing" | "done";
 
@@ -127,12 +131,14 @@ export const usePullToRefresh = (
     element.addEventListener("touchmove", onTouchMove, { passive: false });
     element.addEventListener("touchend", onTouchEnd);
     element.addEventListener("touchcancel", release);
+    element.addEventListener(CANCEL_PULL_EVENT, release);
 
     return () => {
       element.removeEventListener("touchstart", onTouchStart);
       element.removeEventListener("touchmove", onTouchMove);
       element.removeEventListener("touchend", onTouchEnd);
       element.removeEventListener("touchcancel", release);
+      element.removeEventListener(CANCEL_PULL_EVENT, release);
       release();
     };
   }, [ref, enabled, refresh]);

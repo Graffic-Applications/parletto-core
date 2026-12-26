@@ -30,6 +30,10 @@ import {
 } from "../../lib/hooks";
 import { useReadMarker } from "../../lib/hooks/useReadMarker";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
+import {
+  useLeaveChannel,
+  useSetNotificationLevel,
+} from "../../lib/hooks/useChannelMembershipMutations";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
@@ -86,14 +90,6 @@ import {
 
 // Tailwind's md, where the layout turns from a phone's to a computer's
 const DESKTOP_QUERY = "(min-width: 768px)";
-
-// Confirms the notification level picked in the channel details
-const NOTIFICATION_LEVEL_TOASTS: Record<NotificationLevel, string> = {
-  all: "Notifying you of all messages",
-  mentions: "Notifying you of mentions only",
-  nothing: "Not notifying you of this channel",
-  muted: "Channel muted",
-};
 
 // In place of the composer and thread replies in Parletto's welcome DM
 const SYSTEM_DM_NOTE = "Parletto sends tips here. It can't read replies.";
@@ -409,18 +405,10 @@ const ChannelShowPageContent: React.FC = () => {
     },
   });
 
-  const notificationLevelMutation = useMutation({
-    mutationFn: (level: NotificationLevel) =>
-      channelsService.setNotificationLevel(channelId, level),
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
-      queryClient.invalidateQueries({
-        queryKey: ["channels", currentOrganization?.id],
-      });
-      toast.success(NOTIFICATION_LEVEL_TOASTS[data.notification_level]);
-    },
-    onError: handleMutationError("Failed to change notifications"),
-  });
+  const notificationLevelMutation = useSetNotificationLevel(
+    channelId,
+    handleMutationError
+  );
 
   const postingRestrictionMutation = useMutation({
     mutationFn: (onlyOwnersCanPost: boolean) =>
@@ -448,19 +436,9 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError("Failed to change who can post"),
   });
 
-  const leaveMutation = useMutation({
-    mutationFn: () => channelsService.leave(channelId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({
-        queryKey: ["channels", currentOrganization?.id],
-      });
-      queryClient.invalidateQueries({
-        queryKey: ["directMessages", currentOrganization?.id],
-      });
-      toast.success("You have left the channel");
-      navigate(organizationId ? `/organizations/${organizationId}` : "/");
-    },
-    onError: handleMutationError("Failed to leave channel"),
+  const leaveMutation = useLeaveChannel(channelId, {
+    onLeft: () => navigate(organizationId ? `/organizations/${organizationId}` : "/"),
+    onError: handleMutationError,
   });
 
   // Joining from the preview: the refetched channel has the membership, so

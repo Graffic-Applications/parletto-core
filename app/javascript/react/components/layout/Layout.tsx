@@ -1,5 +1,5 @@
-import React, { ReactNode, useState, useEffect } from "react";
-import { useLocation, useParams, Link } from "react-router-dom";
+import React, { ReactNode, useState, useEffect, useCallback } from "react";
+import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
 import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
@@ -18,6 +18,7 @@ import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { SidebarMenuButton } from "./SidebarRowMenu";
+import { ChannelActionsSheet } from "./ChannelActionsSheet";
 import {
   MoveToSectionDialog,
   SectionNameDialog,
@@ -116,6 +117,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)
   );
   const location = useLocation();
+  const navigate = useNavigate();
   const { organizationId } = useParams<{ organizationId: string }>();
   const [isDesktop, setIsDesktop] = useState(false);
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
@@ -190,6 +192,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const sidebarSections = useSidebarSections();
   const { sections: customSections } = sidebarSections;
   const [movingChannel, setMovingChannel] = useState<Channel | null>(null);
+  // The channel or DM whose long-press sheet is open, on a phone
+  const [actionsChannel, setActionsChannel] = useState<Channel | null>(null);
+  const closeActionsSheet = useCallback(() => setActionsChannel(null), []);
   const [sectionNameDialog, setSectionNameDialog] = useState<
     { mode: "create" } | { mode: "rename"; section: CustomSidebarSection } | null
   >(null);
@@ -305,6 +310,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       badge: mentions > 0 ? (mentions > 99 ? "99+" : mentions) : undefined,
       mentions: true,
       menuItems: rowMenu(channel, unreadCount),
+      onPhoneLongPress: () => setActionsChannel(channel),
     };
   });
 
@@ -344,6 +350,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
       menuItems: rowMenu(channel, unreadCount),
+      onPhoneLongPress: () => setActionsChannel(channel),
     };
   });
 
@@ -823,6 +830,24 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             : !!(await sidebarSections.createSection(name))
         }
         onClose={() => setSectionNameDialog(null)}
+      />
+      <ChannelActionsSheet
+        channel={actionsChannel}
+        unreadCount={actionsChannel ? unreadCounts[actionsChannel.id] || 0 : 0}
+        inSection={actionsChannel ? sectionOf(actionsChannel) !== null : false}
+        onClose={closeActionsSheet}
+        onMarkRead={(channel) => {
+          releaseUnreadHold(channel.id);
+          markAsRead(channel.id);
+        }}
+        onSetStarred={(channel, starred) => starChannel(channel.id, starred)}
+        onMoveToSection={setMovingChannel}
+        onRemoveFromSection={(channel) => sidebarSections.moveChannel(channel.id, null)}
+        onLeft={(channel) => {
+          if (currentChannelId === String(channel.id)) {
+            navigate(`/organizations/${organizationId ?? currentOrganization?.id}`);
+          }
+        }}
       />
       <MoveToSectionDialog
         channel={movingChannel}

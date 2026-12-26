@@ -8,7 +8,9 @@ import {
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
-import { PullToRefresh } from "../ui/PullToRefresh";
+import { PullToRefresh, PULL_TO_REFRESH_QUERY } from "../ui/PullToRefresh";
+import { CANCEL_PULL_EVENT } from "../../lib/hooks/usePullToRefresh";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 
 export interface SidebarNavItem {
   icon: React.ComponentType<{ className?: string }> | ReactNode;
@@ -31,6 +33,9 @@ export interface SidebarNavItem {
   // Opened by a right click or a long press on the row, e.g. "Mark as read".
   // Without items the row keeps the browser's own menu.
   menuItems?: SidebarRowMenuItem[];
+  // On a phone a long press calls this (e.g. a bottom sheet) in place of
+  // opening menuItems
+  onPhoneLongPress?: () => void;
   // A full page load, for a page served outside this app (a host's own page)
   reloadDocument?: boolean;
 }
@@ -334,10 +339,19 @@ function SidebarRow({
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const hasMenu = !!item.menuItems?.length;
 
-  // Phones: a long press opens the menu, and the tap that follows is swallowed
-  // so it doesn't also open the channel
+  // The sidebar's phone layout, the one whose list pulls to refresh
+  const phone = useMediaQuery(PULL_TO_REFRESH_QUERY);
+
+  // Touch screens: a long press opens the menu (on a phone the row's sheet),
+  // and the tap that follows is swallowed so it doesn't also open the channel
   const longPress = useLongPress({
     onLongPress: (e) => {
+      // The rest of this touch is no pull to refresh
+      linkRef.current?.dispatchEvent(new Event(CANCEL_PULL_EVENT, { bubbles: true }));
+      if (phone && item.onPhoneLongPress) {
+        item.onPhoneLongPress();
+        return;
+      }
       const point = "touches" in e ? e.touches[0] : e;
       if (point) setMenuAt({ x: point.clientX, y: point.clientY });
     },
