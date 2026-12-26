@@ -12,7 +12,7 @@ import { PageHeader } from "../layout/PageHeader";
 import { Button } from "../ui";
 
 const selectClass =
-  "px-3 py-2 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
+  "pl-3 py-2 border border-gray-300 rounded-md text-sm bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
 const channelLabel = (event: AuditEvent) => {
   const name = event.metadata.name ?? event.target?.name ?? "a channel";
