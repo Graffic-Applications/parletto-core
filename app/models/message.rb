@@ -116,12 +116,15 @@ class Message < ApplicationRecord
   MENTION_ATTACHMENT_SELECTOR = "#{ActionText::Attachment.tag_name}[content-type='text/x-mention']".freeze
 
   # ActionText renders a mention (a content attachment with no caption) as an
-  # empty string, so swap each one for its "@Name" text before converting
-  def self.plain_text_for(html)
+  # empty string, so swap each one for its "@Name" text before converting.
+  # With files: false the other attachments (files, shown as "[report.pdf]")
+  # are left out, for an excerpt that shows them apart.
+  def self.plain_text_for(html, files: true)
     fragment = ActionText::Content.new(html).fragment.replace(MENTION_ATTACHMENT_SELECTOR) do |node|
       name = Nokogiri::HTML::DocumentFragment.parse(node["content"].to_s).text
       ERB::Util.html_escape(name)
     end
+    fragment = fragment.replace(ActionText::Attachment.tag_name) { " " } unless files
     ActionText::Content.new(fragment).to_plain_text
   end
 

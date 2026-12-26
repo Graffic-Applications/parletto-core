@@ -127,6 +127,33 @@
   }
 }
 
+/* Dropdown pickers (<select>): one look everywhere, Slack-style. The native
+   arrow is replaced by our chevron, drawn inside a right padding of its own,
+   so the text and the arrow never touch the edge or each other, on iOS,
+   Android and desktop alike. Long labels are cut off before the chevron.
+   Components set the left padding (pl-*), never px-* or pr-*, which would
+   remove the chevron's room. */
+@layer base {
+  select:not([multiple]):not([size]) {
+    appearance: none;
+    -webkit-appearance: none;
+    max-width: 100%;
+    min-width: 0;
+    padding-right: 2.25rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+    background-position: right 0.625rem center;
+    background-repeat: no-repeat;
+    background-size: 1.125rem;
+  }
+
+  .dark select:not([multiple]):not([size]) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a8a3a8' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 8 4 4 4-4'/%3E%3C/svg%3E");
+  }
+}
+
 /* Sonner toast customization - override toast colors */
 [data-sonner-toast][data-type="success"] {
   background-color: var(--color-success) !important;
@@ -156,9 +183,11 @@ input[type="submit"] {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm;
 }
 
-/* The viewer's notification keywords in message text. Yellow
-   100 is a dark tint in the dark theme, so the text stays readable. */
-mark.keyword-highlight {
+/* The viewer's notification keywords in message text, and the searched
+   words in search results. Yellow 100 is a dark tint in the dark theme, so
+   the text stays readable. */
+mark.keyword-highlight,
+mark.search-highlight {
   @apply bg-yellow-100 text-inherit rounded-sm px-0.5 font-semibold;
 }
 

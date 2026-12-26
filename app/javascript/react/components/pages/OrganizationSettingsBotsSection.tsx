@@ -299,7 +299,7 @@ const BotRow: React.FC<BotRowProps> = ({
               aria-label={`Add ${bot.name} to a channel`}
               value={channelId}
               onChange={(e) => setChannelId(e.target.value)}
-              className="px-2 py-1 border border-gray-300 rounded-md text-xs"
+              className="pl-2 py-1 border border-gray-300 rounded-md text-xs bg-white"
             >
               <option value="">Add to channel…</option>
               {addable.map((channel) => (

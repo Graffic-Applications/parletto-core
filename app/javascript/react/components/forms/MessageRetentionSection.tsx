@@ -79,7 +79,7 @@ export const MessageRetentionSection: React.FC = () => {
           value={days === null ? FOREVER : String(days)}
           disabled={saving}
           onChange={(e) => handleChange(e.target.value)}
-          className="h-10 w-full sm:w-auto px-3 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+          className="h-10 w-full sm:w-auto pl-3 border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
         >
           <option value={FOREVER}>Keep forever</option>
           {options.map((option) => (

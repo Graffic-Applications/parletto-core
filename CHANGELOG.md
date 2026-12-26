@@ -12,9 +12,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - In a thread, a "1 reply" / "N replies" line now sits between the parent message and the first reply, as in Slack, so you can see where the parent ends and how long the thread is. It's on the phone thread page and the desktop thread panel. The count leaves out deleted replies and includes older ones not loaded yet. It goes up as replies arrive and down when one is deleted, and the line is hidden when a thread has no replies. The "New replies" line still shows where it did. The thread API (`/api/v1/channels/:id/messages/:id/thread`) now returns `older_reply_count`, the replies before `oldest_id` that aren't deleted (0 when `has_more` is false). No migration. (PCORE-768)
 
+### Changed
+
+- Search results read like messages, as in Slack: each one shows the author's photo (or their initial), the words you searched for are highlighted in the excerpt (not the filters, such as `in:#general`), and a message's files show as small file chips under the text instead of `[report.pdf]` in it. Applies on a phone and on a computer. The message search API (`/api/v1/messages/search`) adds, to each result, the author's `user.photo_url` (or null) and `files` (each with `id`, `filename` and `content_type`), and, to the response, `text`: the query without its filters. The `excerpt` now leaves out file names; a search still matches them. No migration. (PCORE-767)
+
 ### Fixed
 
 - Tapping an image in Files (the Files page and the Files tab of a channel's details) now opens it in the app's image viewer, as in Slack, with Share (Save to Photos) on a phone and Download on a computer. Before, it opened the file in a new browser tab, which on a phone took you out of the app. Its thumbnail can be tapped too. Closing the viewer, including with Escape or Android's back button, takes you back to the list. Other files still download from their name. No migration. (PCORE-770)
+- Dropdown pickers (message retention, invite link expiry, notification schedule, time zone, status "Clear after", poll duration, the audit log and Files filters, the incoming webhook and bot channel pickers) now have room on the right, as in Slack. Their text and arrow ran into the right edge, most visibly on a phone. Every picker now draws the same chevron inside its own right padding, in light and dark, and a long label is cut off with "…" before the chevron instead of running under it. No migration. (PCORE-775)
 
 ## [0.1.26] - 2026-12-26
 

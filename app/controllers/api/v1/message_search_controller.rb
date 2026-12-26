@@ -18,7 +18,7 @@ module Api
       def index
         query = params[:q].to_s.squish.first(MAX_QUERY_LENGTH)
         if query.empty?
-          return render json: { query: query, filters: filters_json(Message::SearchQuery.new("")), messages: [], has_more: false, next_before: nil }
+          return render json: { query: query, text: "", filters: filters_json(Message::SearchQuery.new("")), messages: [], has_more: false, next_before: nil }
         end
         search = Message::SearchQuery.new(query)
 
@@ -33,7 +33,7 @@ module Api
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
           has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?,
           limit: Message::SEARCH_LIMIT + 1)
-          .includes(:user, :channel)
+          .includes(:channel, user: { photo_attachment: :blob }, rich_text_content: { embeds_attachments: :blob })
           .to_a
         has_more = page.length > Message::SEARCH_LIMIT
         page = page.first(Message::SEARCH_LIMIT)
@@ -42,6 +42,9 @@ module Api
 
         render json: {
           query: query,
+          # What the messages were matched on, without the filters, so the
+          # client can highlight it
+          text: search.text,
           filters: filters_json(search),
           messages: page.map { |message| result_json(message, search.text) },
           has_more: has_more,
@@ -103,10 +106,23 @@ module Api
           id: message.id,
           created_at: message.created_at.iso8601,
           thread_root_id: message.thread_root_id,
-          excerpt: excerpt(message.plain_text.squish, query),
+          # The text without its files, which come apart in `files`
+          excerpt: excerpt(Message.plain_text_for(message.content.body&.to_html.to_s, files: false).squish, query),
+          files: files_json(message),
           channel: channel_summary(message.channel),
-          user: message.author_summary
+          user: message.author_summary.merge(photo_url: photo_url(message.author))
         }
+      end
+
+      # The organization files the message embeds, as MessagePresenter lists them
+      def files_json(message)
+        message.content.embeds.sort_by(&:id).map(&:blob)
+          .select { |blob| blob.key.start_with?("organizations/#{current_organization.id}/files/") }
+          .map { |blob| { id: blob.id, filename: blob.filename.to_s, content_type: blob.content_type } }
+      end
+
+      def photo_url(user)
+        PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) if user&.photo&.attached?
       end
 
       def excerpt(text, query)
