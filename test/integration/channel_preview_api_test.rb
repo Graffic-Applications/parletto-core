@@ -30,7 +30,7 @@ class ChannelPreviewApiTest < ActionDispatch::IntegrationTest
     assert_not channel["can_add_members"]
     assert_not channel["can_rename"]
     assert_not channel["can_edit_description"]
-    assert_includes response.parsed_body["messages"].map { |m| m["id"] }, @message.id
+    assert_not response.parsed_body.key?("messages"), "history comes from GET .../messages"
 
     get "/api/v1/channels/#{@channel.id}/messages", as: :json
 

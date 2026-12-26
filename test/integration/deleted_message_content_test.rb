@@ -37,7 +37,7 @@ class DeletedMessageContentTest < ActionDispatch::IntegrationTest
     assert_tombstone find_message(response.parsed_body["messages"], message)
     assert_no_secret
 
-    get "/api/v1/channels/#{@channel.id}", as: :json
+    get "/api/v1/channels/#{@channel.id}", params: { include: "messages" }, as: :json
     assert_response :success
     assert_tombstone find_message(response.parsed_body["messages"], message)
     assert_no_secret
