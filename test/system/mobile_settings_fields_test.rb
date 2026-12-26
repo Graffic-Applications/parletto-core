@@ -42,7 +42,7 @@ class MobileSettingsFieldsTest < ApplicationSystemTestCase
 
   # PCORE-793: with 16px time fields the second time wrapped onto its own line
   test "the notification schedule's from–to row stays on one line on a phone" do
-    [360, 390].each do |width|
+    [ 360, 390 ].each do |width|
       emulate_phone(width: width)
       visit "/user/settings/notifications"
       assert_selector "#notification_schedule_end"
