@@ -11,6 +11,8 @@ import {
   THREADS_EMPTY,
 } from "../../../app/javascript/react/components/pages/ThreadsPage";
 import { threadsService } from "../../../app/javascript/react/lib/services/threads";
+import { messagesService } from "../../../app/javascript/react/lib/services/messages";
+import { holdKeyboardForThreadReply } from "../../../app/javascript/react/lib/utils/threadReplyFocus";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
 
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
@@ -27,6 +29,40 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
   useNotificationSubscription: (handler: (data: NotificationData) => void) => {
     mockHandler = handler;
   },
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
+  messagesService: { markRead: jest.fn(() => Promise.resolve({})) },
+}));
+
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 9 } }),
+}));
+
+// The real composer is Trix; the system test drives it. This one sends a
+// reply on click.
+jest.mock(
+  "../../../app/javascript/react/components/messages/ThreadPanel/ThreadReplyForm",
+  () => ({
+    ThreadReplyForm: (props: {
+      rootMessageId: number;
+      channelId: number;
+      userId?: number;
+      onReplyAdded: (message: { id: number }) => void;
+    }) => (
+      <button
+        type="button"
+        data-reply-form={`${props.channelId}/${props.rootMessageId}/${props.userId}`}
+        onClick={() => props.onReplyAdded({ id: 99 })}
+      >
+        Send
+      </button>
+    ),
+  })
+);
+
+jest.mock("../../../app/javascript/react/lib/utils/threadReplyFocus", () => ({
+  holdKeyboardForThreadReply: jest.fn(),
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +84,7 @@ const thread = (id: number, overrides = {}) => ({
   reply_count: 2,
   new_reply_count: 0,
   first_new_reply_id: null,
+  replies_open: true,
   ...overrides,
 });
 
@@ -174,5 +211,60 @@ describe("ThreadsPage", () => {
 
     expect(rows()).toHaveLength(0);
     expect(container.textContent).toContain(THREADS_EMPTY);
+  });
+
+  it("replies to a thread in place: one row's composer at a time, the row fetched again after", async () => {
+    list.mockResolvedValue({
+      threads: [
+        thread(1),
+        thread(2, { new_reply_count: 1, first_new_reply_id: 20 }),
+        thread(3, { replies_open: false }),
+      ],
+      page: 1,
+      has_more: false,
+    });
+    await render();
+
+    const replyField = (row: Element) =>
+      row.querySelector<HTMLButtonElement>("button[data-thread-row-reply]");
+    // No "Reply…" where the thread takes no replies, and no editor until asked
+    expect(rows().map((row) => replyField(row)?.textContent ?? null)).toEqual([
+      "Reply…",
+      "Reply…",
+      null,
+    ]);
+    expect(container.querySelector("[data-reply-form]")).toBeNull();
+    // Outside the row's link, which a form can't sit in
+    expect(rows()[0].querySelector("a [data-thread-row-reply]")).toBeNull();
+
+    await act(async () => replyField(rows()[0])?.click());
+    expect(holdKeyboardForThreadReply).toHaveBeenCalledWith(1);
+    expect(rows()[0].querySelector("[data-reply-form]")?.getAttribute("data-reply-form")).toBe(
+      "3/1/9"
+    );
+
+    await act(async () => replyField(rows()[1])?.click());
+    expect(rows()[0].querySelector("[data-reply-form]")).toBeNull();
+    expect(rows()[1].querySelector("[data-reply-form]")).not.toBeNull();
+
+    list.mockResolvedValue({
+      threads: [
+        thread(2, { last_reply: message(99, "Sent from the list", "Me"), reply_count: 3 }),
+        thread(1),
+        thread(3, { replies_open: false }),
+      ],
+      page: 1,
+      has_more: false,
+    });
+    await act(async () => rows()[1].querySelector<HTMLButtonElement>("[data-reply-form]")?.click());
+    await settle();
+
+    // Replying reads the thread, as opening it does
+    expect(messagesService.markRead).toHaveBeenCalledWith(3, 2);
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(rows()[0].getAttribute("data-thread-row")).toBe("2");
+    expect(rows()[0].textContent).toContain("Sent from the list");
+    // The composer stays open on the row for another reply
+    expect(rows()[0].querySelector("[data-reply-form]")).not.toBeNull();
   });
 });

@@ -312,6 +312,24 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal few, count_queries { list }
   end
 
+  # The Threads page's "Reply…" field, only where the thread takes replies
+  test "says whether a thread takes replies: not in archived channels or Parletto's DM" do
+    open = root_in(@alpha, "Open", user: @user)
+    reply(open, "Yes", at: 3.minutes.ago)
+    archived = root_in(@beta, "Archived", user: @user)
+    reply(archived, "Before archiving", at: 2.minutes.ago)
+    @beta.update!(archived_at: Time.current)
+    system_dm = Channel.find_or_create_dm([ @user.id, SystemSender.user.id ], @organization)
+    @created_objects << system_dm
+    assert system_dm.system_dm?
+    root = Message.create!(user: SystemSender.user, channel: system_dm, content: "<div>Welcome</div>",
+      created_at: 1.hour.ago)
+    Message.create!(user: @user, channel: system_dm, thread_root: root, content: "<div>Thanks</div>")
+
+    open_by_root = list["threads"].to_h { |t| [ t["id"], t["replies_open"] ] }
+    assert_equal({ open.id => true, archived.id => false, root.id => false }, open_by_root)
+  end
+
   test "needs a login" do
     delete session_path
     get "/api/v1/threads", as: :json

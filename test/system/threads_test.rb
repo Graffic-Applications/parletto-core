@@ -271,4 +271,48 @@ class ThreadsSystemTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @channel)
     assert_no_selector "button[aria-label='Back']"
   end
+
+  # As in Slack's Threads view: "Reply…" under a row posts to the thread
+  # without leaving the list. On a phone the tap brings the composer up
+  # focused, ready to type (PCORE-749).
+  test "on a phone, a reply from the Threads page shows in the row and in the thread" do
+    reply("Thanks, ping me when done")
+    phone_width
+    visit organization_organization_threads_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    within(row) { find("button[data-thread-row-reply]", text: "Reply…").click }
+    composer = within(row) { find("trix-editor[aria-label='Reply in thread']") }
+    page.document.synchronize do
+      raise Capybara::ExpectationNotMet, "row composer not focused" unless page.active_element == composer
+    end
+    assert_no_selector "input[data-thread-reply-focus]", visible: :all
+    width, right = page.evaluate_script(<<~JS, composer)
+      (() => { const r = arguments[0].getBoundingClientRect(); return [r.width, r.right]; })()
+    JS
+    assert_operator width, :>, 0
+    assert_operator right, :<=, IPHONE_WIDTH
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, IPHONE_WIDTH
+
+    page.send_keys("Done, it shipped")
+    within(row) { find("button[aria-label='Send message']").click }
+
+    # Still on Threads, the row now ends on the reply, the composer empty.
+    # Replying read the thread: no "1 new reply" any more.
+    assert_current_path organization_organization_threads_path(@organization)
+    within(row) do
+      assert_text "3 replies"
+      assert_no_text "new reply"
+      assert_no_selector "[data-thread-new-divider]"
+      assert_selector ".border-l-2", text: "Done, it shipped"
+      assert_selector "trix-editor[aria-label='Reply in thread']", exact_text: ""
+    end
+    sent = Message.where(thread_root: @root, user: @user).order(:id).last
+    assert_equal "Done, it shipped", sent.plain_text.to_s.squish
+    assert_not sent.also_in_channel
+    assert_equal 0, ThreadParticipation.find_by!(user: @user, root_message: @root).unread_count
+
+    within(row) { find("a").click }
+    assert_selector "[data-message-id='#{sent.id}']", text: "Done, it shipped"
+  end
 end
