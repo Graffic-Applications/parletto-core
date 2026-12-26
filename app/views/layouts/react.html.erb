@@ -17,6 +17,13 @@
         if (root.dataset.theme === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
           root.classList.add("dark");
         }
+        <%# Reduce motion: the Settings choice (lib/utils/reducedMotion.ts,
+            same key) or the device's, so nothing slides before React loads %>
+        var reduceMotion = null;
+        try { reduceMotion = window.localStorage.getItem("parletto:reduce-motion"); } catch (e) {}
+        if (reduceMotion === "on" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+          root.setAttribute("data-reduced-motion", "");
+        }
       })();
     <% end %>
     <style>

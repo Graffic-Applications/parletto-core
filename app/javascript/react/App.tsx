@@ -12,6 +12,7 @@ import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotification
 import { InboxNotifier } from "./components/layout/InboxNotifier";
 import { ForegroundRefresher } from "./components/layout/ForegroundRefresher";
 import { AppToaster } from "./components/layout/AppToaster";
+import { ReducedMotion } from "./components/layout/ReducedMotion";
 import { UpdateNotifier } from "./components/layout/UpdateNotifier";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -32,48 +33,50 @@ const queryClient = new QueryClient({
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <BrowserRouter>
-        <AuthProvider>
-          {/* Outside the organizations: OrganizationProvider listens on
-              the notifications stream for organizations_changed */}
-          <NotificationsProvider>
-            <OrganizationProvider>
-              <ThreadPanelProvider>
-                <KeyboardShortcutsProvider>
-                  <AppToaster />
-                  <FlashToasts />
-                  <NativePush />
-                  <BrowserNotificationsListener />
-                  <InboxNotifier />
-                  <ForegroundRefresher />
-                  <UpdateNotifier />
-                  <Routes>
-                    {PublicRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    {OrganizationRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    {LegacyRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    {UserSettingsRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    {OnboardingRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    {OrganizationSettingsRoutes.map((props) => (
-                      <Route key={props.path} {...props} />
-                    ))}
-                    <Route path="*" element={<Navigate to="/" replace />} />
-                  </Routes>
-                </KeyboardShortcutsProvider>
-              </ThreadPanelProvider>
-            </OrganizationProvider>
-          </NotificationsProvider>
-        </AuthProvider>
-      </BrowserRouter>
+      <ReducedMotion>
+        <BrowserRouter>
+          <AuthProvider>
+            {/* Outside the organizations: OrganizationProvider listens on
+                the notifications stream for organizations_changed */}
+            <NotificationsProvider>
+              <OrganizationProvider>
+                <ThreadPanelProvider>
+                  <KeyboardShortcutsProvider>
+                    <AppToaster />
+                    <FlashToasts />
+                    <NativePush />
+                    <BrowserNotificationsListener />
+                    <InboxNotifier />
+                    <ForegroundRefresher />
+                    <UpdateNotifier />
+                    <Routes>
+                      {PublicRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      {OrganizationRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      {LegacyRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      {UserSettingsRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      {OnboardingRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      {OrganizationSettingsRoutes.map((props) => (
+                        <Route key={props.path} {...props} />
+                      ))}
+                      <Route path="*" element={<Navigate to="/" replace />} />
+                    </Routes>
+                  </KeyboardShortcutsProvider>
+                </ThreadPanelProvider>
+              </OrganizationProvider>
+            </NotificationsProvider>
+          </AuthProvider>
+        </BrowserRouter>
+      </ReducedMotion>
     </QueryClientProvider>
   );
 };

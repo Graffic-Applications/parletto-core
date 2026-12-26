@@ -1,6 +1,10 @@
 import React, { ReactNode, useState, useEffect, useRef } from "react";
 import { useLocation, Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
+import {
+  motion,
+  AnimatePresence,
+  useReducedMotionConfig,
+} from "framer-motion";
 import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
@@ -96,6 +100,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   // instead of starting the phone slide-in from the right
   const [isDesktop, setIsDesktop] = useState(isDesktopWidth);
   const [direction, setDirection] = useState<"forward" | "back">("forward");
+  // Reduce motion (MotionConfig in App): the content pane mounts in place,
+  // as on desktop, instead of starting off-screen for a frame
+  const reduceMotion = useReducedMotionConfig() ?? false;
+  const atRest = isDesktop || reduceMotion;
 
   useEffect(() => {
     const checkScreenSize = () => {
@@ -224,7 +232,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
           animate={{
             x: showContent && !isDesktop ? "-100%" : 0,
           }}
-          transition={transition}
+          transition={reduceMotion ? { duration: 0 } : transition}
         >
           {sidebar}
         </motion.div>
@@ -236,10 +244,10 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
               key={location.pathname}
               custom={direction}
               variants={slideVariants}
-              initial={isDesktop ? "center" : "enter"}
+              initial={atRest ? "center" : "enter"}
               animate="center"
-              exit={isDesktop ? "center" : "exit"}
-              transition={isDesktop ? { duration: 0 } : transition}
+              exit={atRest ? "center" : "exit"}
+              transition={atRest ? { duration: 0 } : transition}
               className="flex-1 flex flex-col overflow-hidden bg-white md:relative absolute inset-0 w-full h-full z-20"
             >
               {children}

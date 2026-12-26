@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Reduce motion, as in Slack and the phone's own settings. When your device is set to reduce motion ("Reduce motion" on iPhone and Mac, "Remove animations" on Android), or you pick "Reduce motion" under Motion in Settings → Appearance, Parletto stops moving things around. Pages and panels appear in place instead of sliding in, the message and reaction sheets and the image viewer jump to where they end, toasts appear without sliding, and jumps to new messages scroll straight there. Loading spinners still turn. "Match device", the default, follows the device. The choice is kept on each device, not on your account. No migration. (PCORE-728)
+
 ### Changed
 
 - The push job now logs one info line per message, so the logs show who got a push without a look at the database: `WebPushJob: message <id> native delivered=[…] failed=[…] gone=[…] web delivered=[…] failed=[…] gone=[…] skipped_active=[…]`. It lists the ids of the iOS/Android devices and browser subscriptions that got the push, those that failed with the provider's HTTP status (`<id>:500`, or `<id>:error` when it couldn't be reached), and those deleted because APNs, FCM or the push service no longer knows them. `skipped_active` lists the ids of recipients left out because Parletto was open in the foreground. The line has ids only: never message content, tokens, endpoints or emails. No migration. (PCORE-711)

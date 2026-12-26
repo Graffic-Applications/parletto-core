@@ -1,4 +1,5 @@
 import { RefObject, useCallback, useEffect, useState } from "react";
+import { scrollBehavior } from "../utils/reducedMotion";
 
 // How far from the end a message list still counts as read to the newest, so
 // a new message from someone else is scrolled into view. Further up, you are
@@ -35,7 +36,7 @@ export const useNewItemsPill = (
     const container = containerRef.current;
     if (!container) return;
     if (typeof container.scrollTo === "function") {
-      container.scrollTo({ top: container.scrollHeight, behavior: "smooth" });
+      container.scrollTo({ top: container.scrollHeight, behavior: scrollBehavior() });
     } else {
       container.scrollTop = container.scrollHeight;
     }
