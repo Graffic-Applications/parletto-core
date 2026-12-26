@@ -144,6 +144,8 @@ export interface Channel {
   // The DM where Parletto sends its welcome: read-only, as nothing reads
   // replies. Only on a single channel's JSON.
   system_dm?: boolean;
+  // A DM with yourself (notes to self), named "<Name> (you)"
+  self_dm?: boolean;
   members?: Array<{
     id: number;
     name: string;

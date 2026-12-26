@@ -144,12 +144,15 @@ module Api
         member_ids = normalize_member_ids(params[:member_ids])
         member_ids << current_user.id unless member_ids.include?(current_user.id)
 
-        return render json: { exists: false } if member_ids.size < 2
-
-        existing = current_organization.channels
-          .direct_messages
-          .with_exact_members(member_ids)
-          .first
+        # Only yourself: your notes-to-self DM
+        existing = if member_ids == [ current_user.id ]
+          current_organization.channels.find_by(self_dm_user_id: current_user.id)
+        else
+          current_organization.channels
+            .direct_messages
+            .with_exact_members(member_ids)
+            .first
+        end
 
         if existing
           membership = current_user.ensure_membership_in(existing)
@@ -182,7 +185,8 @@ module Api
           return render json: { errors: [ "Invalid members" ] }, status: :unprocessable_entity
         end
         # A guest DMs only people they share a channel with
-        if dm_candidates.where(id: member_ids).count != member_ids.size
+        others = member_ids - [ current_user.id ]
+        if dm_candidates.where(id: others).count != others.size
           return render json: { errors: [ "Guests can only message people they share a channel with" ] }, status: :forbidden
         end
 
@@ -800,6 +804,9 @@ module Api
           sidebar_section_id: (membership || own_membership(channel))&.sidebar_section_id
         }
 
+        # Your DM with yourself: "<Name> (you)", no presence dot or typing
+        json[:self_dm] = channel.self_dm? if channel.dm?
+
         # For DM channels, compute display name
         if include_dm_display_name && channel.dm?
           # The sidebar shows the other member's presence
@@ -857,6 +864,8 @@ module Api
       # A DM's name: its other members, from the users association
       # (preload it for a list), or dm_others' bots for a revoked bot's DM
       def dm_display_name(channel)
+        return "#{current_user.name} (you)" if channel.self_dm?
+
         others = dm_other_users(channel)
         return others.first.name.to_s if others.size == 1
 

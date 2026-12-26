@@ -35,6 +35,8 @@ interface Member {
   email?: string;
   // A bot in a channel with the user
   bot?: boolean;
+  // The current user: a DM with yourself, your notes to self
+  self?: boolean;
 }
 
 export const NewDMPage: React.FC = () => {
@@ -127,7 +129,11 @@ export const NewDMPage: React.FC = () => {
     checkExistingDM();
   }, [selectedMembers]);
 
-  const filteredMembers = members.filter(
+  // You first, as in Slack, for a DM with yourself
+  const pickableMembers: Member[] = user
+    ? [{ id: user.id, name: `${user.name} (you)`, self: true }, ...members]
+    : members;
+  const filteredMembers = pickableMembers.filter(
     (member) =>
       member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       member.email?.toLowerCase().includes(searchQuery.toLowerCase()),
@@ -137,8 +143,13 @@ export const NewDMPage: React.FC = () => {
     setSelectedMembers((prev) => {
       if (prev.some((m) => m.id === member.id)) {
         return prev.filter((m) => m.id !== member.id);
-      } else if (member.bot || prev.some((m) => m.bot)) {
-        // A DM with a bot is just you and the bot
+      } else if (
+        member.bot ||
+        member.self ||
+        prev.some((m) => m.bot || m.self)
+      ) {
+        // A DM with a bot is just you and the bot, and one with
+        // yourself just you
         return [member];
       } else {
         return [...prev, member];

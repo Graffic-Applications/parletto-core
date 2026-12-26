@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_25_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_25_140000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -165,12 +165,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_25_130000) do
     t.boolean "default_for_new_members", default: false, null: false
     t.boolean "only_owners_can_post", default: false, null: false
     t.string "import_ref"
+    t.integer "self_dm_user_id"
     t.index "organization_id, lower(name)", name: "index_channels_on_organization_id_and_lower_name", unique: true, where: "name IS NOT NULL AND deleted_at IS NULL"
     t.index ["archived_at"], name: "index_channels_on_archived_at"
     t.index ["created_by_id"], name: "index_channels_on_created_by_id"
     t.index ["deleted_at"], name: "index_channels_on_deleted_at"
     t.index ["kind", "last_message_at"], name: "index_channels_on_kind_and_last_message_at"
     t.index ["kind"], name: "index_channels_on_kind"
+    t.index ["organization_id", "self_dm_user_id"], name: "index_channels_on_organization_id_and_self_dm_user_id", unique: true, where: "self_dm_user_id IS NOT NULL"
     t.index ["organization_id"], name: "index_channels_on_organization_id"
   end
 

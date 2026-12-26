@@ -12,6 +12,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useOpenDirectMessage } from "../../lib/hooks/useOpenDirectMessage";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
@@ -177,6 +178,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...channels.map((channel) => channel.id),
     ...directMessages.map((channel) => channel.id),
   ]);
+
+  // "Message yourself": your notes-to-self DM, made the first time
+  const { openDm } = useOpenDirectMessage(currentOrganization?.id);
 
   const starChannel = useStarChannel();
   // The user's own sections and the dialogs that manage them
@@ -783,6 +787,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       <OrganizationsSidebar
         onMarkAllRead={
           markAllRead.hasUnread ? markAllRead.markAllRead : undefined
+        }
+        onMessageYourself={
+          user && currentOrganization ? () => openDm(user.id) : undefined
         }
         welcomeMessage={
           currentOrganization?.has_welcome_message
