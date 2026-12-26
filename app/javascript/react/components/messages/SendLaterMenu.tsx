@@ -24,6 +24,9 @@ interface SendLaterMenuProps {
   onPick: (at: Date) => void;
 }
 
+// A phone's finger gets 44px buttons; desktop keeps the small ones
+export const PHONE_TAP = "h-11 md:h-9";
+
 // Viewport offsets of the fixed menu, in px
 type MenuPosition = { bottom: number; right: number };
 
@@ -190,7 +193,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
                   onOpenChange(false);
                   onPick(preset.at(new Date()));
                 }}
-                className="block w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+                className="block w-full text-left px-3 py-3 md:py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
               >
                 {preset.label}
               </button>
@@ -199,7 +202,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
               type="button"
               role="menuitem"
               onClick={openCustom}
-              className="block w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+              className="block w-full text-left px-3 py-3 md:py-2 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
             >
               Custom time…
             </button>
@@ -231,11 +234,17 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
                 type="button"
                 variant="ghost"
                 size="sm"
+                className={PHONE_TAP}
                 onClick={() => setCustomOpen(false)}
               >
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={!customInFuture}>
+              <Button
+                type="submit"
+                size="sm"
+                className={PHONE_TAP}
+                disabled={!customInFuture}
+              >
                 Set time
               </Button>
             </div>
