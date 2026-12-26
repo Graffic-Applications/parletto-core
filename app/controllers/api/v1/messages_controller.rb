@@ -374,6 +374,9 @@ module Api
           replies: messages_json(replies),
           has_more: has_more,
           oldest_id: replies.first&.id,
+          # Replies not deleted before oldest_id, so the panel's "N replies"
+          # counts the thread's older pages without loading them
+          older_reply_count: has_more ? root_message.replies.not_deleted.where("id < ?", replies.first.id).count : 0,
           first_new_reply_id: first_new_reply_id(root_message),
           synced_at: synced_at_json
         }

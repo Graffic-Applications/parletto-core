@@ -123,6 +123,7 @@ interface ThreadPanelState {
   replies: MessageType[];
   hasMoreReplies: boolean;
   oldestReplyId: number | null;
+  olderReplyCount: number;
   firstNewReplyId: number | null;
   syncedAt?: string;
   // The cable subscribed while the thread was being read
@@ -425,6 +426,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             replies: response.replies,
             hasMoreReplies: response.has_more,
             oldestReplyId: response.oldest_id,
+            olderReplyCount: response.older_reply_count ?? 0,
             firstNewReplyId: response.first_new_reply_id ?? null,
             syncedAt: response.synced_at,
             catchUpOnOpen: sentAtConnects !== cableConnectsRef.current,
@@ -964,6 +966,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               replies={threadPanelState.replies}
               hasMoreReplies={threadPanelState.hasMoreReplies}
               oldestReplyId={threadPanelState.oldestReplyId}
+              olderReplyCount={threadPanelState.olderReplyCount}
               firstNewReplyId={threadPanelState.firstNewReplyId}
               syncedAt={threadPanelState.syncedAt}
               catchUpOnOpen={threadPanelState.catchUpOnOpen}

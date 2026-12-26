@@ -56,6 +56,8 @@ interface ThreadPanelProps {
   // Older replies remain before oldestReplyId (the thread loads newest first)
   hasMoreReplies?: boolean;
   oldestReplyId?: number | null;
+  // How many replies before oldestReplyId aren't deleted
+  olderReplyCount?: number;
   // The first reply you had not seen when the thread opened, read before
   // the panel marks it read: the "New replies" divider goes before it
   firstNewReplyId?: number | null;
@@ -86,6 +88,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   replies: initialReplies,
   hasMoreReplies = false,
   oldestReplyId = null,
+  olderReplyCount: initialOlderReplyCount = 0,
   firstNewReplyId = null,
   syncedAt,
   catchUpOnOpen = false,
@@ -139,6 +142,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
 
   const [hasMore, setHasMore] = useState(hasMoreReplies);
   const [oldestId, setOldestId] = useState(oldestReplyId);
+  const [olderCount, setOlderCount] = useState(initialOlderReplyCount);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const olderRequestRef = useRef(0);
   const prependScrollRef = useRef<{ height: number; top: number } | null>(
@@ -175,6 +179,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     setReplies(initialReplies);
     setHasMore(hasMoreReplies);
     setOldestId(oldestReplyId);
+    setOlderCount(initialOlderReplyCount);
     setLoadingOlder(false);
     olderRequestRef.current++;
     newestIdRef.current = newestReplyId(initialReplies, rootMessage.id);
@@ -187,6 +192,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     initialReplies,
     hasMoreReplies,
     oldestReplyId,
+    initialOlderReplyCount,
     syncedAt,
     setReplies,
     hideNewRepliesPill,
@@ -284,6 +290,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           setReplies(page.replies);
           setHasMore(page.has_more);
           setOldestId(page.oldest_id);
+          setOlderCount(page.older_reply_count ?? 0);
           newestIdRef.current = newestReplyId(page.replies, rootMessage.id);
           syncedAtRef.current = page.synced_at;
           more = newerPendingRef.current;
@@ -376,6 +383,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       });
       setHasMore(response.has_more);
       setOldestId(response.oldest_id);
+      setOlderCount(response.older_reply_count ?? 0);
     } catch (error) {
       console.error("Failed to load older replies:", error);
     } finally {
@@ -685,6 +693,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         onEdit={handleEdit}
         deleteReply={deleteReply}
         onLoadOlder={hasMore && oldestId ? loadOlderReplies : undefined}
+        olderReplyCount={hasMore ? olderCount : 0}
         loadingOlder={loadingOlder}
         firstNewReplyId={firstNewReplyId}
       />
