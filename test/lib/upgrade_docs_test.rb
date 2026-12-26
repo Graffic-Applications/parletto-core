@@ -247,6 +247,13 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.27 needs no migration"
   end
 
+  test "the v0.1.28 -> v0.1.29 notes in UPGRADING.md and CHANGELOG.md say it has no migrations" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.28 → v0\.1\.29\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.28 → v0.1.29 note"
+    assert_includes upgrading, "It has no migrations"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.28 needs no migration"
+  end
+
   private
 
   def migration_versions
