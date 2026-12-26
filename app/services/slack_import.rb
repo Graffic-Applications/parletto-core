@@ -40,7 +40,8 @@
 # folder a zip is unzipped into.
 #
 # Messages are created directly rather than through MessageCreationService, so
-# nobody is notified and no link previews are fetched. Mentions of people still
+# nobody is notified and no link previews are fetched; messages pinned in Slack
+# are pinned without a broadcast or a "pinned" line. Mentions of people still
 # go through MentionParserService. The existing ts, members and thread
 # participants of a channel are loaded once, so the queries grow with the
 # messages created, not with the channel's size. Imported channels end up read
@@ -132,7 +133,7 @@ class SlackImport
   attr_reader :created_users, :users_reused, :archived_created, :archived_reused, :channels_created,
               :channels_already_imported, :channels_reused, :private_created, :private_already_imported,
               :private_reused, :dms_created, :dms_reused, :messages, :replies,
-              :messages_reused, :reactions, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
+              :messages_reused, :reactions, :pins, :counts, :other_subtypes, :channel_errors, :file_errors, :list_errors
 
   def initialize(organization:, path:, dry_run: false, max_bytes: Archive.max_bytes, batch_seconds: BATCH_SECONDS,
                  batch_pause: BATCH_PAUSE)
@@ -159,6 +160,7 @@ class SlackImport
     @replies = 0
     @messages_reused = 0
     @reactions = 0
+    @pins = 0
     @counts = Hash.new(0)
     @other_subtypes = Hash.new(0)
     @channel_errors = {}
@@ -242,6 +244,7 @@ class SlackImport
     end
     lines << "Messages: #{@messages} imported (#{@replies} of them thread replies), #{@messages_reused} already imported"
     lines << "Reactions: #{@reactions}"
+    lines << "Pins: #{@pins}"
     lines << "Nothing new: everything in this export was imported before." if nothing_new?
     COUNTERS.each { |key, label| lines << "#{label}: #{@counts[key]}" if @counts[key].positive? }
     @other_subtypes.sort.each { |subtype, count| lines << "Skipped other message types (#{subtype}): #{count}" }
@@ -264,7 +267,7 @@ class SlackImport
 
   def nothing_new?
     @created_users.empty? && @archived_created.zero? && @channels_created.zero? && @private_created.zero? &&
-      @dms_created.zero? && @messages.zero? && @reactions.zero? && @messages_reused.positive?
+      @dms_created.zero? && @messages.zero? && @reactions.zero? && @pins.zero? && @messages_reused.positive?
   end
 
   private
@@ -571,7 +574,7 @@ class SlackImport
   # keeps the messages it committed, which are marked read like the rest.
   def import_channel(slack_channel)
     name = slack_channel["name"]
-    import_conversation(name, name) do
+    import_conversation(name, name, slack_channel["id"]) do
       find_or_create_channel(slack_channel).tap { |channel| add_channel_members(channel, slack_channel["members"]) }
     end
   end
@@ -595,7 +598,7 @@ class SlackImport
     names = users.map(&:name)
     label = users.one? ? "the self-DM of #{names.first}" : "the #{"group " if users.size > 2}DM between #{names.to_sentence}"
     @full_labels << label
-    import_conversation(label, slack_dm["folder"]) { find_or_create_dm(users) }
+    import_conversation(label, slack_dm["folder"], slack_dm["id"]) { find_or_create_dm(users) }
   end
 
   # A private channel, with only those of its members who became members of
@@ -609,7 +612,7 @@ class SlackImport
 
     label = "private channel ##{slack_group["name"]}"
     @full_labels << label
-    import_conversation(label, slack_group["folder"] || slack_group["name"]) do
+    import_conversation(label, slack_group["folder"] || slack_group["name"], slack_group["id"]) do
       find_or_create_private_channel(slack_group, users).tap do |channel|
         add_channel_members(channel, slack_group["members"])
       end
@@ -618,9 +621,11 @@ class SlackImport
 
   # Imports the messages in +folder+ into the channel the block finds or
   # creates. +label+ is a channel's name, or a DM's or private channel's in
-  # @full_labels.
-  def import_conversation(label, folder)
+  # @full_labels. +slack_id+ is the conversation's, which its pinned messages
+  # name in pinned_to.
+  def import_conversation(label, folder, slack_id)
     @current_channel = @full_labels.include?(label) ? label : "##{label}"
+    @conversation_id = slack_id
     channel = nil
     messages_before = @messages
     write { channel = yield }
@@ -687,7 +692,7 @@ class SlackImport
   end
 
   TALLIES = %i[@channels_created @channels_already_imported @channels_reused @private_created @private_already_imported
-               @private_reused @dms_created @dms_reused @messages @replies @messages_reused @reactions].freeze
+               @private_reused @dms_created @dms_reused @messages @replies @messages_reused @reactions @pins].freeze
 
   def channel_tallies
     TALLIES.to_h { |name| [ name, instance_variable_get(name) ] }
@@ -861,6 +866,8 @@ class SlackImport
       ThreadParticipation.where(root_message_id: root_ids).pluck(:user_id, :root_message_id)
     end.to_set
     @new_participations = []
+    # Who can pin there
+    @member_ids = channel.channel_memberships.pluck(:user_id).to_set
 
     # A batch of messages per transaction, committed every BATCH_SECONDS
     index = 0
@@ -886,7 +893,6 @@ class SlackImport
     return unless importable?(entry)
 
     ts = entry["ts"].to_s
-    @counts[:pins] += 1 if entry["pinned_to"].present?
     if by_ts.key?(ts)
       @messages_reused += 1
       return
@@ -902,6 +908,8 @@ class SlackImport
 
     imported = create_message(channel, entry, root, parentless)
     by_ts[ts] = imported if imported
+    # A pinned message Parletto could not store
+    @counts[:pins] += 1 if imported.nil? && entry["pinned_to"].present?
   end
 
   def importable?(entry)
@@ -957,6 +965,7 @@ class SlackImport
     @replies += 1 if root
     @messages += 1
     import_reactions(message, entry["reactions"])
+    import_pin(message, author, entry["pinned_to"]) if entry["pinned_to"].present?
     Imported.new(message.id, root.nil?, author.id)
   end
 
@@ -1008,6 +1017,23 @@ class SlackImport
       # mode "tombstone" (deleted) or "hidden_by_limit" (beyond a free plan's history)
       "<div>📎 A file (not imported: deleted or hidden in Slack)</div>"
     end
+  end
+
+  # A message pinned in its Slack conversation is pinned here too, quietly,
+  # when it is imported: a second run pins nothing, nor pins again a message
+  # unpinned in Parletto since. An export doesn't say who pinned it or when,
+  # so it is pinned by its author when they are a member of the channel, else
+  # by the placeholder, at the message's time.
+  def import_pin(message, author, pinned_to)
+    unless Array(pinned_to).include?(@conversation_id)
+      @counts[:pins] += 1
+      return
+    end
+
+    pinner = @member_ids.include?(author.id) ? author : placeholder
+    Pin.create!(message: message, channel: message.channel, pinned_by: pinner, created_at: message.created_at,
+                updated_at: message.created_at)
+    @pins += 1
   end
 
   def import_reactions(message, slack_reactions)

@@ -4,7 +4,7 @@ require "test_helper"
 # test/fixtures/files/slack_export_private. Users: Olive (has a Parletto
 # account), Ben and Cara with emails, and Dana (deleted). #general has one
 # message. groups.json: #secret-plans (Olive, Ben and Dana; a thread, a
-# reaction, a file and a mention), #old-board (archived, Ben and Cara, a
+# reaction, a pin, a file and a mention), #old-board (archived, Ben and Cara, a
 # topic and no purpose, made by Dana), #ghosts (only Dana, so skipped),
 # #design (Cara), and a group DM of Olive, Ben and Cara listed the way older
 # exports list them (is_mpim), with no mpims.json.
@@ -55,7 +55,8 @@ class SlackImportPrivateTest < ActionDispatch::IntegrationTest
     assert_equal 1, result.dms_created
     assert_equal 7, result.messages
     assert_equal 1, result.replies
-    assert_equal({ memberless_private: 1, joins: 1, files: 1 }, result.counts.to_h)
+    assert_equal({ memberless_private: 1, joins: 1, files: 1, pins: 1 }, result.counts.to_h)
+    assert_equal 1, result.pins
     assert_empty result.channel_errors
     # Dana posted in #secret-plans
     assert_equal 1, result.archived_created
@@ -75,6 +76,9 @@ class SlackImportPrivateTest < ActionDispatch::IntegrationTest
     assert_equal ben, reply.user
     assert_equal [ [ ben.id, "👀" ] ], root.reactions.pluck(:user_id, :emoji)
     assert_equal [ ben.id ], plans.messages.find_by!(import_ref: "1709600220.000300").mentions.pluck(:user_id)
+    # Pinned by its author, a member, at the message's time
+    pin = plans.pins.sole
+    assert_equal [ root, @olive, root.created_at ], [ pin.message, pin.pinned_by, pin.created_at ]
     assert plans.channel_memberships.all? { |membership| membership.unread_count.zero? }
 
     board = channel("old-board")
@@ -130,8 +134,10 @@ class SlackImportPrivateTest < ActionDispatch::IntegrationTest
       DMs and group DMs: 1 created, 0 already there
       Messages: 7 imported (1 of them thread replies), 0 already imported
       Reactions: 1
+      Pins: 1
       Files not imported (a line with the file name or link instead): 1
       Skipped joins and leaves: 1
+      Skipped pins: 1
       Skipped private channels with nobody who became a member: 1
       Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):
         Ben Slack <ben.slack@example.com>
@@ -144,11 +150,12 @@ class SlackImportPrivateTest < ActionDispatch::IntegrationTest
     channel("secret-plans").update!(name: "plans-renamed")
 
     result = nil
-    counts = [ User, Channel, Message, Reaction, Mention, ChannelMembership, ThreadParticipation ]
+    counts = [ User, Channel, Message, Reaction, Mention, ChannelMembership, ThreadParticipation, Pin ]
     assert_no_difference counts.map { |model| -> { model.count } } do
       result = import
     end
 
+    assert_equal 0, result.pins
     assert_equal 0, result.private_created
     assert_equal 3, result.private_already_imported
     assert_equal 7, result.messages_reused
