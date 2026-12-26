@@ -470,12 +470,19 @@ export const Message: React.FC<MessageProps> = ({
           )}
           {!continuation && (
             <div className="flex items-center gap-2 mb-1">
+              {/* On a phone a long name ends in "…" and the time stays on one
+                  line, as in Slack; on a computer the name wraps */}
               {/* The name opens their profile too, as the avatar does */}
               {!app && message.user ? (
-                <UserPopover user={message.user} openOnClick className="inline-flex min-w-0">
+                <UserPopover
+                  user={message.user}
+                  openOnClick
+                  // The popover's trigger div must shrink for the name to truncate
+                  className="inline-flex min-w-0 max-sm:*:min-w-0"
+                >
                   <button
                     type="button"
-                    className="text-left hover:underline"
+                    className="text-left hover:underline max-sm:max-w-full max-sm:truncate"
                     data-author-name
                   >
                     <strong className="text-gray-900 text-sm font-semibold">
@@ -484,7 +491,7 @@ export const Message: React.FC<MessageProps> = ({
                   </button>
                 </UserPopover>
               ) : (
-                <strong className="text-gray-900 text-sm font-semibold">
+                <strong className="text-gray-900 text-sm font-semibold max-sm:min-w-0 max-sm:truncate">
                   {authorName}
                 </strong>
               )}
@@ -505,7 +512,10 @@ export const Message: React.FC<MessageProps> = ({
                   BOT
                 </span>
               )}
-              <span className="text-gray-500 text-xs relative inline-flex items-center">
+              <span
+                className="text-gray-500 text-xs relative inline-flex items-center max-sm:shrink-0 max-sm:whitespace-nowrap"
+                data-message-time
+              >
                 {time}
                 {message.edited && (
                   <span className="ml-1 text-gray-400" title="Edited">
