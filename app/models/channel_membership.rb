@@ -9,8 +9,10 @@ class ChannelMembership < ApplicationRecord
 
   # Per-channel notification level. "mentions" only changes
   # desktop notifications: plain messages still count as unread but do not
-  # pop up. "muted" is the old mute: no badge, nothing but direct mentions.
-  NOTIFICATION_LEVELS = %w[all mentions muted].freeze
+  # pop up. "nothing" pops up nothing at all, mentions included, but still
+  # counts as unread (threads they follow keep their own notifications).
+  # "muted" is the mute: no badge, nothing but direct mentions.
+  NOTIFICATION_LEVELS = %w[all mentions nothing muted].freeze
   validates :notification_level, inclusion: { in: NOTIFICATION_LEVELS }
 
   validate :sidebar_section_is_own

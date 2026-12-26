@@ -109,7 +109,12 @@ export const useBrowserNotifications = () => {
       if (!areBrowserNotificationsEnabled()) return;
       // "Only mentions": plain messages count as unread but
       // don't pop up. Mentions come as type "mention" and still do.
-      if (data.notification_level === "mentions") return;
+      // "Nothing": neither does.
+      if (
+        data.notification_level === "mentions" ||
+        data.notification_level === "nothing"
+      )
+        return;
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
 
@@ -137,7 +142,9 @@ export const useBrowserNotifications = () => {
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
 
-      // Always show browser notification for mentions (even if muted)
+      // Mentions pop up even in a muted channel, but not on "Nothing"
+      if (data.notification_level === "nothing") return;
+
       const title = `${data.sender_name || "Someone"} mentioned you in ${
         data.channel_name || "Channel"
       }`;

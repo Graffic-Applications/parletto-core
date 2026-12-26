@@ -411,8 +411,9 @@ export interface LinkPreview {
 // Channel-related Types
 // =============================================================================
 
-// Per-channel notification level
-export type NotificationLevel = "all" | "mentions" | "muted";
+// Per-channel notification level. "muted" is the Mute switch: no badge,
+// only mentions notify; "nothing" still counts unread but notifies of nothing.
+export type NotificationLevel = "all" | "mentions" | "nothing" | "muted";
 
 export interface ChannelMembership {
   id: number;

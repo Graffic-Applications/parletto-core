@@ -148,8 +148,9 @@ module AwayDigest
         .select(:blocked_id)
     end
 
-    # The messages mentioning them that the mention badge counts unread: after
-    # the channel's read point, and a reply only in its thread also after
+    # The messages mentioning them that the mention badge counts unread, but
+    # not in a channel on "Nothing" (outside threads): after the channel's
+    # read point, and a reply only in its thread also after
     # the read point of a thread they follow and haven't muted
     def mention_messages(user, organization_id, after, away_before)
       Message.not_deleted
@@ -160,6 +161,8 @@ module AwayDigest
         .joins("JOIN channel_memberships ON channel_memberships.channel_id = messages.channel_id")
         .where(channel_memberships: { user_id: user.id })
         .where("channel_memberships.last_read_at IS NULL OR messages.created_at > channel_memberships.last_read_at")
+        # A channel on "Nothing" notifies of no mention, but a thread they follow still does
+        .where("channel_memberships.notification_level <> 'nothing' OR (messages.thread_root_id IS NOT NULL AND messages.also_in_channel = FALSE)")
         .joins(ActiveRecord::Base.sanitize_sql_array([ <<~SQL, user.id ]))
           LEFT JOIN thread_participations ON thread_participations.root_message_id = messages.thread_root_id
             AND thread_participations.user_id = ?

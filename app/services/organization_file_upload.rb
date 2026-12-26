@@ -18,9 +18,10 @@ class OrganizationFileUpload
     "File size must be less than #{ApplicationConstants::MAX_FILE_SIZE_MB}MB"
   end
 
-  # Raises UploadPolicy::Denied, before anything is stored, when the policy says no
+  # Raises UploadPolicy::Denied, before anything is stored, when the policy says no.
+  # +metadata+ is added to the blob's (a Slack import's file id, say).
   # @return [ActiveStorage::Blob]
-  def self.call(file:, organization:, user:, kind: :attachment)
+  def self.call(file:, organization:, user:, kind: :attachment, metadata: {})
     raise TooLarge, too_large_error if too_large?(file)
 
     UploadPolicy.check!(organization: organization, user: user, byte_size: file.size,
@@ -51,7 +52,7 @@ class OrganizationFileUpload
       content_type: file.content_type,
       byte_size: file.size,
       checksum: checksum,
-      metadata: { identified: true, analyzed: true, uploaded_by_id: user.id },
+      metadata: { identified: true, analyzed: true, uploaded_by_id: user.id, **metadata },
       service_name: Rails.application.config.active_storage.service.to_s
     )
 

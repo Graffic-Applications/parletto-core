@@ -1,10 +1,13 @@
-import React, { useRef } from "react";
+import React, { useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AtSign,
   Bookmark,
+  Bell,
+  BellOff,
   Check,
+  ChevronRight,
   Files,
   Hash,
   Link as LinkIcon,
@@ -27,6 +30,7 @@ import { SharedFileRow } from "../files/SharedFileRow";
 import {
   formatDMRecipients,
   NOTIFICATION_LEVEL_OPTIONS,
+  NOTIFICATION_SHEET_LEVELS,
 } from "../layout/channelHeaderParts";
 import { formatCreatedOn } from "../messages/ChannelIntro";
 import { filesService } from "../../lib/services/files";
@@ -138,6 +142,128 @@ const ChannelFilesTab: React.FC<{
         </div>
       )}
     </>
+  );
+};
+
+const levelOption = (level: NotificationLevel) =>
+  NOTIFICATION_LEVEL_OPTIONS.find((option) => option.level === level) ??
+  NOTIFICATION_LEVEL_OPTIONS[0];
+
+/**
+ * Slack's channel notifications: one "Notifications" row showing the level,
+ * which opens a sheet with All / Mentions / Nothing, and a separate Mute
+ * switch. Both are the one per-channel level, so muting sets "muted",
+ * unmuting "all", and the level can't be chosen while muted (it notifies
+ * of mentions then).
+ */
+const ChannelNotificationSettings: React.FC<{
+  isDM: boolean;
+  notificationLevel: NotificationLevel;
+  onSetNotificationLevel: (level: NotificationLevel) => void;
+}> = ({ isDM, notificationLevel, onSetNotificationLevel }) => {
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const muted = notificationLevel === "muted";
+  const shownLevel = muted ? "mentions" : notificationLevel;
+  const muteLabel = isDM ? "Mute conversation" : "Mute channel";
+
+  return (
+    <div className="py-1">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        disabled={muted}
+        onClick={() => setSheetOpen(true)}
+        className={`${actionClass} disabled:cursor-default disabled:opacity-50 disabled:hover:bg-transparent`}
+      >
+        <Bell className="w-4 h-4" aria-hidden="true" />
+        <span className="flex-1">Notifications</span>
+        <span
+          data-testid="channel-details-notification-level"
+          className="text-gray-500"
+        >
+          {levelOption(shownLevel).label}
+        </span>
+        <ChevronRight className="w-4 h-4 text-gray-400" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={muted}
+        aria-describedby="channel-details-mute-hint"
+        onClick={() => onSetNotificationLevel(muted ? "all" : "muted")}
+        className={actionClass}
+      >
+        <BellOff className="w-4 h-4" aria-hidden="true" />
+        <span className="flex-1">
+          {muteLabel}
+          <span
+            id="channel-details-mute-hint"
+            className="block text-xs text-gray-500"
+          >
+            {levelOption("muted").description}
+          </span>
+        </span>
+        <span
+          aria-hidden="true"
+          className={`relative inline-flex h-6 w-10 shrink-0 rounded-full transition-colors ${
+            muted ? "bg-parletto-plum" : "bg-gray-300"
+          }`}
+        >
+          <span
+            className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${
+              muted ? "translate-x-[18px]" : "translate-x-0.5"
+            }`}
+          />
+        </span>
+      </button>
+
+      <Dialog open={sheetOpen} onOpenChange={setSheetOpen}>
+        <DialogContent
+          data-testid="notification-level-sheet"
+          // A bottom sheet on a phone, a small card on a computer
+          className="top-auto bottom-0 left-0 translate-x-0 translate-y-0 max-w-none rounded-t-2xl p-0 pb-safe gap-0 border-none data-[state=open]:slide-in-from-bottom data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-left-0 data-[state=closed]:slide-out-to-left-0 data-[state=open]:zoom-in-100 data-[state=closed]:zoom-out-100 md:top-[50%] md:bottom-auto md:left-[50%] md:translate-x-[-50%] md:translate-y-[-50%] md:max-w-sm md:rounded-lg md:border md:pb-0"
+        >
+          <div className="px-4 pt-4 pb-2 pr-12">
+            <DialogTitle className="text-base font-semibold text-parletto-plum">
+              Notifications
+            </DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              What notifies you about new messages here
+            </DialogDescription>
+          </div>
+          <div role="radiogroup" aria-label="Notifications" className="pb-2">
+            {NOTIFICATION_SHEET_LEVELS.map((level) => {
+              const { label, description, icon } = levelOption(level);
+              const selected = notificationLevel === level;
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    if (!selected) onSetNotificationLevel(level);
+                    setSheetOpen(false);
+                  }}
+                  className={`${actionClass} min-h-14 md:min-h-11`}
+                >
+                  {icon}
+                  <span className="flex-1">
+                    {label}
+                    <span className="block text-xs text-gray-500">
+                      {description}
+                    </span>
+                  </span>
+                  {selected && (
+                    <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
   );
 };
 
@@ -335,35 +461,11 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
       </div>
 
       {onSetNotificationLevel && (
-        <div role="radiogroup" aria-labelledby="channel-details-notifications" className="py-1">
-          <div
-            id="channel-details-notifications"
-            className="px-4 py-1 text-xs font-medium text-gray-500"
-          >
-            Notifications
-          </div>
-          {NOTIFICATION_LEVEL_OPTIONS.map(({ level, label, icon }) => {
-            const selected = notificationLevel === level;
-            return (
-              <button
-                key={level}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                onClick={() => {
-                  if (!selected) onSetNotificationLevel(level);
-                }}
-                className={actionClass}
-              >
-                {icon}
-                <span className="flex-1">{label}</span>
-                {selected && (
-                  <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
-                )}
-              </button>
-            );
-          })}
-        </div>
+        <ChannelNotificationSettings
+          isDM={isDM}
+          notificationLevel={notificationLevel}
+          onSetNotificationLevel={onSetNotificationLevel}
+        />
       )}
 
       {((!isDM && onLeave) || onDelete) && (
