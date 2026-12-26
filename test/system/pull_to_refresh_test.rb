@@ -64,12 +64,19 @@ class PullToRefreshTest < ApplicationSystemTestCase
   test "a desktop pull does nothing" do
     visit "/organizations/#{@organization.id}"
     within(LIST) { assert_text "before-pull" }
-    @channel.update_column(:name, "after-pull")
+    # Every state the list's pull goes through. (Not the list's contents:
+    # React Query's own refetches can pick up a change at any time.)
+    execute_script(<<~JS)
+      window.__pullStates = [];
+      const list = document.querySelector("#{LIST}");
+      new MutationObserver(() => window.__pullStates.push(list.dataset.pullToRefresh))
+        .observe(list, { attributes: true, attributeFilter: ["data-pull-to-refresh"] });
+    JS
 
     pull_down(LIST)
 
     assert_no_selector "[data-pull-to-refresh='refreshing'], [data-pull-to-refresh='done']", wait: 0.5
-    within(LIST) { assert_text "before-pull" }
+    assert_equal [], evaluate_script("window.__pullStates")
   end
 
   private
