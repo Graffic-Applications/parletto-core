@@ -100,6 +100,11 @@ class ImageViewerSystemTest < ApplicationSystemTestCase
 
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
+    # PCORE-784: all three in the DOM and loaded, so [1] exists and no
+    # late-loading image shifts the layout under the click
+    assert_selector "img.attachment__preview-image", count: 3 do |img|
+      img.evaluate_script("this.complete && this.naturalWidth > 0")
+    end
     all("img.attachment__preview-image")[1].click
 
     within(viewer) do
