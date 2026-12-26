@@ -60,6 +60,8 @@ class FilesApiTest < ActionDispatch::IntegrationTest
     assert_equal "application/pdf", first["content_type"]
     assert_equal plan.byte_size, first["byte_size"]
     assert_equal PresignedUrlService.url_for_blob(plan), first["url"]
+    # Same-origin, so the native shells' browser tab can follow it too
+    assert_equal "/uploads/#{plan.key}", first["download_url"]
     assert_equal reply.id, first["message_id"]
     assert_equal root.id, first["thread_root_id"]
     assert_equal reply.created_at.iso8601, first["shared_at"]

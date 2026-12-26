@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Changed
 
 - Phone: the channel header no longer shows the member count under the channel name. The second line is now just the channel's topic; a channel without a topic, and any DM (group DMs included), shows the name alone. The member count is still in the channel details and the channel browser. The computer header is unchanged. No migration. (PCORE-785)
+- Files (the Files page and the Files tab of a channel's details) never open a new browser tab, as in Slack. Tapping a video, or a voice clip or other audio file, plays it full screen in the app; Close, Escape or Android's back button returns to the list. On a phone, tapping any other file (a PDF, a document) hands it to the share sheet (open it in another app, Save to Files), or downloads it in the same tab where the browser can't share files, as in the Android app. Before, the Android and iOS apps opened it in a browser tab without the app's sign-in, which couldn't read the file. On a phone, a long press on a file opens a sheet with Share (Download where sharing isn't possible), Open message and Copy link, which copies the file's own link; it opens for anyone who can see the channel. A computer still downloads other files from their name. The files API (`/api/v1/files`) adds `download_url`, the app's own `/uploads/…` link to each file. No migration; the apps need no new build. (PCORE-773)
 
 ## [0.1.27] - 2026-12-26
 

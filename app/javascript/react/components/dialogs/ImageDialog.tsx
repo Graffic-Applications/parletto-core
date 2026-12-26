@@ -3,6 +3,7 @@ import { Dialog, DialogContent } from "../ui/dialog";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { PHONE_QUERY } from "../layout/AppToaster";
+import { canShareFiles } from "../../lib/utils/shareFile";
 
 export interface ViewerImage {
   url: string;
@@ -12,11 +13,6 @@ export interface ViewerImage {
   // The attachment's file name, for the file handed to the share sheet
   filename?: string;
 }
-
-const canShareFiles = () =>
-  typeof navigator !== "undefined" &&
-  typeof navigator.share === "function" &&
-  typeof navigator.canShare === "function";
 
 const fileNameFor = (image: ViewerImage) =>
   image.filename ||
