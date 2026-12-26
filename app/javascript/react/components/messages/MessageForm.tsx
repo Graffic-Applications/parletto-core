@@ -11,8 +11,13 @@ import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
 import { useFocusComposerOnOpen } from "../../lib/hooks/useFocusComposerOnOpen";
 import { useSharedItemsInComposer } from "../../lib/hooks/useSharedItemsInComposer";
 import { useSlashCommands } from "../../lib/hooks/useSlashCommands";
+import {
+  composerKey,
+  useComposerEdit,
+} from "../../lib/hooks/useComposerEdit";
 import type { Channel } from "../../types";
 import { TypingIndicator } from "./TypingIndicator";
+import { ComposerEditBar } from "./ComposerEditBar";
 import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 import { ScheduledMessagesDialog } from "../dialogs/ScheduledMessagesDialog";
 import { SendLaterMenu } from "./SendLaterMenu";
@@ -70,8 +75,16 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     !channelArchived,
   );
 
+  // On a phone, Edit on a message loads it in here (PCORE-764)
+  const { editing, saveEdit, cancelEdit } = useComposerEdit({
+    key: channelArchived ? null : composerKey("channel", channelId),
+    channelId,
+    formRef,
+  });
+
+  // Paused while a message is being edited
   const { clearDraft } = useDraft(
-    channelArchived || !userId
+    channelArchived || !userId || editing
       ? null
       : draftKey(userId, organizationId, "channel", channelId),
     formRef,
@@ -88,7 +101,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   const typingUsers = useTypingIndicator({
     channelId,
     containerRef: formRef,
-    enabled: !channelArchived,
+    enabled: !channelArchived && !editing,
   });
 
   const slashCommands = useSlashCommands({
@@ -156,7 +169,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     });
 
   // Enter and the send button
-  const send = () => (scheduledAt ? scheduleForm(scheduledAt) : submitForm());
+  const send = () =>
+    editing
+      ? saveEdit(submitForm)
+      : scheduledAt
+        ? scheduleForm(scheduledAt)
+        : submitForm();
 
   // On a phone, a long press on the send button opens "Send later". The
   // button is added to the editor toolbar after mount, so listen on the form.
@@ -173,6 +191,8 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     };
     const onTouchStart = (event: TouchEvent) => {
       if (!isSendButton(event.target)) return;
+      // Saving an edit has no "later"
+      if ((event.target as Element).closest("[data-editing]")) return;
       longPressed = false;
       cancelTimer();
       timer = setTimeout(() => {
@@ -231,7 +251,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
             : `${scheduled.length} scheduled messages`}
         </button>
       )}
-      {scheduledAt && !channelArchived && (
+      {scheduledAt && !channelArchived && !editing && (
         <div className="flex items-center gap-1 px-4 pt-2">
           <div className="inline-flex items-center rounded-full bg-gray-100 text-xs text-gray-700">
             <button
@@ -256,6 +276,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         </div>
       )}
       <TypingIndicator users={typingUsers} />
+      {editing && <ComposerEditBar onCancel={cancelEdit} />}
       <form
         ref={formRef}
         onSubmit={handleSubmit}
@@ -274,11 +295,11 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           deleteUrl={deleteUrl}
           showSendButton
           onSubmit={send}
-          voiceClips
+          voiceClips={!editing}
           slashCommands={slashCommands.commands}
           className="chat-trix-editor"
           toolbarActions={
-            channelArchived ? undefined : (
+            channelArchived || editing ? undefined : (
               <>
                 <button
                   type="button"

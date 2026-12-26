@@ -28,6 +28,11 @@ import {
   useNotificationHandlers,
 } from "../../lib/hooks";
 import { MessageEditDialog } from "../dialogs/MessageEditDialog";
+import {
+  composerKey,
+  editsInComposer,
+  startComposerEdit,
+} from "../../lib/hooks/useComposerEdit";
 import { ImageDialog, type ViewerImage } from "../dialogs/ImageDialog";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useAuth } from "../../contexts/AuthContext";
@@ -352,13 +357,35 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
 
+    const applyEdit = (updatedMessage: MessageType) =>
+      setMessages((prev) =>
+        prev.map((message) =>
+          message.id === updatedMessage.id ? updatedMessage : message,
+        ),
+      );
+
+    // On a phone the channel's composer edits the message, elsewhere the
+    // edit dialog (PCORE-764)
+    const editMessage = (message: MessageType) => {
+      if (
+        editsInComposer() &&
+        startComposerEdit(composerKey("channel", channelId), {
+          message,
+          onSaved: applyEdit,
+        })
+      ) {
+        return;
+      }
+      setEditingMessage(message);
+    };
+
     const editLastOwnMessage = () => {
       const message = findLastEditableMessage(messages, currentUserId);
       if (!message) return false;
       containerRef.current
         ?.querySelector<HTMLElement>(`[data-message-id="${message.id}"]`)
         ?.scrollIntoView?.({ block: "nearest" });
-      setEditingMessage(message);
+      editMessage(message);
       return true;
     };
 
@@ -858,7 +885,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                       (m) => m.id === messageId,
                     );
                     if (messageToEdit) {
-                      setEditingMessage(messageToEdit);
+                      editMessage(messageToEdit);
                     }
                   }}
                   onDelete={async (messageId) => {
@@ -906,14 +933,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               isOpen={!!editingMessage}
               onClose={() => setEditingMessage(null)}
               onSave={(updatedMessage) => {
-                setMessages((prev) => {
-                  return prev.map((message) => {
-                    if (message.id === updatedMessage.id) {
-                      return updatedMessage;
-                    }
-                    return message;
-                  });
-                });
+                applyEdit(updatedMessage);
                 setEditingMessage(null);
               }}
             />
