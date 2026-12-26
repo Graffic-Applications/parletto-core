@@ -103,29 +103,32 @@ export const OrganizationSettingsDefaultChannelsPage: React.FC = () => {
               {channels.map((channel) => {
                 const inputId = `default-channel-${channel.id}`;
                 return (
-                  <li
-                    key={channel.id}
-                    className="px-6 py-3 flex items-center gap-3"
-                  >
-                    <input
-                      id={inputId}
-                      type="checkbox"
-                      checked={channel.default}
-                      disabled={channel.general || savingId === channel.id}
-                      onChange={() => handleToggle(channel)}
-                      className="h-4 w-4 rounded border-gray-300 text-parletto-plum focus:ring-parletto-plum disabled:opacity-50"
-                    />
-                    <label htmlFor={inputId} className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-gray-900 truncate">
-                        #{channel.name}
-                      </span>
-                      {(channel.general || channel.description) && (
-                        <span className="block text-xs text-gray-500 truncate">
-                          {channel.general
-                            ? "Everyone joins General"
-                            : channel.description}
+                  <li key={channel.id}>
+                    {/* The whole row, box included, is the tap target */}
+                    <label
+                      htmlFor={inputId}
+                      className="px-6 py-3 flex items-center gap-3 min-h-11"
+                    >
+                      <input
+                        id={inputId}
+                        type="checkbox"
+                        checked={channel.default}
+                        disabled={channel.general || savingId === channel.id}
+                        onChange={() => handleToggle(channel)}
+                        className="h-4 w-4 rounded border-gray-300 text-parletto-plum focus:ring-parletto-plum disabled:opacity-50"
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-medium text-gray-900 truncate">
+                          #{channel.name}
                         </span>
-                      )}
+                        {(channel.general || channel.description) && (
+                          <span className="block text-xs text-gray-500 truncate">
+                            {channel.general
+                              ? "Everyone joins General"
+                              : channel.description}
+                          </span>
+                        )}
+                      </span>
                     </label>
                   </li>
                 );

@@ -479,7 +479,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   Invite as
                 </legend>
                 <div className="flex flex-wrap gap-x-6 gap-y-2">
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <label className="flex items-center gap-2 text-sm text-gray-700 min-h-11 md:min-h-0">
                     <input
                       type="radio"
                       name="organization_invitation[role]"
@@ -489,7 +489,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     />
                     Member
                   </label>
-                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <label className="flex items-center gap-2 text-sm text-gray-700 min-h-11 md:min-h-0">
                     <input
                       type="radio"
                       name="organization_invitation[role]"
@@ -520,7 +520,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                       {guestChannelChoices.map((channel) => (
                         <label
                           key={channel.id}
-                          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700"
+                          className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 min-h-11 md:min-h-0"
                         >
                           <input
                             type="checkbox"
@@ -600,7 +600,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
               and the people in them.
             </p>
             {showTwoFactor && (
-              <label className="mt-3 inline-flex items-center gap-2 text-sm text-gray-700">
+              <label className="mt-3 inline-flex items-center gap-2 text-sm text-gray-700 min-h-11 md:min-h-0">
                 <input
                   type="checkbox"
                   checked={withoutTwoFactorOnly}
