@@ -40,12 +40,23 @@ jest.mock("../../../app/javascript/react/lib/hooks/useThreadPanelResize", () => 
   useThreadPanelResize: () => ({ panelWidth: 400 }),
 }));
 
-// The phone header's back button
+// The phone header's back button, and the channel under "Thread"
 jest.mock("../../../app/javascript/react/components/messages/ThreadPanel/ThreadPanelHeader", () => ({
-  ThreadPanelHeader: ({ onBack }: { onBack: () => void }) => (
-    <button type="button" data-thread-back onClick={onBack}>
-      Back
-    </button>
+  ThreadPanelHeader: ({
+    onBack,
+    onOpenChannel,
+  }: {
+    onBack: () => void;
+    onOpenChannel: () => void;
+  }) => (
+    <>
+      <button type="button" data-thread-back onClick={onBack}>
+        Back
+      </button>
+      <button type="button" data-thread-channel onClick={onOpenChannel}>
+        #general
+      </button>
+    </>
   ),
 }));
 
@@ -269,4 +280,45 @@ describe("Back from a thread", () => {
       back_.mockRestore();
     }
   );
+
+  describe("the channel under Thread", () => {
+    const openChannel = () =>
+      backFromThread(() =>
+        container.querySelector<HTMLElement>("[data-thread-channel]")!.click()
+      );
+
+    it("goes to the channel from a thread opened on the Threads page", async () => {
+      await render("/organizations/1/threads");
+      await click("[data-thread-link]");
+
+      await openChannel();
+
+      expect(window.location.pathname).toBe(CHANNEL);
+      expect(page()).toBe("channel");
+      expect(threadOpen()).toBe(false);
+      // The thread's entry became the channel's: back is the Threads page
+      await backFromThread(() => window.history.back());
+      expect(page()).toBe("threads");
+    });
+
+    it("goes back to the channel a thread was opened in", async () => {
+      await render(CHANNEL);
+      await click("[data-open-thread]");
+
+      await openChannel();
+
+      expect(window.location.pathname).toBe(CHANNEL);
+      expect(threadOpen()).toBe(false);
+    });
+
+    it("goes to the channel of a thread opened from its URL", async () => {
+      await render(`${THREAD}?message=2`);
+
+      await openChannel();
+
+      expect(window.location.pathname).toBe(CHANNEL);
+      expect(page()).toBe("channel");
+      expect(threadOpen()).toBe(false);
+    });
+  });
 });

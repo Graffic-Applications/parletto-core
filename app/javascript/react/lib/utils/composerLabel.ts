@@ -53,6 +53,15 @@ export const messageListLabel = (channel: Conversation): string =>
 export const THREAD_LIST_LABEL = "Thread";
 
 /**
+ * The conversation under "Thread" in the phone thread header: "#general" for
+ * a channel, the person's name for a DM (a DM's name is the other people's).
+ */
+export const threadChannelLabel = (
+  channel: Pick<Channel, "kind" | "name">
+): string =>
+  channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
+
+/**
  * The thread composer's checkbox that also posts the reply in the
  * conversation's timeline: "Also send to #General" for a
  * channel, "Also send as direct message" for a DM.

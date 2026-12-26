@@ -5,6 +5,10 @@ interface ThreadPanelHeaderProps {
   onClose: () => void;
   onBack: () => void;
   isMobile: boolean;
+  // Phones only: the conversation on a second line under "Thread"
+  // ("#general", or the DM person's name), which goes to it when tapped
+  channelLabel?: string;
+  onOpenChannel?: () => void;
   // Phones only: opens the full-screen search
   onSearch?: () => void;
 }
@@ -13,11 +17,14 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
   onClose,
   onBack,
   isMobile,
+  channelLabel,
+  onOpenChannel,
   onSearch,
 }) => {
+  const showChannel = isMobile && !!channelLabel;
   return (
     <div className="px-3 py-1.5 md:p-3 border-b border-gray-200 flex items-center justify-between shrink-0">
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-0">
         {/* Back arrow - mobile only */}
         {isMobile && (
           <button
@@ -29,10 +36,28 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
             <ArrowLeft className="w-5 h-5" />
           </button>
         )}
-        <div className="flex items-center gap-2 text-parletto-plum font-semibold text-sm">
-          <MessageSquareMore className="w-4 h-4" />
-          <span>Thread</span>
-        </div>
+        {showChannel ? (
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-2 text-parletto-plum font-semibold text-sm">
+              <MessageSquareMore className="w-4 h-4 shrink-0" />
+              <span>Thread</span>
+            </div>
+            <button
+              type="button"
+              onClick={onOpenChannel}
+              data-thread-channel
+              aria-label={`Go to ${channelLabel}`}
+              className="self-start max-w-full truncate text-left text-xs text-gray-500 hover:text-parletto-plum cursor-pointer"
+            >
+              {channelLabel}
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 text-parletto-plum font-semibold text-sm">
+            <MessageSquareMore className="w-4 h-4" />
+            <span>Thread</span>
+          </div>
+        )}
       </div>
       {/* Search - mobile only */}
       {isMobile && onSearch && (

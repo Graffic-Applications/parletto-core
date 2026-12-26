@@ -65,6 +65,7 @@ import {
   composerLabel,
   messageListLabel,
   alsoSendLabel,
+  threadChannelLabel,
 } from "../../lib/utils/composerLabel";
 import {
   CHANNEL_NOT_FOUND_EVENT,
@@ -791,6 +792,7 @@ const ChannelShowPageContent: React.FC = () => {
               threadRootId={threadRootId}
               linkedMessageId={linkedMessageId}
               ariaLabel={messageListLabel(channel)}
+              threadChannelLabel={threadChannelLabel(channel)}
               alsoSendLabel={
                 postingRestricted ? undefined : alsoSendLabel(channel)
               }
