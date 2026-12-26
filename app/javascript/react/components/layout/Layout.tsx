@@ -780,6 +780,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     location.pathname.includes("/channels/") ||
     location.pathname.includes("/dms/") ||
     location.pathname.includes("/mentions") ||
+    location.pathname.endsWith("/activity") ||
     location.pathname.endsWith("/saved") ||
     location.pathname.endsWith("/drafts") ||
     location.pathname.endsWith("/unreads") ||

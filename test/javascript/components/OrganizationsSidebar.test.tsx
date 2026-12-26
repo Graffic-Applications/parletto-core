@@ -40,6 +40,12 @@ jest.mock("../../../app/javascript/react/lib/hooks/useInbox", () => ({
   useInbox: () => ({ notifications: [], unreadCount: mockInboxUnread }),
 }));
 
+// The phone bell's number (PCORE-757), from useActivityCount
+let mockActivityTotal = 0;
+jest.mock("../../../app/javascript/react/lib/hooks/useActivityCount", () => ({
+  useActivityCount: () => ({ total: mockActivityTotal }),
+}));
+
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   organizationsService: {
     show: jest
@@ -194,31 +200,38 @@ describe("OrganizationsSidebar", () => {
     expect(container.querySelector("div.block[data-mobile-org-menu]")).toBeNull();
   });
 
-  // PCORE-597: the notification inbox's bell, on desktop and the phone's top
-  // bar, with the unread count, in any organization
-  it("links to the notification inbox with its unread count on desktop and phones", async () => {
+  // PCORE-597: the notification inbox's bell on desktop, with the unread
+  // count. PCORE-757: on a phone the top bar's bell opens Activity instead,
+  // numbered with mentions, thread replies and invitations together
+  it("links the rail bell to the inbox and the phone bell to Activity, each with its count", async () => {
     mockUser = { id: 2, name: "Member" };
     mockInboxUnread = 0;
+    mockActivityTotal = 0;
     await render();
     const bells = () =>
       Array.from(container.querySelectorAll<HTMLAnchorElement>("a[data-inbox-bell]"));
     expect(bells().map((bell) => bell.getAttribute("href"))).toEqual([
-      "/notifications",
+      "/organizations/1/activity",
       "/notifications",
     ]);
     expect(container.querySelector("[data-inbox-unread-count]")).toBeNull();
-    expect(bells()[0].getAttribute("aria-label")).toBe("Notifications");
+    expect(bells().map((bell) => bell.getAttribute("aria-label"))).toEqual([
+      "Activity",
+      "Notifications",
+    ]);
 
     mockInboxUnread = 2;
+    mockActivityTotal = 7;
     await render();
     expect(
-      Array.from(container.querySelectorAll("[data-inbox-unread-count]")).map((b) => b.textContent),
-    ).toEqual(["2", "2"]);
+      bells().map((bell) => bell.querySelector("[data-inbox-unread-count]")?.textContent),
+    ).toEqual(["7", "2"]);
     expect(bells().map((bell) => bell.getAttribute("aria-label"))).toEqual([
-      "Notifications, 2 unread",
+      "Activity, 7 unread",
       "Notifications, 2 unread",
     ]);
     mockInboxUnread = 0;
+    mockActivityTotal = 0;
   });
 
   // PCORE-729: Set yourself as away / active, in the phone menu and the

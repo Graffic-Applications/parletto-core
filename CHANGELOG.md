@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- On a phone, the bell in the top bar is now Activity, as in Slack. It opens a new Activity page (`/organizations/:id/activity`). Pending invitations to other organizations, with Accept and Decline, sit on top only when there are any. Below them is one list, newest first, of mentions of you, replies in your threads (a thread once, at its newest reply from someone else, with "N new replies") and reactions to your messages. Tapping a row opens the message, or the thread at its first new reply. The bell's number is unread mentions in the organization's channels plus threads with unread replies plus pending invitations. Reactions aren't counted, because they have no read state. The page uses the existing Activity (`/api/v1/activity`) and Threads (`/api/v1/threads`) APIs. The desktop rail's bell still opens the notification inbox. No migration. (PCORE-757)
+
 ### Changed
 
 - Phone image viewer: the image now shows edge to edge on a solid black background, as in Slack, instead of in a white card over the dimmed channel. Where the browser can share files (Safari and Chrome on a phone, and the iOS app), a Share button replaces Download and opens the system share sheet with the image itself, so you can Save to Photos (iOS) or send it to another app. Where sharing isn't available, Download works as before, including in the Android app, whose web view has no Web Share. If sharing fails, the image downloads instead. Pinch, double tap, swipe and the "n of m" counter are unchanged, and the desktop viewer is unchanged. Neither app needs a new build. No migration. (PCORE-762)
