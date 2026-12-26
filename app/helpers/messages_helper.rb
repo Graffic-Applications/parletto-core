@@ -254,6 +254,8 @@ module MessagesHelper
       spans.each { |span, handle| span["data-mention-group"] = handle if groups.include?(handle) }
     end
 
+    link_bare_urls(doc)
+
     # Ensure links in message content open in a new tab.
     # This affects both channel view and thread panel since they render the same HTML.
     doc.css("a[href]").each do |a|
@@ -275,6 +277,63 @@ module MessagesHelper
     end
 
     doc.to_html.html_safe
+  end
+
+  # A URL typed as text: http(s):// or "www.", at the start of a word
+  BARE_URL_IN_TEXT = %r{(?<![\w@/.-])(?:https?://|www\.)[^\s<>"`]+}i
+  # The whole token must have a dotted host, as the composer's isBareUrl
+  BARE_URL = %r{\A(?:https?://|www\.)[^\s/?#.]+(?:\.[^\s/?#.]+)+(?:[/?#]\S*)?\z}i
+  # Sentence punctuation that usually ends the sentence, not the URL
+  BARE_URL_TRAILING_PUNCTUATION = /[.,;:!?'"]+\z/
+  # Text inside these stays as typed
+  BARE_URL_SKIPPED_ELEMENTS = %w[a code pre figure action-text-attachment script style].freeze
+
+  # The bare URLs in a message's text become links, however they were
+  # entered (PCORE-779). The composer links a URL only on paste or when a
+  # space or Enter follows it, so one sent with the Send button, or typed on
+  # a phone keyboard that sends no key, was stored as plain text. Doing it
+  # here covers every client and the messages already sent. Text in a link,
+  # code or a mention chip is left alone; trailing punctuation and an
+  # unbalanced ")" stay outside the link, as in the composer.
+  def link_bare_urls(doc)
+    nodes = []
+    doc.traverse do |node|
+      next unless node.text? && node.content.match?(BARE_URL_IN_TEXT)
+      next if node.ancestors.any? do |ancestor|
+        ancestor.element? && (BARE_URL_SKIPPED_ELEMENTS.include?(ancestor.name) || ancestor["class"].to_s.split.include?("mention"))
+      end
+      nodes << node
+    end
+
+    nodes.each do |node|
+      text = node.content
+      pieces = []
+      last = 0
+      text.to_enum(:scan, BARE_URL_IN_TEXT).each do
+        match = Regexp.last_match
+        url = trim_bare_url(match[0])
+        next unless url.match?(BARE_URL)
+
+        start = match.begin(0)
+        pieces << Nokogiri::XML::Text.new(text[last...start], doc.document) if start > last
+        link = Nokogiri::XML::Node.new("a", doc.document)
+        link["href"] = url.match?(%r{\Ahttps?://}i) ? url : "https://#{url}"
+        link.content = url
+        pieces << link
+        last = start + url.length
+      end
+      next if pieces.empty?
+
+      pieces << Nokogiri::XML::Text.new(text[last..], doc.document) if last < text.length
+      pieces.each { |piece| node.add_previous_sibling(piece) }
+      node.remove
+    end
+  end
+
+  def trim_bare_url(url)
+    url = url.sub(BARE_URL_TRAILING_PUNCTUATION, "")
+    url = url.delete_suffix(")").sub(BARE_URL_TRAILING_PUNCTUATION, "") while url.end_with?(")") && url.count(")") > url.count("(")
+    url
   end
 
   def reactions_for_message(message)

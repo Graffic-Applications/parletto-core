@@ -8,6 +8,7 @@ import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { SharedFileRow } from "../../../app/javascript/react/components/files/SharedFileRow";
+import { PREFETCH_MAX_BYTES } from "../../../app/javascript/react/components/files/FileActionsSheet";
 import { SharedFile } from "../../../app/javascript/react/lib/services/files";
 import { CLICK_SUPPRESS_MS } from "../../../app/javascript/react/lib/hooks/useLongPress";
 
@@ -221,6 +222,20 @@ describe("SharedFileRow", () => {
     expect(container.querySelector("[data-testid='location']")!.textContent).toBe(
       "/organizations/7/channels/10/threads/50?message=101"
     );
+  });
+
+  it("doesn't prefetch a big file when the sheet opens; Share fetches it on tap", async () => {
+    const share = allowSharing();
+    await render(file({ filename: "talk.mp4", content_type: "video/mp4", byte_size: PREFETCH_MAX_BYTES + 1 }));
+
+    await longPress(row());
+    await settle();
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    await act(async () => button("Share", sheet()!)!.click());
+    await settle();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(share).toHaveBeenCalledTimes(1);
   });
 
   it("copies the link where the clipboard API is denied, as in Android's web view", async () => {

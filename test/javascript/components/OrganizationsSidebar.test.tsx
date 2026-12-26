@@ -178,24 +178,18 @@ describe("OrganizationsSidebar", () => {
     expect(mobile?.textContent).toBe("Welcome message");
   });
 
-  // PCORE-730: your DM with yourself, beside the desktop gear. PCORE-777:
-  // not in the phone menu; on a phone it is first in the New DM picker
-  it("opens Message yourself from the desktop rail, not the mobile menu", async () => {
+  // PCORE-777, PCORE-778: no "Message yourself" in the rail or the phone
+  // menu; your DM with yourself is first in the New DM picker
+  it("has no Message yourself on desktop or in the mobile menu", async () => {
     mockUser = { id: 2, name: "Member" };
-    const onMessageYourself = jest.fn();
-    await render({ onMessageYourself });
+    await render();
 
-    const desktop = container.querySelector<HTMLButtonElement>(
-      'aside button[aria-label="Message yourself"]',
-    )!;
-    act(() => desktop.click());
-    expect(onMessageYourself).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('[aria-label="Message yourself"]')).toBeNull();
+    expect(container.querySelector('[title="Message yourself"]')).toBeNull();
 
     await openMobileMenu();
     expect(container.querySelector("div.block[data-mobile-org-menu]")).not.toBeNull();
-    expect(
-      container.querySelector("div.block[data-mobile-org-menu]")?.textContent,
-    ).not.toContain("Message yourself");
+    expect(container.textContent).not.toContain("Message yourself");
   });
 
   // PCORE-597: the notification inbox's bell on desktop, with the unread

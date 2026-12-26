@@ -15,6 +15,11 @@ import { BACKDROP_CLICK_GUARD_MS } from "../messages/MessageBottomSheet";
 
 const ANIMATION_MS = 300;
 
+// Larger files aren't fetched just because the sheet opened (a long press
+// on a big video would pull it over mobile data); Share fetches them when
+// tapped, or downloads them where the tap is lost
+export const PREFETCH_MAX_BYTES = 25 * 1024 * 1024;
+
 /**
  * Hands a file to the share sheet (Save to Files, another app), fetching it
  * first unless it already was; where the browser can't share files, or
@@ -95,7 +100,7 @@ export const FileActionsSheet: React.FC<FileActionsSheetProps> = ({
 
   useEffect(() => {
     setPrepared(null);
-    if (!file?.url || !sharing) return;
+    if (!file?.url || !sharing || file.byte_size > PREFETCH_MAX_BYTES) return;
     let cancelled = false;
     fetchShareableFile(file.url, file.filename)
       .then((shareable) => {
