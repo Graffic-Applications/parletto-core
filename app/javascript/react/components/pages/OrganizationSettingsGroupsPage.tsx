@@ -7,7 +7,13 @@ import { botsService } from "../../lib/services/bots";
 import { userGroupsService } from "../../lib/services/userGroups";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { PageHeader } from "../layout/PageHeader";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  PHONE_DIALOG_BODY,
+} from "../ui/dialog";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { BotBadge } from "../ui/BotBadge";
 
@@ -110,116 +116,122 @@ const GroupFormDialog: React.FC<GroupFormDialogProps> = ({
 
   return (
     <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{group ? `Edit @${group.handle}` : "New group"}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <div
-              role="alert"
-              className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded text-sm"
-            >
-              {error}
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
+          <div className={`space-y-4 ${PHONE_DIALOG_BODY}`}>
+            {error && (
+              <div
+                role="alert"
+                className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded text-sm"
+              >
+                {error}
+              </div>
+            )}
+            <div>
+              <label
+                htmlFor="user-group-handle"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Handle
+              </label>
+              <div className="flex items-center">
+                <span className="px-3 py-2 border border-r-0 border-gray-300 rounded-l-md bg-gray-50 text-gray-500">
+                  @
+                </span>
+                <input
+                  id="user-group-handle"
+                  value={handle}
+                  onChange={(e) => setHandle(e.target.value)}
+                  className={`${inputClass} rounded-l-none`}
+                  placeholder="designers"
+                  autoComplete="off"
+                  required
+                />
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                Lowercase letters, numbers, hyphens and underscores.
+              </p>
             </div>
-          )}
-          <div>
-            <label
-              htmlFor="user-group-handle"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Handle
-            </label>
-            <div className="flex items-center">
-              <span className="px-3 py-2 border border-r-0 border-gray-300 rounded-l-md bg-gray-50 text-gray-500">
-                @
-              </span>
+            <div>
+              <label
+                htmlFor="user-group-name"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Display name
+              </label>
               <input
-                id="user-group-handle"
-                value={handle}
-                onChange={(e) => setHandle(e.target.value)}
-                className={`${inputClass} rounded-l-none`}
-                placeholder="designers"
-                autoComplete="off"
+                id="user-group-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className={inputClass}
+                placeholder="Design team"
                 required
               />
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              Lowercase letters, numbers, hyphens and underscores.
-            </p>
-          </div>
-          <div>
-            <label
-              htmlFor="user-group-name"
-              className="block text-sm font-medium text-gray-700 mb-2"
-            >
-              Display name
-            </label>
-            <input
-              id="user-group-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={inputClass}
-              placeholder="Design team"
-              required
-            />
-          </div>
-          <fieldset>
-            <legend className="block text-sm font-medium text-gray-700 mb-2">
-              Members ({memberIds.size})
-            </legend>
-            <input
-              type="search"
-              aria-label="Filter members"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-              className={`${inputClass} mb-2`}
-              placeholder="Filter members"
-            />
-            <div
-              aria-label="People and bots in the group"
-              className="max-h-56 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100"
-            >
-              {shownMembers.length === 0 ? (
-                <p className="px-3 py-2 text-sm text-gray-500">No members found</p>
-              ) : (
-                shownMembers.map((member) => (
-                  <label
-                    key={member.id}
-                    className="flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={memberIds.has(member.id)}
-                      onChange={() => toggleMember(member.id)}
-                      className="accent-parletto-plum"
-                    />
-                    <span className="min-w-0 truncate text-gray-900">
-                      {member.name}
-                    </span>
-                    {member.bot && <BotBadge />}
-                    {member.email && (
-                      <span className="min-w-0 truncate text-gray-500">
-                        {member.email}
+            <fieldset>
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
+                Members ({memberIds.size})
+              </legend>
+              <input
+                type="search"
+                aria-label="Filter members"
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+                className={`${inputClass} mb-2`}
+                placeholder="Filter members"
+              />
+              <div
+                aria-label="People and bots in the group"
+                // A phone scrolls the whole form instead of a list inside it
+                className="md:max-h-56 md:overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100"
+              >
+                {shownMembers.length === 0 ? (
+                  <p className="px-3 py-2 text-sm text-gray-500">No members found</p>
+                ) : (
+                  shownMembers.map((member) => (
+                    <label
+                      key={member.id}
+                      className="flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm cursor-pointer hover:bg-gray-50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={memberIds.has(member.id)}
+                        onChange={() => toggleMember(member.id)}
+                        className="accent-parletto-plum"
+                      />
+                      <span className="min-w-0 truncate text-gray-900">
+                        {member.name}
                       </span>
-                    )}
-                  </label>
-                ))
-              )}
-            </div>
-          </fieldset>
+                      {member.bot && <BotBadge />}
+                      {member.email && (
+                        <span className="min-w-0 truncate text-gray-500">
+                          {member.email}
+                        </span>
+                      )}
+                    </label>
+                  ))
+                )}
+              </div>
+            </fieldset>
+          </div>
           <div className="flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50"
+              className="px-4 py-2 min-h-11 md:min-h-0 text-sm font-medium text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 min-h-11 md:min-h-0 rounded-md text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saving ? "Saving..." : "Save group"}
             </button>

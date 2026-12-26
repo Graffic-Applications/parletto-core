@@ -370,7 +370,7 @@ export const ChannelNewForm: React.FC = () => {
           {/* Create Channel Option */}
           {shouldShowCreateOption() && (
             <div
-              className="flex items-center justify-between p-3 border-b border-gray-200 hover:bg-gray-100 transition-colors cursor-pointer bg-parletto-plum/10"
+              className="flex items-center justify-between max-md:flex-col max-md:items-stretch max-md:gap-3 p-3 border-b border-gray-200 hover:bg-gray-100 transition-colors cursor-pointer bg-parletto-plum/10"
               onClick={() => handleCreateChannel(searchQuery.trim())}
             >
               <div className="flex-1">
@@ -386,7 +386,7 @@ export const ChannelNewForm: React.FC = () => {
                   Create a new channel with this name
                 </div>
                 <label
-                  className="inline-flex items-center gap-2 mt-2 text-sm text-gray-700 cursor-pointer"
+                  className="inline-flex items-center gap-2 mt-2 max-md:flex max-md:min-h-11 max-md:mt-1 text-sm text-gray-700 cursor-pointer"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <input
@@ -417,7 +417,7 @@ export const ChannelNewForm: React.FC = () => {
                     }}
                     maxLength={CHANNEL_TOPIC_MAX_LENGTH}
                     placeholder="What is this channel for?"
-                    className="mt-1 w-full max-w-md px-2 py-1 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                    className="mt-1 w-full max-w-md px-2 py-1 min-h-11 md:min-h-0 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                   />
                 </div>
                 {createError && (
@@ -432,7 +432,7 @@ export const ChannelNewForm: React.FC = () => {
                   e.stopPropagation();
                   handleCreateChannel(searchQuery.trim());
                 }}
-                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 min-h-11 md:min-h-0 rounded-md transition-colors"
               >
                 Create
               </button>
