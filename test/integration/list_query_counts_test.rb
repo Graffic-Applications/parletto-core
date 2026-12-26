@@ -46,12 +46,12 @@ class ListQueryCountsTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["mentions"].first["message"]["content"], "<b>you</b>"
   end
 
-  test "opening a channel loads its messages' rich text together" do
+  test "opening a channel with its messages loads their rich text together" do
     2.times { |i| Message.create!(user: @user, channel: @channel, content: "<div>Message <i>#{i}</i></div>") }
-    few = queries_for("/api/v1/channels/#{@channel.id}")
+    few = queries_for("/api/v1/channels/#{@channel.id}?include=messages")
 
     4.times { |i| Message.create!(user: @user, channel: @channel, content: "<div>Message <i>#{i + 2}</i></div>") }
-    assert_equal few, queries_for("/api/v1/channels/#{@channel.id}")
+    assert_equal few, queries_for("/api/v1/channels/#{@channel.id}?include=messages")
     messages = response.parsed_body["messages"]
     assert_equal 6, messages.size
     assert_includes messages.last["content"], "<i>5</i>"
