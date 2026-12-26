@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-26
+
+Message yourself, as in Slack: a DM with just you for notes, links and photos, opened from the New DM picker, the "Message yourself" button beside the settings gear on a computer or the organization menu on a phone, never unread and never notifying. Set yourself as away or active from the user menu, the same setting as `/away`. An installed web app shows your unread total as a badge on its icon. On a phone, pull down to refresh the channel list, Notifications, Threads and the home dashboard. Opening a channel now shows its header and composer at once while only the messages load, and the header is tidier: star and pinned messages moved into the ⋮ menu, and a short channel name on a computer is no longer cut off. Upgrading from v0.1.21 runs one migration, which adds a nullable `channels.self_dm_user_id` column with a unique index on (`organization_id`, `self_dm_user_id`) and no backfill, so it is quick. DM JSON gains `self_dm` and a push carries `badge`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0121--v0122).
+
 ### Added
 
 - Message yourself, as in Slack: a DM with just you, for notes, links and photos you want to keep. The New DM picker lists you first as "<Name> (you)", and "Message yourself" is a button beside the organization settings gear on a computer and an item in the organization menu on a phone. Each opens your DM with yourself, made the first time. The sidebar, the header and the quick switcher call it "<Name> (you)". What you send there is never unread, never notifies and never pushes. `in:@<your name>` searches it. `POST /api/v1/channels/create_dm` and `GET /api/v1/channels/check_existing_dm` with only your own id open or find it, and DM JSON carries `self_dm`. A Parletto organization export marks it with `self_dm`, and the import brings it back as the importer's own DM with themselves. A DM whose other member left keeps its single member and does not become a self-DM. The Slack import still skips all DMs, so it skips Slack self-DMs too. Migration: adds `channels.self_dm_user_id` with a unique index on (`organization_id`, `self_dm_user_id`); no backfill. (PCORE-730)
@@ -19,6 +23,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - The channel header no longer has star and pin icons. "Star channel" / "Unstar channel" ("Star direct message" in a DM) and "Pinned messages", with the pin count when there are pins, are now items in the channel's ⋮ menu and do what the icons did. On a phone they stay in the channel details. No migration. (PCORE-733)
 - Opening a channel or DM no longer blanks the whole page with "Loading channel...". The header and the composer show at once from the sidebar's entry, and only the messages pane says "Loading messages..." until they arrive. The channel and its messages now load at the same time instead of one after the other. You can type and send straight away, and the composer stays the same one when the channel finishes loading, so nothing typed is lost. The messages still open at the "New messages" divider or at the bottom, without a jump. A channel that isn't in the sidebar (a link to a public channel you haven't joined, or to another organization's) still loads as before. The DM list (`GET /api/v1/channels/direct_messages`) now carries each DM's `members` (id, name, bot) and `system_dm`, so a DM's header and Parletto's read-only welcome DM are right from the start. No migration. (PCORE-732)
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.21, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -809,7 +814,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.22...HEAD
+[0.1.22]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.21...v0.1.22
 [0.1.21]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.20...v0.1.21
 [0.1.20]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.19...v0.1.20
 [0.1.19]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.18...v0.1.19
