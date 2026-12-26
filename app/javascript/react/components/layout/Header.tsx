@@ -17,7 +17,7 @@ import {
   Megaphone,
   ChevronDown,
 } from "lucide-react";
-import { Channel, NotificationLevel } from "../../types";
+import { ChannelWithMembership, NotificationLevel } from "../../types";
 import { Dropdown } from "../dialogs/Dropdown";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
@@ -27,7 +27,7 @@ import {
 } from "./channelHeaderParts";
 
 interface HeaderProps {
-  channel: Channel;
+  channel: ChannelWithMembership;
   // Sets the current user's notification level for it
   onSetNotificationLevel?: (level: NotificationLevel) => void;
   onLeave?: () => void;
@@ -99,6 +99,19 @@ export const Header: React.FC<HeaderProps> = ({
   );
   // On a phone the details hold the topic and what the menu has (Star, Pinned)
   const desktopOnly = onShowDetails ? "max-md:hidden" : "";
+  // Phones only: a second line under the name, "4 members · <topic>", as the
+  // topic is hidden there. member_count comes with the channel (GET
+  // /api/v1/channels/:id). A one-to-one DM has neither; a group DM has a
+  // count (it counts the current user, so a group is more than two).
+  const memberCount = channel.member_count;
+  const showCount =
+    memberCount !== undefined && (!isDM || memberCount > 2);
+  const subtitle = [
+    showCount && `${memberCount} ${memberCount === 1 ? "member" : "members"}`,
+    !isDM && topic.trim(),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   const starLabel = `${isStarred ? "Unstar" : "Star"} ${
     isDM ? "direct message" : "channel"
   }`;
@@ -125,7 +138,25 @@ export const Header: React.FC<HeaderProps> = ({
               className="flex items-center gap-2 min-w-0 max-w-full min-h-11 md:min-h-0 rounded px-1 text-parletto-plum hover:bg-gray-50 cursor-pointer transition-colors"
             >
               <span className="font-semibold text-xl shrink-0">{nameIcon}</span>
-              <span className="text-lg font-semibold min-w-0 truncate">{name}</span>
+              {/* With the phone's second line the two stack in the button's
+                  44px (24 + 16), so the header row does not grow */}
+              <span className="flex flex-col min-w-0 text-left">
+                <span
+                  className={`text-lg font-semibold truncate ${
+                    subtitle ? "max-md:leading-6" : ""
+                  }`}
+                >
+                  {name}
+                </span>
+                {subtitle && (
+                  <span
+                    data-testid="channel-header-subtitle"
+                    className="md:hidden text-xs leading-4 font-normal text-gray-500 truncate"
+                  >
+                    {subtitle}
+                  </span>
+                )}
+              </span>
               <ChevronDown className="w-4 h-4 shrink-0" aria-hidden="true" />
             </button>
           </h2>
