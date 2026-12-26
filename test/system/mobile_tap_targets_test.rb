@@ -126,6 +126,48 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_no_selector "trix-editor figure"
   end
 
+  # PCORE-786: these stay small to the eye, but a finger gets 44px
+  test "search filter remove, thread channel line, member count and Get started dismiss are 44px on a 390px phone" do
+    emulate_phone
+
+    visit organization_organization_root_path(@organization)
+    fill_in "Search (in:, from:)", with: "in:#mobile-tap-room tap"
+    remove = "button[aria-label='Remove filter in #mobile-tap-room']"
+    assert_selector remove
+    # A 16px ✕ whose ::after spreads the hit area 14px each way
+    assert_hit_area(remove)
+
+    visit organization_organization_home_path(@organization)
+    assert_selector "button[aria-label='Dismiss Get started']"
+    assert_tap_targets("button[aria-label='Dismiss Get started']")
+
+    visit organization_organization_channel_thread_path(@organization, @channel, @root)
+    assert_text "Tap reply text"
+    # The whole "Thread / #channel" title, 44px tall, goes to the channel
+    title = "div:has(> button[data-thread-channel])"
+    assert_tap_targets(title)
+    assert_corners_hit(title, target: "button[data-thread-channel]")
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    find("button[data-channel-details]").click
+    assert_selector "[role='dialog'] dd button", text: "1 member"
+    assert_tap_targets("[role='dialog'] dd button", text: "member")
+  end
+
+  test "search filter remove and Get started dismiss keep their size on desktop" do
+    visit organization_organization_root_path(@organization)
+    fill_in "Search (in:, from:)", with: "in:#mobile-tap-room tap"
+    remove = "button[aria-label='Remove filter in #mobile-tap-room']"
+    assert_selector remove
+    assert_equal [ [ 16, 16 ] ], element_sizes(remove)
+    assert_equal "none", page.evaluate_script("getComputedStyle(document.querySelector(arguments[0]), '::after').display", remove)
+
+    visit organization_organization_home_path(@organization)
+    assert_selector "button[aria-label='Dismiss Get started']"
+    assert_equal [ [ 24, 24 ] ], element_sizes("button[aria-label='Dismiss Get started']")
+  end
+
   # The pills share a flex-wrap row with the 44px thread reply row
   test "reaction pills are 44px on a 390px phone and wrap inside the message column" do
     add_reactions
@@ -207,17 +249,34 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     end
   end
 
-  # A tap just inside each corner of the element's box lands on the element.
-  def assert_corners_hit(selector)
-    hits = page.evaluate_script(<<~JS, selector)
+  # A tap just inside each corner of the element's box lands on the element
+  # (or on target, inside it).
+  def assert_corners_hit(selector, target: nil)
+    hits = page.evaluate_script(<<~JS, selector, target)
+      (() => {
+        const el = document.querySelector(arguments[0]);
+        const hit = arguments[1] ? el.querySelector(arguments[1]) : el;
+        const r = el.getBoundingClientRect();
+        return [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1]]
+          .map(([x, y]) => hit.contains(document.elementFromPoint(x, y)));
+      })()
+    JS
+    assert_equal [ true ] * 4, hits, "#{selector} corners miss #{target || 'the element'}"
+  end
+
+  # A tap anywhere in a MIN x MIN square around the element's center lands
+  # on it, even if its own box is smaller.
+  def assert_hit_area(selector)
+    hits = page.evaluate_script(<<~JS, selector, MIN / 2 - 1)
       (() => {
         const el = document.querySelector(arguments[0]);
         const r = el.getBoundingClientRect();
-        return [[r.left + 1, r.top + 1], [r.right - 1, r.top + 1], [r.left + 1, r.bottom - 1], [r.right - 1, r.bottom - 1]]
-          .map(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+        const x = r.left + r.width / 2, y = r.top + r.height / 2, d = arguments[1];
+        return [[x - d, y - d], [x + d, y - d], [x - d, y + d], [x + d, y + d]]
+          .map(([px, py]) => el.contains(document.elementFromPoint(px, py)));
       })()
     JS
-    assert_equal [ true ] * 4, hits, "#{selector} corners miss the element"
+    assert_equal [ true ] * 4, hits, "#{selector} has no #{MIN}px tap area"
   end
 
   # [left, right, top, bottom] of every element matching selector

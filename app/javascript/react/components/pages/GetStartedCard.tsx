@@ -149,7 +149,7 @@ export const GetStartedCard: React.FC<{
           aria-label="Dismiss Get started"
           onClick={dismiss}
           disabled={dismissing}
-          className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50"
+          className="-m-2.5 rounded-md p-3.5 text-gray-500 hover:bg-gray-100 hover:text-gray-900 disabled:opacity-50 md:m-0 md:p-1"
         >
           <X className="w-4 h-4" />
         </button>

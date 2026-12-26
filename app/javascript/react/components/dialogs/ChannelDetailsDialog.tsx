@@ -398,7 +398,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
                 <button
                   type="button"
                   onClick={() => onTabChange("members")}
-                  className="text-parletto-plum hover:underline cursor-pointer"
+                  className="inline-flex items-center min-h-11 md:min-h-0 text-parletto-plum hover:underline cursor-pointer"
                 >
                   {memberCount} {memberCount === 1 ? "member" : "members"}
                 </button>
