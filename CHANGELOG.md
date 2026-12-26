@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Changed
+
+- Phone: the channel header no longer shows the member count under the channel name. The second line is now just the channel's topic; a channel without a topic, and any DM (group DMs included), shows the name alone. The member count is still in the channel details and the channel browser. The computer header is unchanged. No migration. (PCORE-785)
+
 ## [0.1.27] - 2026-12-26
 
 Slack parity on both screens: a thread shows an "N replies" line under its parent, search results read like messages (with photos, highlighted words and file chips), channel notifications are one row with All messages, Only mentions and a new Nothing level plus a separate Mute switch, and "Message yourself" and Away move into the New DM picker and your own menu. Every web address in a message is now a link, including in messages already sent, and links to this server open in the app. Images in Files open in the image viewer, dropdown pickers have room on the right, on a computer the reaction picker is no longer covered by the composer, and on a phone toasts sit below the status bar. The Slack import can copy uploaded files with `SLACK_IMPORT_FILES=1`. The message APIs' `content` now carries the linked HTML, and the thread and search APIs gain fields, all additive. Upgrading from v0.1.26 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0126--v0127).

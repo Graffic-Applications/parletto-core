@@ -99,19 +99,10 @@ export const Header: React.FC<HeaderProps> = ({
   );
   // On a phone the details hold the topic and what the menu has (Star, Pinned)
   const desktopOnly = onShowDetails ? "max-md:hidden" : "";
-  // Phones only: a second line under the name, "4 members · <topic>", as the
-  // topic is hidden there. member_count comes with the channel (GET
-  // /api/v1/channels/:id). A one-to-one DM has neither; a group DM has a
-  // count (it counts the current user, so a group is more than two).
-  const memberCount = channel.member_count;
-  const showCount =
-    memberCount !== undefined && (!isDM || memberCount > 2);
-  const subtitle = [
-    showCount && `${memberCount} ${memberCount === 1 ? "member" : "members"}`,
-    !isDM && topic.trim(),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  // Phones only: the topic on a second line under the name, as it is hidden
+  // there. No member count (PCORE-785); without a topic, and in a DM, the
+  // name sits alone.
+  const subtitle = isDM ? "" : topic.trim();
   const starLabel = `${isStarred ? "Unstar" : "Star"} ${
     isDM ? "direct message" : "channel"
   }`;
