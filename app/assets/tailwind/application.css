@@ -154,6 +154,18 @@
   }
 }
 
+/* Text fields are 16px on a phone: iOS Safari zooms the page in when a
+   field under 16px gets focus, and stays zoomed. Outside any layer, so it
+   wins over a component's text-sm or text-xs (and over a bigger size too:
+   no field uses one today). */
+@media (width < 48rem) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"], [type="submit"], [type="button"], [type="reset"], [type="image"]),
+  textarea,
+  select {
+    font-size: 1rem;
+  }
+}
+
 /* Sonner toast customization - override toast colors */
 [data-sonner-toast][data-type="success"] {
   background-color: var(--color-success) !important;

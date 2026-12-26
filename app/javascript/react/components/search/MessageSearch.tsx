@@ -409,7 +409,8 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
           }
         >
           {chips.length > 0 && (
-            <ul aria-label="Search filters" className="flex flex-wrap gap-1.5 px-4 pt-3 pb-1">
+            // On a phone each ✕ gets a 44px tap area, room for it below
+            <ul aria-label="Search filters" className="flex flex-wrap gap-1.5 px-4 pt-3 pb-3 md:pb-1">
               {chips.map((chip) => (
                 <li
                   key={chip.key}
@@ -420,7 +421,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
                     type="button"
                     onClick={() => removeFilter(chip.key)}
                     aria-label={`Remove filter ${chip.label}`}
-                    className="rounded-full p-0.5 hover:bg-parletto-plum/20"
+                    className="relative rounded-full p-0.5 hover:bg-parletto-plum/20 after:absolute after:-inset-3.5 md:after:hidden"
                   >
                     <X className="w-3 h-3" />
                   </button>

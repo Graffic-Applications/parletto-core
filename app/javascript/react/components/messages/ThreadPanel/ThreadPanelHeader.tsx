@@ -37,7 +37,8 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
           </button>
         )}
         {showChannel ? (
-          <div className="flex flex-col min-w-0">
+          // The button's tap area covers both lines, 44px tall
+          <div className="relative flex flex-col justify-center min-w-0 min-h-11">
             <div className="flex items-center gap-2 text-parletto-plum font-semibold text-sm">
               <MessageSquareMore className="w-4 h-4 shrink-0" />
               <span>Thread</span>
@@ -47,7 +48,7 @@ export const ThreadPanelHeader: React.FC<ThreadPanelHeaderProps> = ({
               onClick={onOpenChannel}
               data-thread-channel
               aria-label={`Go to ${channelLabel}`}
-              className="self-start max-w-full truncate text-left text-xs text-gray-500 hover:text-parletto-plum cursor-pointer"
+              className="self-start max-w-full truncate text-left text-xs text-gray-500 hover:text-parletto-plum cursor-pointer after:absolute after:inset-0"
             >
               {channelLabel}
             </button>

@@ -11,6 +11,7 @@ import { TwoFactorSection } from "./TwoFactorSection";
 import { SignedInSessionsSection } from "./SignedInSessionsSection";
 import { DownloadMyDataSection } from "./DownloadMyDataSection";
 import { browserTimeZone, timeZoneOptions } from "../../lib/utils/localTime";
+import { revealFocusedField } from "../../lib/utils/revealFocusedField";
 
 export const UserSettingsForm: React.FC = () => {
   const navigate = useNavigate();
@@ -205,7 +206,7 @@ export const UserSettingsForm: React.FC = () => {
           backAriaLabel="Back to settings"
         />
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} onFocus={revealFocusedField} className="space-y-6">
           <div className="space-y-6">
             {/* Profile Photo */}
             <div>
