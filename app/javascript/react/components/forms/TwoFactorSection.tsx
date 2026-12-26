@@ -7,9 +7,9 @@ import { copyToClipboard } from "../../lib/utils/clipboard";
 const inputClassName =
   "w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 const primaryButtonClassName =
-  "bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  "bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const secondaryButtonClassName =
-  "border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  "border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-2 px-4 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
 interface Setup {
   secret: string;

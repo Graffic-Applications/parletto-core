@@ -5,7 +5,8 @@ require "application_system_test_case"
 # and composer toolbar controls each give a finger at least a 44x44px target,
 # and the composer still fits the screen. So do the channel details'
 # Close and tabs, the search Clear and the composer's Remove attachment,
-# and the checkbox and radio rows in settings.
+# the checkbox and radio rows in settings, and the About Me and Members
+# settings buttons.
 class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -18,6 +19,9 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
   ROLE_RADIOS = "label:has(> input[name='organization_invitation[role]'])".freeze
   GUEST_CHANNELS = "label:has(> input[name='organization_invitation[channel_ids][]'])".freeze
   TWO_FACTOR_FILTER = "label:has(> input[type='checkbox'])".freeze
+  # Settings → About Me
+  STATUS_PRESETS = "[aria-label='Suggested statuses'] button".freeze
+  ABOUT_ME_BUTTONS = [ "Save Changes", "Save status", "Change password", "Set up two-factor sign-in", "Delete account" ].freeze
   REACTION_EMOJIS = %w[❤️ 👍 😂 🎉 👀 🙏 🔥 ✅].freeze
 
   def setup
@@ -305,7 +309,52 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_operator element_sizes(GUEST_CHANNELS).map(&:last).max, :<, MIN
   end
 
+  # PCORE-806
+  test "About Me and Members settings buttons are 44px on a 390px phone" do
+    add_member
+    emulate_phone
+
+    visit user_settings_about_path
+    assert_selector "main", style: { transform: "none" }
+    assert_selector STATUS_PRESETS, count: 4
+    assert_tap_targets(STATUS_PRESETS, "button[aria-label^='Status emoji']", "a[href='/user/settings/export']")
+    ABOUT_ME_BUTTONS.each { |label| assert_tap_targets("button", text: label) }
+    # A 32px arrow whose ::after spreads the hit area 6px each way
+    assert_hit_area("button[aria-label='Back to settings']")
+
+    visit organization_organization_settings_members_path(@organization)
+    assert_selector "button[aria-label='Actions for Tap Member']"
+    assert_tap_targets("button[aria-label='Actions for Tap Member']")
+    assert_tap_targets("button[type='submit']", text: "Send Invitation")
+    assert_tap_targets("button[type='submit']", text: "Create invite link")
+    assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+  end
+
+  test "About Me and Members settings buttons keep their size on desktop" do
+    add_member
+
+    visit user_settings_about_path
+    assert_selector STATUS_PRESETS, count: 4
+    assert_operator element_sizes(STATUS_PRESETS).map(&:last).max, :<, MIN
+    assert_equal [ [ 40, 40 ] ], element_sizes("button[aria-label^='Status emoji']")
+    ABOUT_ME_BUTTONS.each do |label|
+      assert_equal [ 40 ], element_sizes("button", text: label).map(&:last), label
+    end
+    assert_operator element_sizes("a[href='/user/settings/export']").first.last, :<, MIN
+
+    visit organization_organization_settings_members_path(@organization)
+    assert_selector "button[aria-label='Actions for Tap Member']"
+    assert_equal [ [ 36, 36 ] ], element_sizes("button[aria-label='Actions for Tap Member']")
+    assert_equal [ 40 ], element_sizes("button[type='submit']", text: "Send Invitation").map(&:last)
+    assert_equal [ 40 ], element_sizes("button[type='submit']", text: "Create invite link").map(&:last)
+  end
+
   private
+
+  def add_member
+    member = create_user("tap-member@example.com", "Tap Member")
+    @created_objects << OrganizationMembership.create!(user: member, organization: @organization, role: "member")
+  end
 
   def add_reactions
     REACTION_EMOJIS.each { |emoji| Reaction.create!(message: @root, user: @user, emoji: emoji) }

@@ -467,7 +467,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={inviting}
-                    className="w-full sm:w-auto bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full sm:w-auto bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {inviting ? "Sending..." : "Send Invitation"}
                   </button>
@@ -697,7 +697,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                             );
                           }}
                           aria-label={`Actions for ${member.name}`}
-                          className="p-2 -m-2 text-gray-400 hover:text-gray-600 transition-colors"
+                          className="p-2 -m-2 max-md:p-3 max-md:-m-3 text-gray-400 hover:text-gray-600 transition-colors"
                         >
                           <svg
                             className="w-5 h-5"
