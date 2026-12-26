@@ -1,5 +1,6 @@
 /**
- * The phone's second line under the channel name: "4 members · <topic>".
+ * The phone's second line under the channel name: the topic, with no member
+ * count (PCORE-785).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -40,7 +41,7 @@ const detailsButton = () =>
   container.querySelector<HTMLButtonElement>("[data-channel-details]");
 
 describe("channel header second line", () => {
-  it("shows the member count and topic under the name, on phones only", () => {
+  it("shows only the topic under the name, on phones only", () => {
     const onShowDetails = jest.fn();
     act(() =>
       root.render(
@@ -51,7 +52,8 @@ describe("channel header second line", () => {
       )
     );
 
-    expect(subtitle()!.textContent).toBe("4 members · Launch plans");
+    expect(subtitle()!.textContent).toBe("Launch plans");
+    expect(container.textContent).not.toContain("members");
     // Hidden from md up: the desktop header is unchanged
     expect(subtitle()!.className).toContain("md:hidden");
     expect(subtitle()!.className).toContain("truncate");
@@ -61,22 +63,20 @@ describe("channel header second line", () => {
     expect(onShowDetails).toHaveBeenCalledTimes(1);
   });
 
-  it("shows only what there is", () => {
+  it("is not shown without a topic: the name sits alone", () => {
     act(() =>
-      root.render(<Header channel={channel({ member_count: 1 })} onShowDetails={jest.fn()} />)
+      root.render(<Header channel={channel({ member_count: 4 })} onShowDetails={jest.fn()} />)
     );
-    expect(subtitle()!.textContent).toBe("1 member");
+    expect(subtitle()).toBeNull();
+    expect(container.textContent).not.toContain("member");
 
     act(() =>
-      root.render(<Header channel={channel({ description: "Launch plans" })} onShowDetails={jest.fn()} />)
+      root.render(<Header channel={channel({ description: "  " })} onShowDetails={jest.fn()} />)
     );
-    expect(subtitle()!.textContent).toBe("Launch plans");
-
-    act(() => root.render(<Header channel={channel()} onShowDetails={jest.fn()} />));
     expect(subtitle()).toBeNull();
   });
 
-  it("shows no topic in a DM, and a count only in a group DM", () => {
+  it("is never shown in a DM, group DMs included", () => {
     const dm = (member_count: number) =>
       channel({ kind: "direct_message", member_count, description: "ignored" });
 
@@ -84,7 +84,8 @@ describe("channel header second line", () => {
     expect(subtitle()).toBeNull();
 
     act(() => root.render(<Header channel={dm(3)} onShowDetails={jest.fn()} />));
-    expect(subtitle()!.textContent).toBe("3 members");
+    expect(subtitle()).toBeNull();
+    expect(container.textContent).not.toContain("members");
   });
 
   it("is not shown without the details button", () => {
