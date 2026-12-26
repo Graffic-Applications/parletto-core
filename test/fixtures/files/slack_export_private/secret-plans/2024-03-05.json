@@ -1,7 +1,9 @@
 [
   { "type": "message", "subtype": "group_join", "ts": "1709600090.000100", "user": "U002", "text": "<@U002> has joined the channel" },
   { "type": "message", "ts": "1709600100.000100", "user": "U001", "text": "The *plan*", "thread_ts": "1709600100.000100",
-    "reply_count": 1, "reactions": [ { "name": "eyes", "users": ["U002"], "count": 1 } ] },
+    "reply_count": 1, "reactions": [ { "name": "eyes", "users": ["U002"], "count": 1 } ], "pinned_to": ["G001"] },
+  { "type": "message", "subtype": "pinned_item", "ts": "1709600110.000100", "user": "U001",
+    "text": "<@U001> pinned a message to this channel." },
   { "type": "message", "ts": "1709600160.000200", "user": "U002", "text": "Looks good", "thread_ts": "1709600100.000100",
     "parent_user_id": "U001" },
   { "type": "message", "subtype": "file_share", "ts": "1709600220.000300", "user": "U004", "text": "Notes for <@U002>",

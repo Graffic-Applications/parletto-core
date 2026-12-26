@@ -61,8 +61,9 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal 15, result.messages
     assert_equal 3, result.replies
     assert_equal 3, result.reactions
+    assert_equal 1, result.pins
     assert_equal({ parentless_replies: 2, files: 3, unknown_authors: 1, deleted_messages: 2, joins: 1,
-                   channel_changes: 1, pins: 2, reminders: 1, unknown_emoji: 1, unknown_reactors: 2,
+                   channel_changes: 1, pins: 1, reminders: 1, unknown_emoji: 1, unknown_reactors: 2,
                    missing_folders: 1 }, result.counts.to_h)
     assert_equal({ "huddle_thread" => 1 }, result.other_subtypes.to_h)
     assert_equal 3, result.files_skipped
@@ -80,13 +81,14 @@ class SlackImportTest < ActionDispatch::IntegrationTest
       Private channels: 1 created, 0 already imported, 0 matched to an existing private channel by name
       Messages: 15 imported (3 of them thread replies), 0 already imported
       Reactions: 3
+      Pins: 1
       Thread replies whose parent is not in the export (imported as channel messages with a note): 2
       Files not imported (a line with the file name or link instead): 3
       Messages by people not in users.json (posted by Slack import): 1
       Skipped deleted messages: 2
       Skipped joins and leaves: 1
       Skipped topic, purpose, name and archive changes: 1
-      Skipped pins: 2
+      Skipped pins: 1
       Skipped reminders: 1
       Skipped reactions with an emoji Parletto has no mapping for: 1
       Skipped reactions by bots or people not in users.json: 2
@@ -102,7 +104,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
 
     SlackImport::COUNTERS.each_value { |label| assert_includes docs, label }
     [ "Users: ", "Archived accounts (deleted in Slack or without an email, can't sign in): ", "Channels: ",
-      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "File groups.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
+      "Private channels: ", "DMs and group DMs: ", "Messages: ", "Reactions: ", "Pins: ", "File groups.json skipped: ", "Skipped other message types (" ].each { |label| assert_includes docs, label }
     (SlackImport::SKIPPED_SUBTYPES.keys + SlackImport::IMPORTED_SUBTYPES.compact).each do |subtype|
       assert_includes docs, "`#{subtype}`"
     end
@@ -112,7 +114,7 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     import
 
     result = nil
-    counts = [ User, Channel, Message, Reaction, Mention, ChannelMembership, OrganizationMembership, ThreadParticipation ]
+    counts = [ User, Channel, Message, Reaction, Mention, ChannelMembership, OrganizationMembership, ThreadParticipation, Pin ]
     assert_no_difference counts.map { |model| -> { model.count } } do
       result = import
     end
@@ -125,6 +127,8 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert_equal 0, result.channels_reused
     assert_equal 0, result.messages
     assert_equal 15, result.messages_reused
+    assert_equal 0, result.pins
+    assert_includes result.summary, "Pins: 0"
     assert_includes result.summary, "Users: 0 created, 2 reused"
     assert_includes result.summary, "Channels: 0 created, 2 already imported, 0 matched to an existing channel by name"
     assert_includes result.summary, "Messages: 0 imported (0 of them thread replies), 15 already imported"
@@ -349,6 +353,48 @@ class SlackImportTest < ActionDispatch::IntegrationTest
     assert placeholder.deleted?
     assert_not placeholder.member_of?(@organization)
     assert_nil User.authenticate_by(email: placeholder.email, password: "anything")
+  end
+
+  test "a message pinned in Slack is pinned quietly, by the placeholder when its author is not a member" do
+    Pin.stub(:broadcast_change, ->(**) { flunk "broadcast a pin" }) { import }
+
+    pinned = message_with_ts("1709380500.000800")
+    pin = channel.pins.sole
+    assert_equal pinned, pin.message
+    # Gus has no email, so he posts under an archived account and is no member
+    assert_equal "Slack import", pin.pinned_by.name
+    assert_equal pinned.created_at, pin.created_at
+    # No "pinned a message" line: the pinned_item event is skipped
+    assert_equal [ Message::MESSAGE_KIND ], channel.messages.distinct.pluck(:kind)
+  end
+
+  test "a pin is skipped when the message can't be stored or its pinned_to names another conversation" do
+    with_export do |dir|
+      File.write("#{dir}/engineering/2024-03-05.json", JSON.generate([
+        { type: "message", ts: "1709600000.000100", user: "U002", text: "x" * 50_000, pinned_to: [ "C002" ] },
+        { type: "message", ts: "1709600060.000200", user: "U002", text: "elsewhere", pinned_to: [ "C001" ] },
+        { type: "message", ts: "1709600120.000300", user: "U002", text: "pinned here", pinned_to: [ "C002" ] }
+      ]))
+
+      result = import(dir)
+
+      assert_equal 2, result.pins
+      # The two above and release-planning's pinned_item
+      assert_equal 3, result.counts[:pins]
+      engineering_pin = channel("engineering").pins.sole
+      assert_equal message_with_ts("1709600120.000300", "engineering"), engineering_pin.message
+      # Ben is a member of #engineering
+      assert_equal "ben.slack@example.com", engineering_pin.pinned_by.email
+    end
+  end
+
+  test "a second run doesn't pin again a message unpinned in Parletto since" do
+    import
+    channel.pins.destroy_all
+
+    assert_no_difference -> { Pin.count } do
+      import
+    end
   end
 
   test "reactions: duplicates merge, archived reactors count, bots and unknown reactors and emoji are skipped" do

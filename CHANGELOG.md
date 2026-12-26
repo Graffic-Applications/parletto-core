@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- The Slack import brings over pins. A message pinned in Slack is pinned in the channel, private channel, DM or group DM it is imported into, thread replies included, without notifying anyone or posting a "pinned a message" line. The export doesn't say who pinned it, so it is pinned by its author when they are a member of the channel, otherwise by the "Slack import" account, at the message's time. The summary has a new line, `Pins: N`. "Skipped pins" now counts only the `pinned_item`, `unpinned_item` and `channel_pin` events and pinned messages that could not be pinned. Pins come only with the messages they are on, so running the import again pins nothing twice and doesn't pin again a message unpinned in Parletto since. No migration. See docs/slack-import.md. (PCORE-750)
+
 ## [0.1.24] - 2026-12-26
 
 Phone polish, as in Slack: the keyboard stays up after Send, "Reply in thread" opens the thread ready to type, the long-press sheet shows which message it is for, a thread's header shows the channel it is in, and the Threads page lets you reply to a thread in place. A host's upload or membership policy refusal now stays on screen next to what was refused, instead of in a toast that was gone before it could be read. The Slack import brings over private channels from `groups.json`, private with only their members. Pull to refresh follows the "Reduce motion" setting in Settings → Appearance too. The threads API gives each thread a new `replies_open` field; nothing is removed. Upgrading from v0.1.23 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0123--v0124).

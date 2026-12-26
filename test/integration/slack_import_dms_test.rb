@@ -3,7 +3,7 @@ require "test_helper"
 # SlackImport of DMs and group DMs, on the small export in
 # test/fixtures/files/slack_export_dms. Users: Olive (has a Parletto account),
 # Ben and Cara with emails, and Dana (deleted). #general has one message.
-# dms.json: Olive and Ben (a reaction), Olive's DM with herself, Olive and
+# dms.json: Olive and Ben (a reaction, a pin), Olive's DM with herself, Olive and
 # Dana (deleted, so skipped), and Ben and Cara (no folder, so skipped).
 # mpims.json: Olive, Ben and Cara (a thread, a mention).
 class SlackImportDmsTest < ActionDispatch::IntegrationTest
@@ -55,6 +55,8 @@ class SlackImportDmsTest < ActionDispatch::IntegrationTest
     assert_equal [ "1709600100.000100", "1709600160.000200" ], dm.messages.order(:created_at).pluck(:import_ref)
     assert_equal Time.zone.at(1709600100.0001r), dm.messages.order(:created_at).first.created_at
     assert_equal [ [ @olive.id, "👋" ] ], dm.messages.find_by!(import_ref: "1709600160.000200").reactions.pluck(:user_id, :emoji)
+    assert_equal [ [ dm.messages.find_by!(import_ref: "1709600100.000100").id, @olive.id ] ], dm.pins.pluck(:message_id, :pinned_by_id)
+    assert_equal 1, result.pins
 
     self_dm = @organization.channels.find_by!(self_dm_user_id: @olive.id)
     assert self_dm.dm?
@@ -86,6 +88,7 @@ class SlackImportDmsTest < ActionDispatch::IntegrationTest
       DMs and group DMs: 3 created, 0 already there
       Messages: 7 imported (1 of them thread replies), 0 already imported
       Reactions: 1
+      Pins: 1
       Skipped DMs and group DMs with someone who is not a member (deleted, a bot, no email or not in users.json): 1
       Skipped DMs and group DMs with no folder of messages in the export: 1
       Created users (send them an invitation or a link from bin/rails parletto:reset_password EMAIL=...):
