@@ -23,9 +23,7 @@ export const channelsService = {
   list: () => api.get<{ channels: Channel[] }>("/api/v1/channels"),
 
   show: (id: number) =>
-    api.get<{ channel: ChannelWithMembership; messages: Message[] }>(
-      `/api/v1/channels/${id}`
-    ),
+    api.get<{ channel: ChannelWithMembership }>(`/api/v1/channels/${id}`),
 
   // Sent nested under "channel" because the API reads channel[private], and
   // "private" is not a Channel attribute, so JSON params wrapping would leave

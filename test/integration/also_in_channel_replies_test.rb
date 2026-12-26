@@ -77,7 +77,7 @@ class AlsoInChannelRepliesTest < ActionDispatch::IntegrationTest
     reply("<div>Also here</div>", also_in_channel: true)
     flagged_id = response.parsed_body["message"]["id"]
 
-    get "/api/v1/channels/#{@channel.id}", as: :json
+    get "/api/v1/channels/#{@channel.id}", params: { include: "messages" }, as: :json
     assert_response :success
     assert_includes response.parsed_body["messages"].map { |m| m["id"] }, flagged_id
 

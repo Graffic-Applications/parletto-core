@@ -205,7 +205,6 @@ module Api
 
         # nil while previewing a public channel: membership is then null too
         last_read_at = membership&.last_read_at
-        load_channel_messages(@channel)
 
         # Lets the UI hide "Add people", "Rename channel", topic editing and
         # "Remove from channel" where the API would refuse them
@@ -222,11 +221,15 @@ module Api
                  # For the channel details' About tab
                  member_count: @channel.channel_memberships.count)
 
-        render json: {
-          channel: channel,
-          messages: @messages.map { |m| message_json(m, **@forward_options) },
-          last_read_at: last_read_at&.iso8601
-        }
+        json = { channel: channel, last_read_at: last_read_at&.iso8601 }
+        # The web client reads history from GET .../messages, so the latest
+        # page is only built when asked for with ?include=messages
+        if include_messages?
+          load_channel_messages(@channel)
+          json[:messages] = @messages.map { |m| message_json(m, **@forward_options) }
+        end
+
+        render json: json
       end
 
       def create
@@ -852,6 +855,10 @@ module Api
       def message_json(message, **options)
         # Keeps the deleted flag so a deleted message's empty content reads as a tombstone
         MessagePresenter.present(message, organization: current_organization, include_reactions: false, **options)
+      end
+
+      def include_messages?
+        params[:include].to_s.split(",").map(&:strip).include?("messages")
       end
 
       def load_channel_messages(channel)

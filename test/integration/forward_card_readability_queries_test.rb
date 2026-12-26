@@ -96,7 +96,7 @@ class ForwardCardReadabilityQueriesTest < ActionDispatch::IntegrationTest
   test "opening a channel checks 1 and 5 forwards with the same queries" do
     log_in_as @user
     assert_same_queries_for_one_and_five_forwards(into: @inbox) do
-      get "/api/v1/channels/#{@inbox.id}", as: :json
+      get "/api/v1/channels/#{@inbox.id}", params: { include: "messages" }, as: :json
       assert_response :success
     end
   end
@@ -127,7 +127,7 @@ class ForwardCardReadabilityQueriesTest < ActionDispatch::IntegrationTest
 
   test "opening a channel hides a forward of a channel the viewer isn't in" do
     log_in_as @user
-    assert_cards_follow_membership(into: @inbox) { get "/api/v1/channels/#{@inbox.id}", as: :json }
+    assert_cards_follow_membership(into: @inbox) { get "/api/v1/channels/#{@inbox.id}", params: { include: "messages" }, as: :json }
   end
 
   test "an existing DM's messages hide a forward of a channel the viewer isn't in" do

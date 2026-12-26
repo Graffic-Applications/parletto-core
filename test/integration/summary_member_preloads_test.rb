@@ -69,7 +69,7 @@ class SummaryMemberPreloadsTest < ActionDispatch::IntegrationTest
     post_forwards(@inbox)
     log_in_as @user
 
-    loads = member_loads { get "/api/v1/channels/#{@inbox.id}", as: :json }
+    loads = member_loads { get "/api/v1/channels/#{@inbox.id}", params: { include: "messages" }, as: :json }
 
     assert_response :success
     assert_equal [ "Preloads Other", "preloads-room" ], card_channel_names(response.parsed_body["messages"])
