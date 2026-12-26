@@ -50,6 +50,10 @@ const hasOwnHours = (schedule: NotificationSchedule) =>
 
 const timeInputClass = "border border-gray-300 rounded-md px-2 py-1 text-sm";
 
+// From and to share a phone's width
+const phoneTimeInputClass =
+  "min-w-0 flex-1 sm:flex-none max-sm:px-1.5 max-sm:[&::-webkit-calendar-picker-indicator]:hidden";
+
 /**
  * Notification schedule, as in Slack: notifications only on the
  * chosen days and hours, in the user's time zone; Custom gives each day its
@@ -216,7 +220,7 @@ export const NotificationScheduleSection: React.FC = () => {
       )}
 
       <form onSubmit={save}>
-        <fieldset disabled={disabled} className="space-y-4 disabled:opacity-60">
+        <fieldset disabled={disabled} className="min-w-0 space-y-4 disabled:opacity-60">
           <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
             <label htmlFor="notification_schedule_mode" className="font-medium">
               Allow notifications:
@@ -231,8 +235,11 @@ export const NotificationScheduleSection: React.FC = () => {
               <option value="weekdays">Weekdays</option>
               <option value="custom">Custom</option>
             </select>
+            {/* Wraps as one: on a phone it takes its own line, the two times
+                sharing the width. Their text is 16px there, so the clock
+                icon goes (phones open their own picker on a tap) */}
             {!custom && (
-              <>
+              <div className="flex items-center gap-1.5 w-full sm:w-auto sm:gap-2">
                 <label htmlFor="notification_schedule_start">from</label>
                 <input
                   id="notification_schedule_start"
@@ -240,7 +247,7 @@ export const NotificationScheduleSection: React.FC = () => {
                   step={TIME_STEP_SECONDS}
                   value={start}
                   onChange={(e) => setStart(e.target.value)}
-                  className={timeInputClass}
+                  className={`${timeInputClass} ${phoneTimeInputClass}`}
                 />
                 <label htmlFor="notification_schedule_end">to</label>
                 <input
@@ -249,9 +256,9 @@ export const NotificationScheduleSection: React.FC = () => {
                   step={TIME_STEP_SECONDS}
                   value={end}
                   onChange={(e) => setEnd(e.target.value)}
-                  className={timeInputClass}
+                  className={`${timeInputClass} ${phoneTimeInputClass}`}
                 />
-              </>
+              </div>
             )}
           </div>
 

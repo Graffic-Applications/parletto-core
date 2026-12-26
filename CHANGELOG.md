@@ -22,6 +22,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Phone: a long author name on a message no longer squeezes the time onto two lines ("today at / 12:19 PM"). On a phone the name now ends in "…" and the time stays whole on one line, as in Slack; a tap on the name still opens their profile. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-795)
 - Phone: the ✕ Close in a message's long-press sheet and in its full emoji picker, and the "Report a problem" link at the bottom of your settings, now take a 44px tap. They look the same, and the computer layout is unchanged. No migration; the apps need no new build. (PCORE-791)
 - Phone: a long channel or DM name in the sidebar list stays on one line and ends in "…", as in Slack, so its row is as tall as the others and its mention badge stays in view. Before, a name like "quarterly-planning-and-roadmap-discussions-2027" wrapped onto two lines. The computer sidebar is unchanged. No migration; the apps need no new build. (PCORE-792)
+- Phone: on Notifications settings → Notification schedule, "from [time] to [time]" stays on one line on a 360px screen, the two times sharing the width. Before, the second time wrapped onto a line of its own. On a narrow screen the time fields drop the desktop clock icon (a tap on a phone opens its own time picker); the computer layout is unchanged. No migration; the apps need no new build. (PCORE-793)
 
 ## [0.1.28] - 2026-12-26
 
