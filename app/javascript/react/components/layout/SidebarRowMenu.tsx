@@ -144,6 +144,8 @@ interface SidebarMenuButtonProps {
   items: SidebarRowMenuItem[];
   children: React.ReactNode;
   className?: string;
+  // Where the menu opens: below the button, or beside it (the desktop rail)
+  side?: "below" | "right";
 }
 
 // A button in a sidebar section's header that opens the same menu as a row,
@@ -153,6 +155,7 @@ export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({
   items,
   children,
   className,
+  side = "below",
 }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
@@ -176,7 +179,11 @@ export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({
         onClick={() => {
           if (menuAt || Date.now() - closedAt.current < 300) return;
           const rect = buttonRef.current!.getBoundingClientRect();
-          setMenuAt({ x: rect.left, y: rect.bottom });
+          setMenuAt(
+            side === "right"
+              ? { x: rect.right + 8, y: rect.top }
+              : { x: rect.left, y: rect.bottom }
+          );
         }}
       >
         {children}
@@ -188,8 +195,9 @@ export const SidebarMenuButton: React.FC<SidebarMenuButtonProps> = ({
           position={menuAt}
           onClose={(restoreFocus) => {
             setMenuAt(null);
-            closedAt.current = Date.now();
+            // Only a close by a mousedown outside can be the button's own click
             if (restoreFocus) buttonRef.current?.focus();
+            else closedAt.current = Date.now();
           }}
         />
       )}

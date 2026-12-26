@@ -220,4 +220,71 @@ describe("OrganizationsSidebar", () => {
     ]);
     mockInboxUnread = 0;
   });
+
+  // PCORE-729: Set yourself as away / active, in the phone menu and the
+  // desktop avatar's menu, from the one manualAway prop
+  describe("manual away", () => {
+    const menuItems = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>("[role='menu'] [role='menuitem']"),
+      );
+
+    const openAvatarMenu = async () => {
+      const avatar = container.querySelector<HTMLButtonElement>(
+        "aside button[aria-haspopup='menu']",
+      )!;
+      expect(avatar.getAttribute("aria-label")).toBe("User menu");
+      await act(async () => avatar.click());
+    };
+
+    it("offers Set yourself as away while active, and toggles", async () => {
+      mockUser = { id: 2, name: "Member" };
+      const onToggle = jest.fn();
+      await render({ manualAway: { away: false, onToggle } });
+
+      await openMobileMenu();
+      const row = container.querySelector<HTMLButtonElement>(
+        "[data-mobile-org-menu] [data-manual-away-toggle]",
+      )!;
+      expect(row.textContent).toBe("Set yourself as away");
+      await act(async () => row.click());
+      expect(onToggle).toHaveBeenCalledTimes(1);
+      // The menu closes
+      expect(container.querySelector("[data-manual-away-toggle]")).toBeNull();
+
+      await openAvatarMenu();
+      expect(menuItems().map((item) => item.textContent)).toEqual([
+        "Set yourself as away",
+        "Preferences",
+      ]);
+      await act(async () => menuItems()[0].click());
+      expect(onToggle).toHaveBeenCalledTimes(2);
+      expect(document.querySelector("[role='menu']")).toBeNull();
+    });
+
+    it("offers Set yourself as active while away", async () => {
+      mockUser = { id: 2, name: "Member" };
+      await render({ manualAway: { away: true, onToggle: jest.fn() } });
+
+      await openMobileMenu();
+      expect(
+        container.querySelector("[data-manual-away-toggle]")?.textContent,
+      ).toBe("Set yourself as active");
+
+      await openAvatarMenu();
+      expect(menuItems()[0].textContent).toBe("Set yourself as active");
+      await act(async () => menuItems()[0].click());
+    });
+
+    it("keeps Preferences in the avatar menu without the prop", async () => {
+      mockUser = { id: 2, name: "Member" };
+      await render();
+      await openMobileMenu();
+      expect(container.querySelector("[data-manual-away-toggle]")).toBeNull();
+
+      await openAvatarMenu();
+      expect(menuItems().map((item) => item.textContent)).toEqual(["Preferences"]);
+      await act(async () => menuItems()[0].click());
+    });
+  });
 });
