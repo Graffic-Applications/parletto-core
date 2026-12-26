@@ -292,7 +292,6 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
             setShowYouSheet(true);
           }}
           className="group w-11 h-11 flex items-center justify-start shrink-0 -mr-3"
-          title={user?.name || "You"}
           aria-label="You"
           aria-haspopup="dialog"
           data-you-button
