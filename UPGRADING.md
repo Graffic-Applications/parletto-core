@@ -13,7 +13,7 @@ In short: [check your version](#are-you-up-to-date), [back up](#1-back-up), get 
 
 ## Are you up to date?
 
-- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.21` or `Parletto v0.1.21+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
+- **Settings** shows the version under Logout in its menu, for example `Parletto v0.1.22` or `Parletto v0.1.22+unreleased (9f9baa1)`. `+unreleased` means a build of `main` after that release, and the part in brackets is the commit. Settings shows the version only after v0.1.2, so if there is none you are on v0.1.2 or earlier. `docker compose images web` shows the image you run.
 - **`docker compose exec web bin/rails parletto:doctor`** prints the same version in its header. Its `Version` line compares it with the [latest release](https://github.com/Graffic-Applications/parletto-core/releases): `OK` when you run it (or a newer build of `main`), `WARN` when a newer release is out. If it can't ask GitHub, for example on a server without internet access, it says `Could not check for a newer release` and stays `OK`. It is one anonymous request to the GitHub API with a 3-second timeout, and it sends nothing about your install. `PARLETTO_UPDATE_CHECK=0` (or `PARLETTO_DOCTOR_OFFLINE=1`) turns it off: `docker compose exec -e PARLETTO_UPDATE_CHECK=0 web bin/rails parletto:doctor`, or put the variable in `.env`. The doctor is new in v0.1.3; v0.1.2 and earlier don't have it.
 - **Organization settings** shows server admins a "Parletto X is available" banner when a newer release is out, with links to these steps and the release notes (see [Update notice](docs/self-hosting.md#update-notice)). The server makes the same request at most once a day, never the browser. `PARLETTO_UPDATE_CHECK=0` turns this off too, and then Parletto never asks GitHub by itself.
 
@@ -573,5 +573,36 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 - **Channel details:** tapping a channel's or DM's name opens About, Members, Pinned and Files. On a phone the header is now only the name and Search. For API clients, the channel JSON (`GET /api/v1/channels/:id`) gains `member_count`; it is additive, and nothing was removed.
 - **Inline formatting:** `*bold*`, `_italic_`, `~strike~` and `` `code` `` turn into formatted text as you type, in every composer.
 - **Time format:** Settings → Appearance has Auto (follows the device's language and region, the default), 12-hour or 24-hour for every time in the app, kept in `users.time_format`. With Auto, devices set to a 24-hour region now show 24-hour times without anyone changing anything.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.21 → v0.1.22
+
+This also applies to an upgrade to `main` from v0.1.21. It has 1 new migration, applied on the first boot. `db/migrate/20261225140000_add_self_dm_user_to_channels.rb` adds a nullable `channels.self_dm_user_id` column (the person a DM with yourself belongs to) and a unique index on (`organization_id`, `self_dm_user_id`) for the rows that have one. There is no backfill: every existing channel and DM keeps a null, so it rewrites no data and runs in well under a second on a normal database, and the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work. Rolling back to v0.1.21 afterwards needs no restore: v0.1.21 ignores the extra column, and a DM with yourself made in v0.1.22 stays in the DM list as a one-member DM with no name, with its messages, until you upgrade again.
+
+Because it migrates the database, take a backup with `bin/backup` before you start it, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.22 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddSelfDmUserToChannels: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.22
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Message yourself:** a DM with just you, for notes, links and photos. The New DM picker lists you first, and "Message yourself" is beside the settings gear on a computer and in the organization menu on a phone. It is never unread and never notifies. For API clients, DM JSON gains `self_dm`; it is additive, and nothing was removed.
+- **Away from the user menu:** "Set yourself as away" / "Set yourself as active" in the phone's organization menu and in the menu behind your avatar at the bottom of the left rail on a computer. It is the same setting as `/away`, `/active` and "Show when I'm online".
+- **Icon badge for the installed web app:** an app installed from Chrome or Edge shows your unread total on its icon. Web Push payloads gain `badge` with that total; it is additive, and a push without it leaves the badge alone.
+- **Pull to refresh on a phone:** the channel list, Notifications, Threads and the home dashboard refetch in place when pulled down from the top.
+- **Faster channel load:** opening a channel shows its header and composer at once, and only the messages pane loads. The DM list (`GET /api/v1/channels/direct_messages`) gains each DM's `members` and `system_dm`, also additive.
+- **Tidier header:** star and pinned messages moved into the channel's ⋮ menu, and a short channel name on a computer shows in full instead of being cut off.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
