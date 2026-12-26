@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Phone: your settings list no longer shows "About Me" highlighted as if it were open. On a phone the list is a page of its own, so no row is highlighted, as in Slack. On the computer, About Me stays highlighted while it is open beside the list. No migration; the apps need no new build. (PCORE-799)
+- Phone: the full-screen thread panel no longer has a thin grey line down its left edge, and its content now starts at the screen's edge instead of 1px in. The computer keeps the border between the channel and the thread. No migration; the apps need no new build. (PCORE-794)
 
 ## [0.1.29] - 2026-12-26
 
