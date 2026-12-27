@@ -358,6 +358,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
+- `?around_date=TIME` (ISO 8601, e.g. `2026-12-25T00:00:00-05:00`) returns the same page around the first message at or after that time, skipping deleted ones; `target_id` is that message. A time after the newest message lands on the newest, one before the first lands on the first, and an empty channel gives an empty `messages` with a `null` `target_id`. Give the offset of the day you mean: the web app's "Jump to date" sends the person's local midnight. A time that isn't ISO 8601 is a `400` (`["around_date is invalid"]`), and so is combining it with `after_id`, `before_id` or `around`.
 
 #### Polling for new messages
 

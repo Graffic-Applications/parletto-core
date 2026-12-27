@@ -26,6 +26,14 @@ module Api
         base_scope = with_message_json_includes(@channel.messages.in_channel_timeline)
           .order(created_at: :desc, id: :desc)
 
+        if params[:around_date].present?
+          if params[:after_id].present? || params[:before_id].present? || params[:around].present?
+            return render json: { errors: [ "around_date can't be combined with after_id, before_id or around" ] }, status: :bad_request
+          end
+
+          return render_messages_around_date(base_scope)
+        end
+
         if params[:after_id].present?
           if params[:before_id].present? || params[:around].present?
             return render json: { errors: [ "after_id can't be combined with before_id or around" ] }, status: :bad_request
@@ -718,7 +726,33 @@ module Api
         anchor = base_scope.find_by(id: target.thread_root_id || target.id)
         return not_found if anchor.nil?
 
-        older = base_scope.where("id < ?", anchor.id).limit(MESSAGES_AROUND_HALF_PAGE + 1).to_a
+        render_page_around(base_scope, anchor, target)
+      end
+
+      # "Jump to date": the page of history around the first message at or
+      # after around_date (an ISO 8601 time; the web app sends the user's
+      # local midnight, so days are theirs), or the newest message when
+      # there is none after it. A deleted message is passed over, as it
+      # can't be highlighted. An empty channel gives an empty page.
+      def render_messages_around_date(base_scope)
+        date = parse_time_param(:around_date)
+        return render json: { errors: [ "around_date is invalid" ] }, status: :bad_request if date.nil?
+
+        anchor = base_scope.not_deleted.reorder(created_at: :asc, id: :asc).where(created_at: date..).first ||
+          base_scope.first
+        if anchor.nil?
+          return render json: {
+            success: true, messages: [], has_more: false, oldest_id: nil, has_newer: false,
+            target_id: nil, target_thread_root_id: nil, synced_at: synced_at_json
+          }
+        end
+
+        render_page_around(base_scope, anchor, anchor)
+      end
+
+      # Up to MESSAGES_AROUND_HALF_PAGE messages each side of anchor
+      def render_page_around(base_scope, anchor, target)
+        older =base_scope.where("id < ?", anchor.id).limit(MESSAGES_AROUND_HALF_PAGE + 1).to_a
         has_more = older.length > MESSAGES_AROUND_HALF_PAGE
         newer = base_scope.reorder(created_at: :asc, id: :asc).where("id > ?", anchor.id)
           .limit(MESSAGES_AROUND_HALF_PAGE + 1).to_a
@@ -787,7 +821,11 @@ module Api
       end
 
       def parse_changed_since
-        Time.iso8601(params[:changed_since].to_s)
+        parse_time_param(:changed_since)
+      end
+
+      def parse_time_param(name)
+        Time.iso8601(params[name].to_s)
       rescue ArgumentError
         nil
       end
