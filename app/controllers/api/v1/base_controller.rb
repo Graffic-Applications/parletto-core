@@ -76,6 +76,9 @@ module Api
         # Message search across the channels and DMs the bot is in,
         # as for a member, but no archived channels
         "api/v1/message_search" => %w[index],
+        # The bot's own messages, newest first, in the channels and DMs
+        # it can search
+        "api/v1/sent_messages" => %w[index],
         # The All unreads page for the channels and DMs the bot is
         # in, from its own badges and read points, no archived channels
         "api/v1/unreads" => %w[index],

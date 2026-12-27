@@ -42,6 +42,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/mentions` | `index` | [Mentions page](#list-the-bots-mentions): `GET /api/v1/mentions` |
 | `api/v1/threads` | `index unread` | [Threads page](#threads-you-are-in): `GET /api/v1/threads`; its bold sidebar link: `GET /api/v1/threads/unread` |
 | `api/v1/message_search` | `index` | [Search everywhere](#search-all-of-the-bots-channels): `GET /api/v1/messages/search` |
+| `api/v1/sent_messages` | `index` | [Its own messages](#the-bots-own-messages) (the Drafts page's Sent tab): `GET /api/v1/messages/sent` |
 | `api/v1/unreads` | `index` | [All unreads](#unreads-in-all-of-the-bots-channels): `GET /api/v1/unreads` |
 | `api/v1/organizations` | `mark_all_read` | [Mark all read](#mark-everything-read): `POST /api/v1/organizations/:id/mark_all_read` |
 | `api/v1/scheduled_messages` | `index create update destroy send_now` | [Send later](#schedule-a-message): `GET` and `POST /api/v1/channels/:channel_id/scheduled_messages`, every channel's: `GET /api/v1/scheduled_messages`, `PATCH` and `DELETE /api/v1/scheduled_messages/:id`, send now: `POST …/:id/send_now` |
@@ -818,6 +819,36 @@ curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json"
 - A missing or blank `q` finds nothing: `200` with an empty `messages`. `q` is cut to 200 characters.
 - Deleted messages, channels the bot isn't in or left, archived or deleted channels and other organizations' channels stay out. (People also search their archived channels; a bot doesn't, as in [its mentions](#list-the-bots-mentions).)
 - Each search counts as one read.
+
+#### The bot's own messages
+
+`GET /api/v1/messages/sent` lists what the bot itself posted, newest first, top-level messages and replies alike, 30 a page: the Sent tab of a member's Drafts page. An agent can check what it already said before it says it again.
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/messages/sent"
+```
+
+```json
+{
+  "success": true,
+  "messages": [
+    {
+      "id": 91,
+      "created_at": "2026-11-05T10:14:40Z",
+      "thread_root_id": 17,
+      "excerpt": "Deployed v1.2 to production",
+      "channel": { "id": 2, "name": "deploys", "kind": "public_channel" }
+    }
+  ],
+  "has_more": true,
+  "next_before": "91"
+}
+```
+
+- For the next page, send `next_before` back as `?before=`. `has_more` is `false` and `next_before` `null` on the last page. A cursor that isn't a message id is a `400` `{"success":false,"errors":["Invalid cursor"]}`.
+- The same channels as [search](#search-all-of-the-bots-channels): ones the bot left, archived or deleted channels and other organizations' stay out. So do deleted messages and the system lines. `excerpt` is the message's text, files named in brackets, cut to 160 characters; [read the message](#read-one-message) for the rest.
+- Each page counts as one read.
 
 ### Post a message
 
