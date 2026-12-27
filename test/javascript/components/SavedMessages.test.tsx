@@ -43,7 +43,7 @@ jest.mock("../../../app/javascript/react/lib/services/sidebarSections", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
-  savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn() },
+  savedMessagesService: { list: jest.fn(), save: jest.fn(), unsave: jest.fn(), setCompleted: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/messageReminders", () => ({
@@ -88,6 +88,7 @@ jest.mock("../../../app/javascript/react/components/search/MessageSearch", () =>
 const list = savedMessagesService.list as jest.Mock;
 const save = savedMessagesService.save as jest.Mock;
 const unsave = savedMessagesService.unsave as jest.Mock;
+const setCompleted = savedMessagesService.setCompleted as jest.Mock;
 
 const message = (overrides: Partial<Message> = {}) =>
   ({
@@ -109,6 +110,7 @@ const savedFor = (messageId: number, overrides: Partial<SavedMessage> = {}): Sav
   channel_id: 3,
   thread_root_id: null,
   saved_at: new Date().toISOString(),
+  completed_at: null,
   channel: { id: 3, name: "general", kind: "public_channel" },
   message: {
     id: messageId,
@@ -123,6 +125,7 @@ const listing = (entries: SavedMessage[]) => ({
   success: true,
   saved_messages: entries,
   message_ids: entries.map((e) => e.message_id),
+  completed_message_ids: entries.filter((e) => e.completed_at).map((e) => e.message_id),
 });
 
 const flush = () =>
@@ -182,6 +185,7 @@ describe("saved messages", () => {
     list.mockReset().mockResolvedValue(listing([]));
     save.mockReset().mockResolvedValue({ success: true });
     unsave.mockReset().mockResolvedValue({ success: true });
+    setCompleted.mockReset().mockResolvedValue({ success: true });
     (toast.success as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
@@ -237,6 +241,8 @@ describe("saved messages", () => {
     const labels = Array.from(document.querySelectorAll("button")).map((b) => b.textContent);
     expect(labels).toContain("Unsave message");
     expect(labels).toContain("Save message");
+    // Only the saved one can be checked off
+    expect(labels.filter((label) => label === "Mark complete")).toHaveLength(1);
   });
 
   it("has no Save action without the organization's saved messages, or on a deleted message", async () => {
@@ -295,7 +301,9 @@ describe("saved messages", () => {
     await act(async () => button("Open")!.click());
     await settle();
 
-    expect(list).toHaveBeenCalledTimes(2);
+    // The context's list again, for the counts, and the In progress tab's
+    expect(list).toHaveBeenCalledTimes(3);
+    expect(list).toHaveBeenCalledWith("in_progress");
     expect(document.querySelectorAll("[aria-label='Saved messages'] li")).toHaveLength(1);
   });
 
@@ -330,5 +338,83 @@ describe("saved messages", () => {
     expect(document.body.textContent).toContain(
       "Nothing saved yet. Save a message from its menu to find it here."
     );
+  });
+
+  it("marks a saved message complete, and Completed moves it back", async () => {
+    const done = savedFor(12, { completed_at: new Date().toISOString() });
+    list.mockImplementation((status?: string) =>
+      Promise.resolve(
+        status === "completed" ? listing([done]) : status === "in_progress" ? listing([savedFor(13)]) : listing([savedFor(13), done])
+      )
+    );
+    await render(
+      <>
+        <SavedMessagesPage />
+        <Layout><span>content</span></Layout>
+      </>,
+      { path: "/organizations/7/saved" }
+    );
+
+    // In progress is the default tab, and the sidebar counts only it
+    const tabs = Array.from(document.querySelectorAll("[role='tab']"));
+    expect(tabs.map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([
+      ["In progress", "true"],
+      ["Completed", "false"],
+    ]);
+    const rows = Array.from(document.querySelectorAll("[aria-label='Saved messages'] li"));
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining("Message 13")]);
+    const savedLink = Array.from(document.querySelectorAll("a")).find((a) => a.textContent?.startsWith("Saved"));
+    expect(savedLink!.textContent).toMatch(/^Saved\s*1/);
+
+    await act(async () => (rows[0].querySelector("button[aria-label='Mark complete']") as HTMLButtonElement).click());
+    await settle();
+    expect(setCompleted).toHaveBeenCalledWith(13, true);
+    expect(toast.success).toHaveBeenCalledWith("Marked complete");
+
+    await act(async () => (tabs[1] as HTMLButtonElement).click());
+    await settle();
+
+    expect(document.querySelector("[data-testid='location']")!.textContent).toBe("/organizations/7/saved?tab=completed");
+    const completed = Array.from(document.querySelectorAll("[aria-label='Completed saved messages'] li"));
+    expect(completed).toHaveLength(1);
+    expect(completed[0].textContent).toContain("Completed");
+    await act(async () => (completed[0].querySelector("button[aria-label='Move to In progress']") as HTMLButtonElement).click());
+    await settle();
+    expect(setCompleted).toHaveBeenCalledWith(12, false);
+
+    await act(async () => (completed[0].querySelector("button[aria-label='Unsave message']") as HTMLButtonElement).click());
+    await settle();
+    expect(unsave).toHaveBeenCalledWith(12);
+  });
+
+  it("explains an empty Completed tab", async () => {
+    await render(<SavedMessagesPage />, { path: "/organizations/7/saved?tab=completed" });
+
+    expect(list).toHaveBeenCalledWith("completed");
+    expect(document.body.textContent).toContain("Nothing completed yet.");
+  });
+
+  it("offers Mark complete for a saved message in its menu", async () => {
+    list.mockResolvedValue(listing([savedFor(12)]));
+    await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
+    expect(button("Mark complete")).toBeDefined();
+    await act(async () => button("Mark complete")!.click());
+    await settle();
+    expect(setCompleted).toHaveBeenCalledWith(12, true);
+  });
+
+  it("offers Move to In progress in a completed message's menu", async () => {
+    list.mockResolvedValue(listing([savedFor(12, { completed_at: new Date().toISOString() })]));
+    await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
+    expect(button("Mark complete")).toBeUndefined();
+    expect(button("Move to In progress")).toBeDefined();
+  });
+
+  it("offers no Mark complete for a message that isn't saved", async () => {
+    await render(<MessageContextMenu message={message()} currentUserId={1} />);
+    await openMoreMenu();
+    expect(button("Mark complete")).toBeUndefined();
   });
 });

@@ -17,6 +17,8 @@ import {
   PinOff,
   Bookmark,
   BookmarkMinus,
+  CircleCheck,
+  RotateCcw,
   AlarmClock,
   MailOpen,
   Forward,
@@ -140,6 +142,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
+  const isCompleted = savedMessages?.isCompleted(message.id) ?? false;
   const messageReminders = useMessageReminders();
   // The user's recent emoji, as on the phone's long-press sheet
   const quickReactions = useQuickReactions(TOOLBAR_QUICK_REACTIONS);
@@ -310,6 +313,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       icon: isSaved ? BookmarkMinus : Bookmark,
       onSelect: () => savedMessages.toggleSave(message),
     });
+    // Slack's Later: check a saved message off, or bring it back
+    if (isSaved) {
+      moreItems.push({
+        label: isCompleted ? "Move to In progress" : "Mark complete",
+        icon: isCompleted ? RotateCcw : CircleCheck,
+        onSelect: () => savedMessages.setCompleted(message, !isCompleted),
+      });
+    }
   }
   if (messageReminders && !message.deleted) {
     moreItems.push({

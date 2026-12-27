@@ -339,6 +339,8 @@ export interface SavedMessage {
   channel_id: number;
   thread_root_id: number | null;
   saved_at: string;
+  // Checked off on the Saved page's Completed tab; null while in progress
+  completed_at: string | null;
   channel: { id: number; name: string; kind: string };
   message: {
     id: number;

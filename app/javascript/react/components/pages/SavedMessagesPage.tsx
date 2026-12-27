@@ -1,7 +1,24 @@
-import React, { useEffect } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import { AlarmClock, Bookmark, BookmarkMinus } from "lucide-react";
-import { useSavedMessages } from "../../contexts/SavedMessagesContext";
+import React, { useEffect, useRef } from "react";
+import {
+  Link,
+  useParams,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import {
+  AlarmClock,
+  Bookmark,
+  BookmarkMinus,
+  CircleCheck,
+  Square,
+  SquareCheckBig,
+} from "lucide-react";
+import {
+  savedMessagesQueryKey,
+  useSavedMessages,
+} from "../../contexts/SavedMessagesContext";
+import { savedMessagesService } from "../../lib/services/savedMessages";
 import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
@@ -14,17 +31,56 @@ import { SavedMessage } from "../../types";
 const channelLabel = (channel: SavedMessage["channel"]) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
 
+type SavedTab = "in_progress" | "completed";
+
+// ?tab=completed, so Back from a completed message's channel returns to it
+const TAB_PARAM = "tab";
+
+const TABS: { tab: SavedTab; label: string; Icon: typeof Bookmark }[] = [
+  { tab: "in_progress", label: "In progress", Icon: Bookmark },
+  { tab: "completed", label: "Completed", Icon: CircleCheck },
+];
+
 /**
- * The messages the user saved for later, newest save first. Each
- * entry opens its message with its message link, in its thread for
- * a reply. Refetched on open; there are no live updates.
+ * In progress | Completed, as Slack's "Later" (PCORE-817). In progress:
+ * the messages the user saved for later, newest save first, each with a
+ * checkbox to mark it complete. Completed: the ones checked off, with the
+ * checkbox to move one back. Each entry opens its message with its message
+ * link, in its thread for a reply, and Unsave removes it from either tab.
+ * Refetched on open; there are no live updates.
  *
- * Above them, Reminders lists the pending "Remind me" reminders, soonest
- * first, each with Cancel.
+ * Above In progress, Reminders lists the pending "Remind me" reminders,
+ * soonest first, each with Cancel.
  */
 export const SavedMessagesPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: SavedTab =
+    searchParams.get(TAB_PARAM) === "completed" ? "completed" : "in_progress";
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectTab = (next: SavedTab) =>
+    setSearchParams(next === "in_progress" ? {} : { [TAB_PARAM]: next }, {
+      replace: true,
+    });
+  // Tabs in the WAI-ARIA way: one tab stop, the arrow keys, Home and End
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = TABS.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last ? 0 : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0 ? last : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    selectTab(TABS[next].tab);
+    tabRefs.current[next]?.focus();
+  };
   const saved = useSavedMessages();
   const refresh = saved?.refresh;
   const reminders = useMessageReminders();
@@ -38,8 +94,17 @@ export const SavedMessagesPage: React.FC = () => {
     refreshReminders?.();
   }, [refreshReminders]);
 
-  const entries = saved?.savedMessages ?? [];
-  const pendingReminders = reminders?.reminders ?? [];
+  // Under the context's key, so a save, unsave or completion refetches it
+  const { data, isLoading } = useQuery({
+    queryKey: [...savedMessagesQueryKey(organizationId ?? ""), tab],
+    queryFn: () => savedMessagesService.list(tab),
+    enabled: !!saved && !!organizationId,
+  });
+  const completedTab = tab === "completed";
+  const entries = (data?.saved_messages ?? []).filter(
+    (entry) => !!entry.completed_at === completedTab
+  );
+  const pendingReminders = completedTab ? [] : (reminders?.reminders ?? []);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -56,7 +121,46 @@ export const SavedMessagesPage: React.FC = () => {
         </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-gray-50">
+      <div
+        role="tablist"
+        aria-label="Saved messages in progress and completed"
+        className="flex items-center gap-1 px-2 md:px-4 border-b border-gray-200 bg-white shrink-0"
+      >
+        {TABS.map(({ tab: tabName, label, Icon }, index) => {
+          const selected = tab === tabName;
+          return (
+            <button
+              key={tabName}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
+              type="button"
+              role="tab"
+              id={`saved-tab-${tabName}`}
+              aria-selected={selected}
+              aria-controls={`saved-panel-${tabName}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(tabName)}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+              className={`flex items-center gap-1.5 px-3 min-h-11 md:min-h-9 text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t ${
+                selected
+                  ? "border-parletto-plum text-parletto-plum font-medium"
+                  : "border-transparent text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              <Icon className="w-4 h-4" aria-hidden />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`saved-panel-${tab}`}
+        aria-labelledby={`saved-tab-${tab}`}
+        className="flex-1 overflow-y-auto bg-gray-50"
+      >
         {pendingReminders.length > 0 && (
           <section aria-labelledby="reminders-heading">
             <h2
@@ -120,15 +224,39 @@ export const SavedMessagesPage: React.FC = () => {
             Saved
           </h2>
         )}
-        {!saved || saved.isLoading ? (
+        {!saved || isLoading ? (
           <LoadingSpinner text="Loading..." fullScreen />
         ) : entries.length > 0 ? (
-          <ul aria-label="Saved messages">
+          <ul
+            aria-label={
+              completedTab ? "Completed saved messages" : "Saved messages"
+            }
+          >
             {entries.map((entry) => (
               <li
                 key={entry.id}
                 className="flex items-start border-b border-gray-200 hover:bg-gray-100 transition-colors"
               >
+                <button
+                  type="button"
+                  onClick={() =>
+                    saved.setCompleted({ id: entry.message_id }, !completedTab)
+                  }
+                  className="ml-1 mt-3 md:ml-3 md:mt-4 shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+                  title={completedTab ? "Move to In progress" : "Mark complete"}
+                  aria-label={
+                    completedTab ? "Move to In progress" : "Mark complete"
+                  }
+                >
+                  {completedTab ? (
+                    <SquareCheckBig
+                      className="w-5 h-5 text-parletto-plum"
+                      aria-hidden
+                    />
+                  ) : (
+                    <Square className="w-5 h-5" aria-hidden />
+                  )}
+                </button>
                 <Link
                   // The saved route always has the organization
                   to={messagePath(
@@ -137,7 +265,7 @@ export const SavedMessagesPage: React.FC = () => {
                     entry.message_id,
                     entry.thread_root_id
                   )}
-                  className="flex-1 min-w-0 p-4"
+                  className="flex-1 min-w-0 py-4 pr-4 pl-1 md:pl-3"
                 >
                   <div className="flex items-center gap-2 mb-1 flex-wrap">
                     <strong className="text-gray-900 text-sm font-semibold">
@@ -152,7 +280,9 @@ export const SavedMessagesPage: React.FC = () => {
                     )}
                     <span className="text-gray-500 text-xs">·</span>
                     <span className="text-gray-500 text-xs">
-                      Saved {formatRelativeTime(entry.saved_at)}
+                      {entry.completed_at
+                        ? `Completed ${formatRelativeTime(entry.completed_at)}`
+                        : `Saved ${formatRelativeTime(entry.saved_at)}`}
                     </span>
                   </div>
                   <div className="text-gray-800 text-sm line-clamp-2 break-words">
@@ -171,13 +301,24 @@ export const SavedMessagesPage: React.FC = () => {
               </li>
             ))}
           </ul>
+        ) : completedTab ? (
+          <div className="flex-1 flex items-center justify-center p-8">
+            <div className="text-center max-w-lg">
+              <CircleCheck className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+              <p className="text-gray-600">
+                Nothing completed yet. Mark a saved message complete to find
+                it here.
+              </p>
+            </div>
+          </div>
         ) : (
           <div className="flex-1 flex items-center justify-center p-8">
             <div className="text-center max-w-lg">
               <Bookmark className="w-12 h-12 mx-auto mb-4 text-gray-300" />
               <p className="text-gray-600">
-                Nothing saved yet. Save a message from its menu to find it
-                here.
+                {saved.completedCount > 0
+                  ? "All done. Completed messages are under Completed."
+                  : "Nothing saved yet. Save a message from its menu to find it here."}
               </p>
             </div>
           </div>
