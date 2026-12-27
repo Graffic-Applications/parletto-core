@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Search: `has:file` and `has:image`, as in Slack. `has:file` finds messages with a file attached, `has:image` those with an image (a file whose type is image/*). They combine with `has:link`, `in:`, `from:`, `before:` and `after:`, and with each other. Each shows as its own removable chip, and both are listed (and tappable, 44px on a phone) under the empty search box. API, additive only: no new parameter; `GET /api/v1/messages/search` understands the two in `q`, and its `filters` gains `has_file` and `has_image` (false without them) ([docs](docs/bots-api.md#search-all-of-the-bots-channels)). No migration: an EXISTS through the existing unique indexes on rich texts and attachments, on SQLite and PostgreSQL. The apps need no new build. (PCORE-821)
+- Phone: edit a channel's topic from the channel header, as on a computer. Under the channel name, the topic (or "Set a topic") is now its own button. It opens the topic dialog full screen, with Save above the keyboard. The name still opens the channel details. The header keeps its one row at 360px: the name and the topic split its height between their tap areas. People who can't edit the topic (non-members, guests, private channels they don't own) still see it read-only under the name. DMs are unchanged. (PCORE-822)
 
 ## [0.1.32] - 2026-12-27
 
