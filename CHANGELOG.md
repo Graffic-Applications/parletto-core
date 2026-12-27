@@ -8,12 +8,20 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.33] - 2026-12-27
+
+Jump to date comes to channels and DMs: every day in the message list gets a date divider whose menu jumps to Today, Yesterday, Last week, Last month or any date you pick. Search understands `has:file` and `has:image`. Each channel gets Slack's "Show when people join or leave" switch, and on a phone you can edit a channel's topic straight from the channel header. Upgrading from v0.1.32 runs 1 migration, which adds `channels.join_leave_messages_enabled` (boolean, default true, not null), so every existing channel keeps posting join and leave lines. Back up first. The API changes are additive: `has_file` and `has_image` in search filters, `?around_date=` on channel messages, and `join_leave_messages_enabled` on channels and `PATCH /api/v1/channels/:id`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0132--v0133).
+
 ### Added
 
 - Search: `has:file` and `has:image`, as in Slack. `has:file` finds messages with a file attached, `has:image` those with an image (a file whose type is image/*). They combine with `has:link`, `in:`, `from:`, `before:` and `after:`, and with each other. Each shows as its own removable chip, and both are listed (and tappable, 44px on a phone) under the empty search box. API, additive only: no new parameter; `GET /api/v1/messages/search` understands the two in `q`, and its `filters` gains `has_file` and `has_image` (false without them) ([docs](docs/bots-api.md#search-all-of-the-bots-channels)). No migration: an EXISTS through the existing unique indexes on rich texts and attachments, on SQLite and PostgreSQL. The apps need no new build. (PCORE-821)
 - Phone: edit a channel's topic from the channel header, as on a computer. Under the channel name, the topic (or "Set a topic") is now its own button. It opens the topic dialog full screen, with Save above the keyboard. The name still opens the channel details. The header keeps its one row at 360px: the name and the topic split its height between their tap areas. People who can't edit the topic (non-members, guests, private channels they don't own) still see it read-only under the name. DMs are unchanged. (PCORE-822)
 - Jump to date in channels and DMs, as in Slack. The message list now has a date divider above the first message of each day ("Today", "Yesterday", "Monday, December 21st"), in your own time zone. Its label opens a menu: Most recent, Today, Yesterday, Last week, Last month and "Jump to a specific date…" (a date picker). Choosing one loads the history around the first message on or after that day and scrolls to it with the message-link highlight; a day after the newest message lands on the newest, one before the channel's first lands on the first, and "Jump to latest messages" goes back. On a phone the menu and the date picker fill the screen, with 44px taps. API, additive only: `GET /api/v1/channels/:id/messages?around_date=<ISO 8601 time>` returns the page around the first message at or after that time ([docs](docs/bots-api.md#read-messages)). No migration; the apps need no new build. (PCORE-823)
 - Channel details: "Show when people join or leave", Slack's per-channel join and leave toggle. Organization owners and the channel's creator can turn it off for a channel (General included). Then joining, being added to or leaving that channel posts no "Bo joined #design" or "Bo left #design" line. Renames, descriptions, removals, pins and archiving still post their lines, and the organization-wide setting in Settings → Details still turns them all off. It is on by default, so nothing changes until someone turns it off. Lines already posted stay. It is a switch in the channel details' About actions, a 44px tap on a phone, and the change is in the audit log. API, additive only: channels gain `join_leave_messages_enabled` (and the channel itself `can_set_join_leave_messages`), `PATCH /api/v1/channels/:id` takes it (a `403` for anyone else, bots included), and the `channel_updated` broadcast carries it ([docs](docs/bots-api.md#list-the-bots-channels)). Organization exports carry it, and importing an older export leaves it on. **One reversible migration** adds `channels.join_leave_messages_enabled` (boolean, default true, not null). It adds a column with a default and does no backfill, so it is quick. The apps need no new build. (PCORE-825)
+
+### Changed
+
+- `bin/upgrade-test` now checks that every channel comes out of the upgrade with join and leave lines on (`join_leave_messages_enabled` true in the database and in the channels API). `bin/upgrade-test all` also rehearses upgrading from v0.1.32, the latest release. Development tooling only; nothing changes in the app. No migration. (PCORE-830)
 
 ## [0.1.32] - 2026-12-27
 
@@ -1018,7 +1026,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.32...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.33...HEAD
+[0.1.33]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.32...v0.1.33
 [0.1.32]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.31...v0.1.32
 [0.1.31]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.30...v0.1.31
 [0.1.30]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.29...v0.1.30
