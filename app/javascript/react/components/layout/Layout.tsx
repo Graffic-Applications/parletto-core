@@ -617,13 +617,18 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           aria-label="Unreads only"
           title={unreadsOnly ? "Show all channels and DMs" : "Show only unreads"}
           data-unreads-only-toggle
-          className={`inline-flex items-center justify-center shrink-0 w-11 h-11 -mt-1.5 -ml-3 mr-1 md:w-8 md:h-8 md:mt-0 md:-ml-2 md:mr-2 rounded cursor-pointer transition-colors ${
-            unreadsOnly
-              ? "bg-parletto-plum/10 text-parletto-plum"
-              : "text-gray-400 hover:text-parletto-plum hover:bg-gray-50"
+          className={`group inline-flex items-center justify-center shrink-0 w-11 h-11 -mt-0.5 -ml-2 mr-1 md:w-8 md:h-8 md:mt-0 md:mr-2 cursor-pointer ${
+            unreadsOnly ? "text-parletto-plum" : "text-gray-400 hover:text-parletto-plum"
           }`}
         >
-          <ListFilter className="w-4 h-4" aria-hidden="true" />
+          {/* 44px hit area on a phone, around a box the search field's height */}
+          <span
+            className={`w-9 h-9 md:w-8 md:h-8 rounded flex items-center justify-center transition-colors ${
+              unreadsOnly ? "bg-parletto-plum/10" : "group-hover:bg-gray-50"
+            }`}
+          >
+            <ListFilter className="w-4 h-4" aria-hidden="true" />
+          </span>
         </button>
       </div>
     ) : undefined,
