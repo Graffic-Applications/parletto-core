@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import { contentReportsService } from "../../lib/services/contentReports";
@@ -71,8 +72,11 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
+        <form
+          onSubmit={handleSubmit}
+          className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>
@@ -83,7 +87,7 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-4">
+          <div className={`py-4 ${PHONE_DIALOG_BODY}`}>
             <label
               htmlFor="report-reason"
               className="block text-sm font-medium text-gray-700 mb-1"
@@ -110,16 +114,21 @@ export const ReportDialog: React.FC<ReportDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="max-sm:gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={sending}
+              className="max-md:h-11"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={sending}>
+            <Button
+              type="submit"
+              disabled={sending}
+              className="max-md:h-11"
+            >
               {sending ? "Sending…" : "Report"}
             </Button>
           </DialogFooter>

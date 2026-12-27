@@ -5,9 +5,12 @@ require "application_system_test_case"
 # keep the footer buttons on screen when the keyboard takes half of it.
 # The create-channel card stacks, with 44px taps. A 420px-tall viewport
 # stands in for the keyboard: the app shrinks to what it leaves.
-# PCORE-805 did the same for Forward message, Create a poll and Members.
+# PCORE-805 did the same for Forward message, Create a poll and Members,
+# PCORE-811 for Bookmark, Send feedback and Report, checked at 360x360: a
+# 667px phone with the keyboard up.
 class PhoneDialogsTest < ApplicationSystemTestCase
   KEYBOARD_UP_HEIGHT = 420
+  SHORT_PHONE_KEYBOARD_UP_HEIGHT = 360
 
   def setup
     @created_objects = []
@@ -121,13 +124,7 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Worth passing on"
 
-    long_press(*center_of("article[data-message-id='#{message.id}'] .prose"))
-    # Tap once the sheet has finished sliding up
-    sheet = find("[role='dialog'][aria-modal='true'][style*='translateY(0']", text: "Forward")
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet).zero?
-    end
-    tap(sheet.find("button", text: "Forward", exact_text: true))
+    sheet_action(message, "Forward")
 
     dialog = find("[role='dialog']", text: "Forward message")
     phone(360, KEYBOARD_UP_HEIGHT)
@@ -211,6 +208,80 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     end
   end
 
+  # PCORE-811: 386px tall at 360x420, 418 with the link error
+  test "on a short phone with the keyboard up Add a bookmark fills the screen, error and all" do
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    find("button", text: "phone-room", match: :first).click
+    within("[data-testid='channel-details']") { click_button "Add bookmark" }
+
+    dialog = find("[role='dialog']", text: "Add a bookmark")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      fill_in "Link", with: "javascript:alert(1)"
+      fill_in "Name", with: "Runbook"
+      click_button "Add"
+      assert_text "Enter a link that starts with http:// or https://"
+
+      assert_on_screen find("h2", text: "Add a bookmark")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Add")
+      fill_in "Link", with: "docs.example.com/runbook"
+      click_button "Add"
+    end
+    assert_no_selector "[role='dialog']", text: "Add a bookmark"
+    assert_equal "https://docs.example.com/runbook", ChannelBookmark.find_by!(channel: @channel).url
+  end
+
+  # PCORE-811: 415px tall at 360x420
+  test "on a short phone with the keyboard up Send feedback fills the screen and sends" do
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    log_in_as(@user)
+    visit user_settings_path
+    click_button "Send feedback"
+
+    dialog = find("[role='dialog']", text: "Send feedback")
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      fill_in "Feedback", with: "The bookmark dialog was cut off"
+      assert_on_screen find("h2", text: "Send feedback")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Send")
+      click_button "Send"
+    end
+    assert_text "Thanks, your feedback is in."
+    assert_no_selector "[role='dialog']", text: "Send feedback"
+  end
+
+  # PCORE-811: 391px tall at 360x420
+  test "on a short phone with the keyboard up Report message fills the screen and reports" do
+    message = Message.create!(user: @bea, channel: @channel, content: "<div>Something nasty</div>")
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Something nasty"
+    sheet_action(message, "Report message")
+
+    # Not the sheet, which also says Report message as it slides away
+    dialog = find("[role='dialog']", text: "Reason (optional)")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      fill_in "Reason (optional)", with: "Spam"
+      assert_on_screen find("h2", text: "Report message")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Report")
+      click_button "Report"
+    end
+    assert_text "Thanks. The organization's admins will review it."
+    assert_equal "Spam", ContentReport.find_by!(message: message).reason
+  end
+
   test "on a computer Create a poll and Forward message stay centered dialogs" do
     message = Message.create!(user: @bea, channel: @channel, content: "<div>Desktop words</div>")
     log_in_as(@user)
@@ -255,8 +326,8 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     user
   end
 
-  def assert_fills_screen(dialog, width)
-    assert_equal({ "left" => 0, "top" => 0, "width" => width, "height" => KEYBOARD_UP_HEIGHT },
+  def assert_fills_screen(dialog, width, height = KEYBOARD_UP_HEIGHT)
+    assert_equal({ "left" => 0, "top" => 0, "width" => width, "height" => height },
       rect(dialog).slice("left", "top", "width", "height").transform_values(&:round))
   end
 
@@ -286,6 +357,20 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     touch("touchStart", x, y)
     sleep 0.7 # past useLongPress's 500ms
     touch("touchEnd", x, y)
+  end
+
+  # Long-presses the message and taps the action in the sheet once it has
+  # finished sliding up
+  def sheet_action(message, label)
+    long_press(*center_of("article[data-message-id='#{message.id}'] .prose"))
+    sheet = find("[role='dialog'][aria-modal='true'][style*='translateY(0']", text: label)
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet).zero?
+    end
+    button = sheet.find("button", text: label, exact_text: true)
+    # Report message is below the sheet's fold
+    page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", button)
+    tap(button)
   end
 
   # A mouse click right after a long press is swallowed
