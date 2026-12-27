@@ -29,8 +29,12 @@ class SavedMessagesApiTest < ActionDispatch::IntegrationTest
     delete "/api/v1/messages/#{message.id}/save", as: :json
   end
 
-  def list
-    get "/api/v1/saved_messages", as: :json
+  def list(status: nil)
+    get "/api/v1/saved_messages", params: status ? { status: status } : {}, as: :json
+  end
+
+  def complete(message, completed = true)
+    patch "/api/v1/messages/#{message.id}/save", params: { completed: completed }, as: :json
   end
 
   test "a member saves a message, privately, with the channel it is in" do
@@ -155,5 +159,82 @@ class SavedMessagesApiTest < ActionDispatch::IntegrationTest
     delete session_path
     list
     assert_response :unauthorized
+  end
+
+  test "marking a save completed moves it from in progress to completed, and back" do
+    done = send_message("Done soon")
+    pending = send_message("Still to do")
+    SavedMessage.create!(user: @user, message: done, created_at: 1.hour.ago)
+    SavedMessage.create!(user: @user, message: pending)
+
+    complete(done)
+
+    assert_response :success
+    body = response.parsed_body["saved_message"]
+    assert_equal done.id, body["message_id"]
+    assert_not_nil body["completed_at"]
+
+    list(status: "in_progress")
+    assert_equal [ pending.id ], response.parsed_body["saved_messages"].map { |e| e["message_id"] }
+    list(status: "completed")
+    assert_equal [ done.id ], response.parsed_body["saved_messages"].map { |e| e["message_id"] }
+
+    # Without a status, every save as before, plus which are completed
+    list
+    assert_equal [ pending.id, done.id ], response.parsed_body["saved_messages"].map { |e| e["message_id"] }
+    assert_equal [ nil, body["completed_at"] ], response.parsed_body["saved_messages"].map { |e| e["completed_at"] }
+    assert_equal [ done.id, pending.id ].sort, response.parsed_body["message_ids"].sort
+    assert_equal [ done.id ], response.parsed_body["completed_message_ids"]
+
+    complete(done, false)
+
+    assert_response :success
+    assert_nil response.parsed_body.dig("saved_message", "completed_at")
+    list(status: "completed")
+    assert_empty response.parsed_body["saved_messages"]
+    assert_empty response.parsed_body["completed_message_ids"]
+    list(status: "in_progress")
+    assert_equal [ pending.id, done.id ], response.parsed_body["saved_messages"].map { |e| e["message_id"] }
+  end
+
+  test "unsaving a completed save removes it" do
+    message = send_message("Done and gone")
+    SavedMessage.create!(user: @user, message: message, completed_at: Time.current)
+
+    unsave(message)
+
+    assert_response :success
+    assert_not SavedMessage.exists?(user: @user, message: message)
+    list(status: "completed")
+    assert_empty response.parsed_body["saved_messages"]
+  end
+
+  test "completing a message that isn't saved is a 404, and another user's save is untouched" do
+    message = send_message("Theirs")
+    theirs = SavedMessage.create!(user: @other, message: message)
+
+    complete(message)
+
+    assert_response :not_found
+    assert_nil theirs.reload.completed_at
+  end
+
+  test "completing without saying completed is a 422" do
+    message = send_message("Say what")
+    SavedMessage.create!(user: @user, message: message)
+
+    patch "/api/v1/messages/#{message.id}/save", params: {}, as: :json
+
+    assert_response :unprocessable_content
+    assert_nil SavedMessage.sole.completed_at
+  end
+
+  test "an unknown status lists every save" do
+    message = send_message("Anything")
+    SavedMessage.create!(user: @user, message: message, completed_at: Time.current)
+
+    list(status: "bogus")
+
+    assert_equal [ message.id ], response.parsed_body["saved_messages"].map { |e| e["message_id"] }
   end
 end

@@ -288,6 +288,7 @@ Rails.application.routes.draw do
       # Saved messages, private to the current user
       get "saved_messages", to: "saved_messages#index"
       post "messages/:message_id/save", to: "saved_messages#create", as: :save_message
+      patch "messages/:message_id/save", to: "saved_messages#update"
       delete "messages/:message_id/save", to: "saved_messages#destroy"
       # "Remind me about this", private to the current user
       resources :message_reminders, only: [ :index, :destroy ]

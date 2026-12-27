@@ -182,10 +182,10 @@ class UserDataExport
   # the message text
   def saved_messages_data(channels, labels)
     @user.saved_messages.joins(:message).merge(readable_messages(channels))
-      .order(:created_at, :id).pluck(:message_id, "messages.channel_id", "messages.thread_root_id", :created_at)
-      .map do |message_id, channel_id, thread_root_id, saved_at|
+      .order(:created_at, :id).pluck(:message_id, "messages.channel_id", "messages.thread_root_id", :created_at, :completed_at)
+      .map do |message_id, channel_id, thread_root_id, saved_at, completed_at|
         { message_id: message_id, channel_id: channel_id, channel_name: labels[channel_id],
-          thread_parent_id: thread_root_id, saved_at: saved_at }
+          thread_parent_id: thread_root_id, saved_at: saved_at, completed_at: completed_at }
       end
   end
 

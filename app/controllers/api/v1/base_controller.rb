@@ -86,8 +86,9 @@ module Api
         # scheduled messages only, and send_now posts one at once
         "api/v1/scheduled_messages" => %w[index create update destroy send_now],
         # Saved messages in channels and DMs the bot is in, its
-        # own and private to it, as a member's Saved list
-        "api/v1/saved_messages" => %w[index create destroy],
+        # own and private to it, as a member's Saved list; update marks
+        # one completed or back in progress
+        "api/v1/saved_messages" => %w[index create update destroy],
         # "Remind me" on messages in channels and DMs the bot is
         # in, its own reminders only; a fired one comes back in bot_events
         "api/v1/message_reminders" => %w[index create destroy],
@@ -173,7 +174,7 @@ module Api
         "api/v1/organizations" => %w[mark_all_read],
         "api/v1/pins" => %w[create destroy],
         "api/v1/polls" => %w[create vote],
-        "api/v1/saved_messages" => %w[create destroy],
+        "api/v1/saved_messages" => %w[create update destroy],
         "api/v1/scheduled_messages" => %w[create update destroy send_now],
         "api/v1/sidebar_sections" => %w[create update destroy]
       }.freeze
