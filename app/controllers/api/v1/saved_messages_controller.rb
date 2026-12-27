@@ -4,7 +4,8 @@ module Api
     # A message can be saved by a member of its channel in the current
     # organization; everyone else gets a 404, as for pins. Saving and unsaving
     # are idempotent. The list only shows messages in channels the user is
-    # still a member of.
+    # still a member of. A save is marked completed or back in progress with
+    # PATCH (PCORE-817); ?status= narrows the list to either.
     class SavedMessagesController < BaseController
       include ChannelSummaries
 
@@ -13,20 +14,29 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_message, only: [ :create, :destroy ]
+      before_action :set_message, only: [ :create, :update, :destroy ]
 
       # Newest save first, up to LIST_LIMIT, with the ids of every saved
-      # message so menus and the sidebar count know what is saved
+      # message so menus and the sidebar count know what is saved, and of
+      # the completed ones. ?status=in_progress or completed lists only
+      # those; without it, every save as before.
       def index
         saved = visible_saved_messages
-        entries = saved.newest_first.limit(LIST_LIMIT)
+        listed =
+          case params[:status]
+          when "in_progress" then saved.in_progress
+          when "completed" then saved.completed
+          else saved
+          end
+        entries = listed.newest_first.limit(LIST_LIMIT)
           .includes(message: [ :user, :channel ]).to_a
         preload_summary_members(entries.map { |entry| entry.message.channel })
 
         render json: {
           success: true,
           saved_messages: entries.map { |entry| entry.as_client_json(channel: channel_summary(entry.message.channel)) },
-          message_ids: saved.pluck(:message_id)
+          message_ids: saved.pluck(:message_id),
+          completed_message_ids: saved.completed.pluck(:message_id)
         }
       end
 
@@ -37,6 +47,19 @@ module Api
       rescue ActiveRecord::RecordNotUnique
         # The same save from another tab at the same moment
         saved = current_user.saved_messages.find_by!(message: @message)
+        render json: { success: true, saved_message: saved.as_client_json(channel: channel_summary(@message.channel)) }
+      end
+
+      # PATCH /messages/:message_id/save { completed: true | false }
+      # Marks the save completed or moves it back to in progress. A message
+      # that isn't saved is a 404, and a missing completed a 422.
+      def update
+        saved = current_user.saved_messages.find_by!(message: @message)
+        if params[:completed].nil? || params[:completed] == ""
+          return render json: { success: false, errors: [ "completed must be true or false" ] }, status: :unprocessable_entity
+        end
+
+        saved.mark_completed!(ActiveModel::Type::Boolean.new.cast(params[:completed]))
         render json: { success: true, saved_message: saved.as_client_json(channel: channel_summary(@message.channel)) }
       end
 

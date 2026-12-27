@@ -59,4 +59,66 @@ class SavedMessagesSystemTest < ApplicationSystemTestCase
     assert_text "Nothing saved yet. Save a message from its menu to find it here."
     assert_not SavedMessage.exists?(user: @user)
   end
+
+  # Slack's Later (PCORE-817): check a saved message off, find it under
+  # Completed, move it back, and unsave it from either tab
+  test "marks a saved message complete, moves it back, and unsaves from either tab" do
+    done = @messages[10]
+    kept = @messages[20]
+    SavedMessage.create!(user: @user, message: done, created_at: 1.hour.ago)
+    SavedMessage.create!(user: @user, message: kept)
+
+    visit organization_organization_saved_messages_path(@organization)
+    assert_selector "[role='tab'][aria-selected='true']", text: "In progress"
+    saved_link_selector = "nav a[href='#{organization_organization_saved_messages_path(@organization)}']"
+    # The count is In progress only
+    assert_selector saved_link_selector, text: /\ASaved\s*2/
+
+    # The list re-renders after each change, so each row is found afresh
+    in_progress = "[aria-label='Saved messages'] li"
+    completed = "[aria-label='Completed saved messages'] li"
+    find(in_progress, text: "History line 10").find("button[aria-label='Mark complete']").click
+    assert_no_selector in_progress, text: "History line 10"
+    assert_selector in_progress, text: "History line 20"
+    assert_selector saved_link_selector, text: /\ASaved\s*1/
+    assert_not_nil done.saved_messages.sole.reload.completed_at
+
+    find("[role='tab']", text: "Completed").click
+    assert_current_path organization_organization_saved_messages_path(@organization, tab: "completed")
+    assert_selector completed, count: 1
+    assert_match(/Completed/, find(completed, text: "History line 10").text)
+    find(completed, text: "History line 10").find("button[aria-label='Move to In progress']").click
+    assert_text "Nothing completed yet."
+    assert_nil done.saved_messages.sole.reload.completed_at
+
+    find("[role='tab']", text: "In progress").click
+    assert_selector in_progress, text: "History line 10"
+    # Unsave from In progress
+    find(in_progress, text: "History line 20").find("button[aria-label='Unsave message']").click
+    assert_no_selector in_progress, text: "History line 20"
+    find(in_progress, text: "History line 10").find("button[aria-label='Mark complete']").click
+    assert_no_selector in_progress, text: "History line 10"
+
+    # Unsave from Completed
+    find("[role='tab']", text: "Completed").click
+    find(completed, text: "History line 10").find("button[aria-label='Unsave message']").click
+    assert_text "Nothing completed yet."
+    assert_not SavedMessage.exists?(user: @user)
+    find("[role='tab']", text: "In progress").click
+    assert_text "Nothing saved yet. Save a message from its menu to find it here."
+  end
+
+  test "marks a saved message complete from its menu" do
+    SavedMessage.create!(user: @user, message: @messages.last)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    latest = find("#messages [data-message-id='#{@messages.last.id}']")
+    choose_message_action(latest, "Mark complete")
+
+    find("nav a[href='#{organization_organization_saved_messages_path(@organization)}']").click
+    assert_text "All done. Completed messages are under Completed."
+    find("[role='tab']", text: "Completed").click
+    within("[aria-label='Completed saved messages']") { assert_text "History line 59" }
+  end
 end
