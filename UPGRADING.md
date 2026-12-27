@@ -846,3 +846,33 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 Rolling back to v0.1.29 needs no restore: v0.1.29 has the same schema and stores nothing it doesn't know.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.30 → v0.1.31
+
+This also applies to an upgrade to `main` from v0.1.30. It has 1 new migration, applied on the first boot. `db/migrate/20261226120000_add_thread_root_to_scheduled_messages.rb` adds two columns to `scheduled_messages` for Send later in threads: a nullable, indexed `thread_root_id` (foreign key to `messages`, so deleting a thread's first message for good also deletes its scheduled replies) and an `also_in_channel` boolean (default false, not null). There is no backfill: every message already scheduled keeps a null `thread_root_id`, stays pending and still posts in its channel at its time, so it rewrites no data and the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work.
+
+Because it migrates the database, take a backup with `bin/backup` before you start it, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.31 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddThreadRootToScheduledMessages: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.31
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Send later in threads:** the thread composer has Send later, and a thread lists its own scheduled replies. For API clients, `POST /api/v1/channels/:id/scheduled_messages` accepts `thread_root_id` and `also_in_channel`, `GET` on the same path accepts `?thread_root_id=`, and scheduled message JSON gains `thread_root_id` and `also_in_channel`. All of it is additive.
+- **Scheduled tab on the Drafts page:** it lists every message you scheduled in the organization. It reads the new `GET /api/v1/scheduled_messages` (your own pending ones in the current organization), which bots can call too. It is a new endpoint; nothing was removed or changed.
+- **Phone layout:** Forward message, Create a poll, Members, Add a bookmark, Send feedback and Report fill the screen on a phone. The computer layout is unchanged.
+
+Rolling back to v0.1.30 afterwards needs no restore: v0.1.30 ignores the two columns. But v0.1.30 doesn't know about thread replies, so it would post a scheduled reply that is still pending in the channel as an ordinary message when its time comes. Before rolling back, send or cancel pending scheduled thread replies (Drafts → Scheduled, "in thread").
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

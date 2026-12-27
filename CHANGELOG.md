@@ -8,10 +8,18 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-27
+
+Send later in threads, as in Slack: the thread composer schedules a reply (with "Also send to #channel"), and the thread lists its own scheduled replies. The Drafts page gains a Scheduled tab listing every message you scheduled in the organization, backed by a new `GET /api/v1/scheduled_messages` that bots can call too. On a phone, Forward message, Create a poll, Members, Add a bookmark, Send feedback and Report now fill the screen with their buttons above the on-screen keyboard, and Add People no longer suggests someone you have already picked. Upgrading from v0.1.30 runs 1 migration, which adds two columns to `scheduled_messages` and rewrites no data; back up first. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0130--v0131).
+
 ### Added
 
 - Send later in a thread, as in Slack. The thread composer has the Send later button beside send (on a phone, a long press on send opens it too), and a scheduled reply keeps its "Also send to #channel". At its time it posts in the thread exactly like a reply sent then: the same unread counts, notifications and channel copy. The thread shows its own "N scheduled messages" notice to edit, send now or cancel them; the channel's notice counts only messages scheduled in the channel. If the thread's first message is deleted before then, the reply is cancelled unsent. Bots schedule a thread reply with `thread_root_id` (and `also_in_channel`) on `POST /api/v1/channels/:id/scheduled_messages`, and list a thread's with `?thread_root_id=` ([docs](docs/bots-api.md#schedule-a-message)). **One reversible migration** adds a nullable, indexed `scheduled_messages.thread_root_id` (foreign key to `messages`) and an `also_in_channel` boolean (default false); no backfill, so it is quick. The apps need no new build. (PCORE-804)
 - A Scheduled tab on the Drafts page, like Slack's "Drafts & sent": Drafts | Scheduled tabs, and Scheduled lists every message you scheduled with Send later in the organization's channels, DMs and threads, soonest first. Each row names the channel or DM (and "in thread" for a reply), shows an excerpt and the send time, and opens its channel or thread; Edit, Send now and Cancel work as in a channel's scheduled list. It fits a phone with 44px taps. The list comes from a new `GET /api/v1/scheduled_messages` (your own pending ones in the current organization), which bots can call too ([docs](docs/bots-api.md#schedule-a-message)). No migration; the apps need no new build. (PCORE-810)
+
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.30, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
 
 ### Fixed
 
@@ -982,7 +990,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.30...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.31...HEAD
+[0.1.31]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.30...v0.1.31
 [0.1.30]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.27...v0.1.28
