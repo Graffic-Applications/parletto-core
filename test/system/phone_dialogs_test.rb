@@ -7,7 +7,8 @@ require "application_system_test_case"
 # stands in for the keyboard: the app shrinks to what it leaves.
 # PCORE-805 did the same for Forward message, Create a poll and Members,
 # PCORE-811 for Bookmark, Send feedback and Report, checked at 360x360: a
-# 667px phone with the keyboard up.
+# 667px phone with the keyboard up. PCORE-813: Edit history, the sidebar's
+# section dialogs and the Scheduled tab's Edit.
 class PhoneDialogsTest < ApplicationSystemTestCase
   KEYBOARD_UP_HEIGHT = 420
   SHORT_PHONE_KEYBOARD_UP_HEIGHT = 360
@@ -282,6 +283,126 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     assert_equal "Spam", ContentReport.find_by!(message: message).reason
   end
 
+  # PCORE-813: six versions ran 400px past the bottom of the dialog and
+  # couldn't be scrolled to
+  test "on a short phone Edit history fills the screen and its versions scroll" do
+    message = Message.create!(user: @bea, channel: @channel, edited_at: Time.current,
+                              content: "<div>Latest words, edited one more time</div>")
+    6.times do |n|
+      MessageEdit.create!(message: message, edited_at: (n + 1).minutes.ago,
+                          content: "<div>Earlier words number #{n}, before another edit came along</div>")
+    end
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Latest words"
+    sheet_action(message, "View edit history")
+
+    dialog = find("[role='dialog']", text: "Original Version")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      assert_on_screen find("h2", text: "Edit History")
+      assert_tappable_on_screen find_button("Close")
+      original = find("span", text: "Original Version")
+      page.execute_script("arguments[0].scrollIntoView({ block: 'end' })", original)
+      assert_on_screen original
+      assert_on_screen find("h2", text: "Edit History")
+      click_button "Close"
+    end
+    assert_no_selector "[role='dialog']", text: "Edit History"
+  end
+
+  # PCORE-813: it fit, but Cancel and Create were 40px, and only a
+  # full-screen dialog follows the iOS keyboard (--keyboard-inset)
+  test "on a short phone with the keyboard up New section fills the screen and creates it" do
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_root_path(@organization)
+    settled_center(sidebar_row(@channel))
+    find("button[aria-label='Channel options']").click
+    within("[data-sidebar-row-menu]") { click_button "New section" }
+
+    dialog = find("[role='dialog']", text: "Section name")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      fill_in "Section name", with: "Projects"
+      assert_on_screen find("h2", text: "New section")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Create")
+      click_button "Create"
+    end
+    assert_no_selector "[role='dialog']"
+    assert_equal [ "Projects" ], @user.sidebar_sections.pluck(:name)
+  end
+
+  # PCORE-813: with six sections the whole dialog scrolled and Create and
+  # move sat 110px under the fold
+  test "on a short phone with the keyboard up Move to section keeps the new section field on screen" do
+    %w[Alpha Beta Gamma Delta Epsilon Zeta].each do |name|
+      SidebarSection.create!(user: @user, organization: @organization, name: name)
+    end
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_root_path(@organization)
+    row = sidebar_row(@channel)
+    settled_center(row)
+    page.execute_script("arguments[0].scrollIntoView({ block: 'center' })", row)
+    long_press(*settled_center(row))
+    sheet = find("[data-channel-actions][style*='translateY(0']")
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet).zero?
+    end
+    tap(sheet.find("button", text: "Move to section..."))
+
+    dialog = find("[role='dialog']", text: "Move phone-room to a section")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      fill_in "Or a new section", with: "Later"
+      assert_on_screen find("h2", text: "Move phone-room to a section")
+      assert_tappable_on_screen find_button("Close")
+      assert_on_screen find_field("Or a new section")
+      assert_tappable_on_screen find_button("Create and move")
+      list = find("ul[aria-label='Your sections']")
+      assert_operator page.evaluate_script("arguments[0].scrollHeight - arguments[0].clientHeight", list), :>, 0
+      click_button "Create and move"
+    end
+    assert_no_selector "[role='dialog']"
+    section = @user.sidebar_sections.find_by!(name: "Later")
+    assert_eventually { assert_equal section.id, ChannelMembership.find_by!(user: @user, channel: @channel).sidebar_section_id }
+  end
+
+  # PCORE-813: with a six-line message Save sat under the fold
+  test "on a short phone the Scheduled tab's Edit fills the screen and saves" do
+    content = (1..6).map { |n| "Line #{n} of a longer scheduled note" }.join("<br>")
+    scheduled = ScheduledMessage.create!(user: @user, channel: @channel, send_at: 2.hours.from_now,
+                                         content: "<div>#{content}</div>")
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_drafts_path(@organization)
+    find("[role='tab']", text: "Scheduled").click
+    click_button "Edit"
+
+    dialog = find("[role='dialog']", text: "Edit scheduled message")
+    phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
+    within(dialog) do
+      editor = find("trix-editor[aria-label='Edit scheduled message']")
+      editor.click
+      editor.send_keys([ :control, :end ], " and more")
+      assert_on_screen find("h2", text: "Edit scheduled message")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Back")
+      assert_tappable_on_screen find_button("Save")
+      click_button "Save"
+    end
+    assert_no_selector "[role='dialog']"
+    assert_eventually { assert_includes scheduled.reload.content.to_s, "and more" }
+  end
+
   test "on a computer Create a poll and Forward message stay centered dialogs" do
     message = Message.create!(user: @bea, channel: @channel, content: "<div>Desktop words</div>")
     log_in_as(@user)
@@ -297,6 +418,30 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     choose_message_action(find("#messages [data-message-id='#{message.id}']"), "Forward")
     assert_centered find("[role='dialog']", text: "Forward message")
     assert_operator rect(find_button("Forward", disabled: true))["height"], :<, 44
+  end
+
+  # Edit history's versions scroll inside the box on a computer too
+  test "on a computer Edit history stays a centered dialog and its versions scroll" do
+    message = Message.create!(user: @bea, channel: @channel, edited_at: Time.current, content: "<div>Desk words</div>")
+    12.times do |n|
+      MessageEdit.create!(message: message, edited_at: (n + 1).minutes.ago, content: "<div>Desk words #{n}</div>")
+    end
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    choose_message_action(find("#messages [data-message-id='#{message.id}']"), "View edit history")
+
+    dialog = find("[role='dialog']", text: "Original Version")
+    box = rect(dialog)
+    assert_operator box["left"], :>, 0
+    assert_operator box["top"], :>, 0
+    assert_operator box["bottom"], :<, page.evaluate_script("innerHeight")
+    within(dialog) do
+      original = find("span", text: "Original Version")
+      page.execute_script("arguments[0].scrollIntoView({ block: 'end' })", original)
+      assert_operator rect(original)["bottom"], :<=, rect(dialog)["bottom"]
+      assert_operator rect(find("h2", text: "Edit History"))["top"], :>=, rect(dialog)["top"]
+    end
   end
 
   test "on a computer the user group dialog stays a centered dialog" do
@@ -380,6 +525,36 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     y = box["top"] + box["height"] / 2
     touch("touchStart", x, y)
     touch("touchEnd", x, y)
+  end
+
+  def sidebar_row(channel)
+    find("nav a[href='#{organization_organization_channel_path(@organization, channel)}']")
+  end
+
+  # Sidebar rows move down as the rows above them load (PCORE-787)
+  def settled_center(element)
+    previous = nil
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      loop do
+        box = rect(element)
+        current = [ box["left"] + box["width"] / 2, box["top"] + box["height"] / 2 ]
+        return current if current == previous
+        previous = current
+        sleep 0.2
+      end
+    end
+  end
+
+  # The sidebar saves a move in the background
+  def assert_eventually
+    deadline = Process.clock_gettime(Process::CLOCK_MONOTONIC) + Capybara.default_max_wait_time
+    begin
+      yield
+    rescue Minitest::Assertion
+      raise if Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
+      sleep 0.1
+      retry
+    end
   end
 
   def rect(element)

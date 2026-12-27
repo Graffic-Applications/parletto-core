@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button, Input } from "../ui";
 import { CustomSidebarSection } from "../../types";
@@ -51,15 +52,18 @@ export const SectionNameDialog: React.FC<SectionNameDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             Only you see your sections.
           </DialogDescription>
         </DialogHeader>
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-          <div className="flex flex-col gap-1">
+        <form
+          className="flex flex-col gap-4 max-md:flex-1 max-md:min-h-0"
+          onSubmit={handleSubmit}
+        >
+          <div className={`flex flex-col gap-1 ${PHONE_DIALOG_BODY}`}>
             <label
               htmlFor="sidebar_section_name"
               className="text-sm font-medium text-gray-700"
@@ -75,11 +79,20 @@ export const SectionNameDialog: React.FC<SectionNameDialogProps> = ({
               autoFocus
             />
           </div>
-          <DialogFooter className="flex justify-end gap-3 sm:justify-end">
-            <Button type="button" variant="outline" onClick={onClose}>
+          <DialogFooter className="flex justify-end gap-3 max-sm:gap-2 sm:justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onClose}
+              className="max-md:h-11"
+            >
               Cancel
             </Button>
-            <Button type="submit" disabled={!name.trim() || submitting}>
+            <Button
+              type="submit"
+              disabled={!name.trim() || submitting}
+              className="max-md:h-11"
+            >
               {confirmText}
             </Button>
           </DialogFooter>
@@ -125,15 +138,23 @@ export const MoveToSectionDialog: React.FC<MoveToSectionDialogProps> = ({
 
   return (
     <Dialog open={!!channel} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogContent
+        className="sm:max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto max-md:max-h-none max-md:overflow-y-visible"
+        fullScreenOnPhone
+      >
         <DialogHeader>
           <DialogTitle>Move {channel?.name} to a section</DialogTitle>
           <DialogDescription>
             Only you see your sections.
           </DialogDescription>
         </DialogHeader>
+        {/* On a phone the sections scroll and the new section field stays
+            at the bottom, above the keyboard */}
         {sections.length > 0 && (
-          <ul className="flex flex-col gap-1" aria-label="Your sections">
+          <ul
+            className={`flex flex-col gap-1 ${PHONE_DIALOG_BODY}`}
+            aria-label="Your sections"
+          >
             {sections.map((section) => {
               const current = section.id === channel?.sidebar_section_id;
               return (
@@ -177,7 +198,11 @@ export const MoveToSectionDialog: React.FC<MoveToSectionDialogProps> = ({
               onChange={(e) => setName(e.target.value)}
               autoFocus={sections.length === 0}
             />
-            <Button type="submit" disabled={!name.trim() || submitting}>
+            <Button
+              type="submit"
+              disabled={!name.trim() || submitting}
+              className="max-md:h-11 max-md:shrink-0"
+            >
               Create and move
             </Button>
           </div>
