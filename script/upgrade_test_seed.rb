@@ -156,8 +156,9 @@ if defined?(ChannelBookmark) && has_table.call("channel_bookmarks")
   ChannelBookmark.create!(channel: town_square, created_by: olive, title: "Upgrade notes", url: "https://example.com/upgrade")
   features << "bookmarks"
 end
+saved = nil
 if defined?(SavedMessage) && has_table.call("saved_messages")
-  SavedMessage.create!(user: alice, message: root)
+  saved = SavedMessage.create!(user: alice, message: root)
   features << "saved_messages"
 end
 # A pending invitation: whether its email went out is recorded from v0.1.3
@@ -212,6 +213,7 @@ manifest = {
     { id: record.id, content: record.content.to_s, send_at: record.send_at.iso8601(6),
       thread_root_id: record.try(:thread_root_id), also_in_channel: record.try(:also_in_channel) || false }
   end,
+  saved_message: saved && { id: saved.id, user_id: saved.user_id, message_id: saved.message_id },
   migrations: connection.select_values("SELECT version FROM schema_migrations").map(&:to_s).sort,
   counts: counts
 }

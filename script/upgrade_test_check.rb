@@ -147,6 +147,19 @@ check "pending scheduled messages kept" do
   "#{scheduled.size} (#{scheduled.count { |seeded| seeded["thread_root_id"] }} in a thread)"
 end
 
+saved_message = manifest["saved_message"]
+check "saved message kept, in progress" do
+  next "not in the old release" unless saved_message
+
+  record = SavedMessage.find_by(id: saved_message["id"])
+  expect!(record, "saved message #{saved_message["id"]} is gone")
+  expect!(record.user_id == saved_message["user_id"] && record.message_id == saved_message["message_id"],
+    "#{record.id} is user #{record.user_id}, message #{record.message_id}")
+  # Saves from before v0.1.32 (PCORE-817) have no completed_at and stay in progress
+  expect!(record.completed_at.nil?, "#{record.id}'s completed_at is #{record.completed_at.inspect}") if record.has_attribute?(:completed_at)
+  nil
+end
+
 check "no pending migrations (parletto:doctor)" do
   output = `bin/rails parletto:doctor 2>&1`
   line = output.lines.find { |l| l.include?("Migrations") }
@@ -278,6 +291,20 @@ check "API lists the scheduled messages (Drafts page's Scheduled tab)" do
       "#{seeded["id"]} has thread_root_id #{json["thread_root_id"].inspect}, also_in_channel #{json["also_in_channel"].inspect}")
   end
   "#{listed.size} listed"
+end
+
+check "API lists the saved message as in progress (Saved page)" do
+  next "not in the old release" unless saved_message
+
+  message_id = saved_message["message_id"]
+  body = alice.json("/api/v1/saved_messages?status=in_progress")
+  json = body.fetch("saved_messages").find { |s| s["id"] == saved_message["id"] }
+  expect!(json && json["message_id"] == message_id, "saved message #{saved_message["id"]} is not in #{body["saved_messages"].map { |s| s["id"] }}")
+  expect!(json["completed_at"].nil?, "its completed_at is #{json["completed_at"].inspect}")
+  expect!(body.fetch("message_ids").include?(message_id), "message_ids #{body["message_ids"]} lack #{message_id}")
+  completed = alice.json("/api/v1/saved_messages?status=completed").fetch("saved_messages").map { |s| s["id"] }
+  expect!(completed.empty?, "Completed lists #{completed}")
+  nil
 end
 
 manifest.fetch("files").each do |file|

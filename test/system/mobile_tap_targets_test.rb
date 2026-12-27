@@ -1,7 +1,8 @@
 require "application_system_test_case"
 
-# On a phone the channel header (its name, which opens the channel details,
-# and Search), thread header, "1 reply" row
+# On a phone the channel header (its Back and Search; the name, which opens
+# the channel details, and the topic under it split the row between them),
+# thread header, "1 reply" row
 # and composer toolbar controls each give a finger at least a 44x44px target,
 # and the composer still fits the screen. So do the channel details'
 # Close and tabs, the search Clear and the composer's Remove attachment,
@@ -54,7 +55,6 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     assert_tap_targets(
       "button[aria-label='Back to channels']",
       "main button[aria-label='Search']",
-      "button[data-channel-details]",
       "form trix-toolbar .trix-button-row .trix-button",
       "form button[aria-label='Send message']",
       "form button[aria-label='Create poll']",
@@ -62,6 +62,7 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     )
     assert_tap_targets("button[data-thread-replies]")
     assert_operator page.evaluate_script("document.documentElement.scrollWidth"), :<=, WIDTH
+    assert_name_and_topic_split_header
   end
 
   test "thread header back button is 44px on a 390px phone" do
@@ -428,6 +429,30 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
       })()
     JS
     assert_equal [ true ] * 4, hits, "#{selector} corners miss #{target || 'the element'}"
+  end
+
+  # With a topic the member can edit, the channel name and the topic stack in
+  # the header's one row (PCORE-822): there is no room for two 44px targets,
+  # so their tap areas split the whole header height, the name's above the
+  # topic's, with no gap between them.
+  def assert_name_and_topic_split_header
+    hits = page.evaluate_script(<<~JS)
+      (() => {
+        const name = document.querySelector("button[data-channel-details]");
+        const topic = document.querySelector("button[data-testid='channel-topic']");
+        const header = name.closest("div.border-b").getBoundingClientRect();
+        const x = topic.getBoundingClientRect().left + 30;
+        const hits = [];
+        for (let y = Math.ceil(header.top); y < header.bottom - 1; y++) {
+          const el = document.elementFromPoint(x, y);
+          hits.push(name.contains(el) ? "name" : topic.contains(el) ? "topic" : "other");
+        }
+        return hits;
+      })()
+    JS
+    assert_equal %w[name topic], hits.chunk_while { |a, b| a == b }.map(&:first), hits.inspect
+    assert_operator hits.count("name"), :>=, 28, hits.inspect
+    assert_operator hits.count("topic"), :>=, 24, hits.inspect
   end
 
   # A tap anywhere in a MIN x MIN square around the element's center lands

@@ -120,7 +120,8 @@ class MessageSearchTest < ActiveSupport::TestCase
     Message.search(query.text, user: user, organization: @organization,
                    channel_name: query.channel_name, dm_member_prefix: query.dm_member_prefix,
                    author_prefix: query.author_prefix, sent_before: query.before, sent_after: query.after,
-                   has_link: query.has_link, time_zone: time_zone, before: before).to_a
+                   has_link: query.has_link, has_file: query.has_file, has_image: query.has_image,
+                   time_zone: time_zone, before: before).to_a
   end
 
   def filter_fixture
