@@ -467,9 +467,9 @@ describe("Header with channel details", () => {
 
   const classOf = (selector: string) => container.querySelector(selector)!.className;
 
-  it("hides the topic on a phone, where it's in the details", () => {
+  it("keeps a topic it can edit on a phone, under the name (PCORE-822)", () => {
     render(() => {});
-    expect(classOf('[data-testid="channel-topic"]')).toContain("max-md:hidden");
+    expect(classOf('[data-testid="channel-topic"]')).not.toContain("max-md:hidden");
     // Search stays beside the name
     expect(classOf('button[aria-label="Search"]')).not.toContain("max-md:hidden");
   });

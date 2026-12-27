@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -69,8 +70,13 @@ export const ChannelTopicDialog: React.FC<ChannelTopicDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
+      {/* Full screen on a phone, so the field and Save stay above the
+          keyboard (PCORE-822) */}
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
+        <form
+          onSubmit={handleSubmit}
+          className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
           <DialogHeader>
             <DialogTitle>
               {currentTopic ? "Edit topic" : "Set a topic"}
@@ -81,7 +87,7 @@ export const ChannelTopicDialog: React.FC<ChannelTopicDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-4">
+          <div className={`py-4 ${PHONE_DIALOG_BODY}`}>
             <label
               htmlFor="channel-topic"
               className="block text-sm font-medium text-gray-700 mb-1"
@@ -110,16 +116,21 @@ export const ChannelTopicDialog: React.FC<ChannelTopicDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="flex-row justify-end gap-2 sm:space-x-0">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={saveMutation.isPending}
+              className="max-md:h-11"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saveMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={saveMutation.isPending}
+              className="max-md:h-11"
+            >
               {saveMutation.isPending ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
