@@ -18,6 +18,7 @@ import {
   Search,
   Star,
   Trash2,
+  UserPlus,
 } from "lucide-react";
 import {
   Dialog,
@@ -72,6 +73,8 @@ interface ChannelDetailsDialogProps {
   onRename?: () => void;
   onAddBookmark?: () => void;
   onToggleOnlyOwnersCanPost?: () => void;
+  // "Show when people join or leave": owners and the channel's creator
+  onToggleJoinLeaveMessages?: () => void;
   onLeave?: () => void;
   onDelete?: () => void;
   onAddPeople?: () => void;
@@ -291,6 +294,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onRename,
   onAddBookmark,
   onToggleOnlyOwnersCanPost,
+  onToggleJoinLeaveMessages,
   onLeave,
   onDelete,
   onAddPeople,
@@ -477,6 +481,21 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
             <Megaphone className="w-4 h-4" aria-hidden="true" />
             <span className="flex-1">Only owners can post</span>
             {channel.only_owners_can_post && (
+              <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
+            )}
+          </button>
+        )}
+        {!isDM && onToggleJoinLeaveMessages && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={channel.join_leave_messages_enabled !== false}
+            onClick={onToggleJoinLeaveMessages}
+            className={actionClass}
+          >
+            <UserPlus className="w-4 h-4" aria-hidden="true" />
+            <span className="flex-1">Show when people join or leave</span>
+            {channel.join_leave_messages_enabled !== false && (
               <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
             )}
           </button>

@@ -117,6 +117,8 @@ describe("describeAuditEvent", () => {
       { action: "channel_updated", metadata: { name: "news", private: false, changes: { name: ["general", "news"], only_owners_can_post: [false, true] } } },
       "renamed #general to #news and made #news owners-only for posting",
     ],
+    [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { join_leave_messages_enabled: [true, false] } } }, "hid join and leave messages in #news"],
+    [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { join_leave_messages_enabled: [false, true] } } }, "showed join and leave messages in #news"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

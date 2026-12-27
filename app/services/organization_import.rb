@@ -334,6 +334,8 @@ class OrganizationImport
       description: exported_channel["description"].to_s.truncate(250).presence,
       archived_at: time(exported_channel["archived_at"]),
       only_owners_can_post: exported_channel["only_owners_can_post"] == true,
+      # On unless the export turned it off (older exports lack it)
+      join_leave_messages_enabled: exported_channel["join_leave_messages_enabled"] != false,
       default_for_new_members: kind == "public_channel" && exported_channel["default_for_new_members"] == true,
       created_at: time(exported_channel["created_at"]) || Time.current
     )

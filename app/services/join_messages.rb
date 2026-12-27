@@ -4,12 +4,18 @@
 # everyone live as a "system_message" broadcast but counts as no unread,
 # mention or notification, and is never searched.
 #
-# Owners turn it off with the organization's join_messages_enabled. DMs,
+# Owners turn it off with the organization's join_messages_enabled, and a
+# channel's owners or creator turn the join and leave lines off in that
+# channel with its join_leave_messages_enabled (PCORE-825). DMs,
 # archived channels and bots get none, nor does a Slack or JSON import.
 # The same toggle and rules cover the other channel events
 # (ChannelEventMessages: left, renamed, description, archived, pinned).
 module JoinMessages
   module_function
+
+  # The lines a channel's join_leave_messages_enabled turns off. The others
+  # (renamed, description, pinned...) still post, as in Slack.
+  JOIN_LEAVE_KINDS = [ Message::SYSTEM_JOIN_KIND, Message::SYSTEM_LEAVE_KIND ].freeze
 
   # Posts the line in each of +channels+, returning the messages posted
   def post(user:, channels:)
@@ -25,6 +31,7 @@ module JoinMessages
   # only when +in_dm+ allows it (the pin line).
   def post_line(user:, channel:, kind:, text:, archived: false, in_dm: false)
     return if user.bot? || !postable_in?(channel, archived: archived, in_dm: in_dm)
+    return if JOIN_LEAVE_KINDS.include?(kind) && !channel.join_leave_messages_enabled?
 
     message = channel.messages.create(user: user, kind: kind, content: ERB::Util.html_escape(text))
     return unless message.persisted?

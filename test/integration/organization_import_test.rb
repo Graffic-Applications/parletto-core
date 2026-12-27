@@ -412,6 +412,27 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not target_channel("General").only_owners_can_post?
   end
 
+  test "a channel with join and leave lines hidden keeps them hidden" do
+    @planning.update!(join_leave_messages_enabled: false)
+    write_export { |export| export }
+
+    import
+
+    assert_not target_channel("Release planning").join_leave_messages_enabled?
+  end
+
+  test "an older export without the flag leaves join and leave lines on" do
+    @planning.update!(join_leave_messages_enabled: false)
+    write_export do |export|
+      export["channels"].find { |channel| channel["name"] == "Release planning" }.delete("join_leave_messages_enabled")
+      export
+    end
+
+    import
+
+    assert target_channel("Release planning").join_leave_messages_enabled?
+  end
+
   test "a bookmark with a javascript: URL in the file is skipped without failing the import" do
     write_export do |export|
       general = export["channels"].find { |c| c["name"] == "General" }

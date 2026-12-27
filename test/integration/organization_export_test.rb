@@ -77,6 +77,15 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
     assert_equal false, flags[@private_in.id]
   end
 
+  test "channels say whether join and leave lines are shown" do
+    @public.update!(join_leave_messages_enabled: false)
+
+    flags = export[:channels].to_h { |channel| [ channel[:id], channel[:join_leave_messages_enabled] ] }
+
+    assert_equal false, flags[@public.id]
+    assert_equal true, flags[@private_in.id]
+  end
+
   test "organization and members carry the listed fields" do
     @ana.update!(time_zone: "Asia/Tokyo", title: "Backend engineer", pronouns: "she/her",
                  notification_schedule_days: User::SCHEDULE_WEEKDAYS, notification_schedule_start_minute: 540,
