@@ -13,6 +13,13 @@ if ViteRuby.config.auto_build && !ViteRuby.instance.dev_server_running?
   ViteRuby.commands.build || abort("Vite build for tests failed, see the log above")
 end
 
+# And the Tailwind CSS (~150ms), which bin/rails test doesn't rebuild. Built
+# before the classes a branch adds, it silently lacks them, and system tests
+# then measure a different layout (PCORE-829: a stale build made #844's phone
+# header 69px instead of 57px).
+system(*Tailwindcss::Commands.compile_command(silent: true)) ||
+  abort("Tailwind build for tests failed, see the log above")
+
 module ActiveSupport
   class TestCase
     # Run tests in parallel with specified workers
