@@ -5,7 +5,7 @@ import {
   useNavigate,
   useSearchParams,
 } from "react-router-dom";
-import { Clock, Pencil, Trash2 } from "lucide-react";
+import { Clock, Pencil, Send, Trash2 } from "lucide-react";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useDrafts } from "../../lib/hooks/useDrafts";
 import { useAuth } from "../../contexts/AuthContext";
@@ -15,15 +15,17 @@ import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { Channel } from "../../types";
 import { ScheduledMessagesTab } from "./ScheduledMessagesTab";
+import { SentMessagesTab } from "./SentMessagesTab";
 
-type DraftsTab = "drafts" | "scheduled";
+type DraftsTab = "drafts" | "scheduled" | "sent";
 
-// ?tab=scheduled, so Back from a scheduled message's channel returns to it
+// ?tab=scheduled or sent, so Back from a message's channel returns to it
 const TAB_PARAM = "tab";
 
 const TABS: { tab: DraftsTab; label: string; Icon: typeof Pencil }[] = [
   { tab: "drafts", label: "Drafts", Icon: Pencil },
   { tab: "scheduled", label: "Scheduled", Icon: Clock },
+  { tab: "sent", label: "Sent", Icon: Send },
 ];
 
 const channelLabel = (channel: Channel | undefined) => {
@@ -32,18 +34,19 @@ const channelLabel = (channel: Channel | undefined) => {
 };
 
 /**
- * Drafts | Scheduled, as Slack's "Drafts & sent". Drafts: the unsent
+ * Drafts | Scheduled | Sent, as Slack's "Drafts & sent". Drafts: the unsent
  * composer drafts of the organization on this device, newest first. Each
  * opens its channel, or its thread, where the composer restores it; Discard
  * deletes it. Scheduled: the user's pending Send later messages
- * (PCORE-810).
+ * (PCORE-810). Sent: the user's own messages, newest first (PCORE-816).
  */
 export const DraftsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const tab: DraftsTab =
-    searchParams.get(TAB_PARAM) === "scheduled" ? "scheduled" : "drafts";
+    TABS.find(({ tab: name }) => name === searchParams.get(TAB_PARAM))?.tab ??
+    "drafts";
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selectTab = (next: DraftsTab) =>
     setSearchParams(next === "drafts" ? {} : { [TAB_PARAM]: next }, {
@@ -103,13 +106,15 @@ export const DraftsPage: React.FC = () => {
         <p className="mt-2 text-xs text-gray-500">
           {tab === "drafts"
             ? "Drafts are kept in this browser only, not on your other devices."
-            : "Messages you scheduled with Send later, soonest first."}
+            : tab === "scheduled"
+              ? "Messages you scheduled with Send later, soonest first."
+              : "Messages you sent, newest first."}
         </p>
       </div>
 
       <div
         role="tablist"
-        aria-label="Drafts and scheduled messages"
+        aria-label="Drafts, scheduled and sent messages"
         className="flex items-center gap-1 px-2 md:px-4 border-b border-gray-200 bg-white shrink-0"
       >
         {TABS.map(({ tab: tabName, label, Icon }, index) => {
@@ -149,6 +154,8 @@ export const DraftsPage: React.FC = () => {
       >
         {tab === "scheduled" ? (
           <ScheduledMessagesTab organizationId={Number(organizationId)} />
+        ) : tab === "sent" ? (
+          <SentMessagesTab organizationId={Number(organizationId)} />
         ) : drafts.length > 0 ? (
           <ul aria-label="Drafts">
             {drafts.map((draft) => {
