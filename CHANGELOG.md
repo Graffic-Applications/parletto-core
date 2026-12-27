@@ -8,6 +8,12 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Send later in a thread, as in Slack. The thread composer has the Send later button beside send (on a phone, a long press on send opens it too), and a scheduled reply keeps its "Also send to #channel". At its time it posts in the thread exactly like a reply sent then: the same unread counts, notifications and channel copy. The thread shows its own "N scheduled messages" notice to edit, send now or cancel them; the channel's notice counts only messages scheduled in the channel. If the thread's first message is deleted before then, the reply is cancelled unsent. Bots schedule a thread reply with `thread_root_id` (and `also_in_channel`) on `POST /api/v1/channels/:id/scheduled_messages`, and list a thread's with `?thread_root_id=` ([docs](docs/bots-api.md#schedule-a-message)). **One reversible migration** adds a nullable, indexed `scheduled_messages.thread_root_id` (foreign key to `messages`) and an `also_in_channel` boolean (default false); no backfill, so it is quick. The apps need no new build. (PCORE-804)
+
+### Fixed
+
 - Add People to Channel: someone you have already picked (shown as a chip) is no longer listed again in the suggestions. Before, picking Bob Smith and typing "c" listed Bob again (his email contains a c), and tapping him removed him. The "Add People (optional)" label now names the search field for screen readers. On a phone, a channel's Join button in the Create channel results is a 44px tap. No migration; the apps need no new build. (PCORE-807)
 
 ## [0.1.30] - 2026-12-27

@@ -26,6 +26,18 @@ class ScheduledMessageTest < ActiveSupport::TestCase
     assert_not build(at: nil).valid?
   end
 
+  test "a thread reply's root is a live root in its channel" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+    reply = Message.create!(user: @user, channel: @channel, thread_root: root, content: "<div>Reply</div>")
+    elsewhere = Message.create!(user: @user, channel: create_channel("scheduled-model-elsewhere"), content: "<div>Hi</div>")
+
+    assert build.tap { |s| s.thread_root = root }.valid?
+    assert_not build.tap { |s| s.thread_root = reply }.valid?
+    assert_not build.tap { |s| s.thread_root = elsewhere }.valid?
+    root.update_column(:deleted_at, Time.current)
+    assert_not build.tap { |s| s.thread_root = root.reload }.valid?
+  end
+
   test "content must be postable" do
     assert_not build(content: "").valid?
     assert_not build(content: "<div>   </div>").valid?

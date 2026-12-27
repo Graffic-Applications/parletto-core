@@ -16,6 +16,10 @@ import { TypingIndicator } from "../TypingIndicator";
 import { ComposerEditBar } from "../ComposerEditBar";
 import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
 import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
+import { useSendLater } from "../../../lib/hooks/useSendLater";
+import { SendLaterMenu } from "../SendLaterMenu";
+import { ScheduledCountBar, ScheduledForChip } from "../ScheduledNotices";
+import { ScheduledMessagesDialog } from "../../dialogs/ScheduledMessagesDialog";
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -155,9 +159,36 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
       ),
   });
 
+  // "Send later": the reply is scheduled in this thread, with its "Also
+  // send to #channel" (PCORE-804)
+  const {
+    scheduled,
+    refreshScheduled,
+    scheduledAt,
+    setScheduledAt,
+    scheduleForm,
+    sendLaterOpen,
+    setSendLaterOpen,
+    scheduledDialogOpen,
+    setScheduledDialogOpen,
+  } = useSendLater({
+    formRef,
+    channelId,
+    threadRootId: rootMessageId,
+    enabled: true,
+    submitForm,
+    clearDraft,
+    alsoInChannel: () => alsoSendRef.current,
+    onScheduled: () => setAlsoSend(false),
+  });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    await (editing ? saveEdit(submitForm) : submitForm());
+    await (editing
+      ? saveEdit(submitForm)
+      : scheduledAt
+        ? scheduleForm(scheduledAt)
+        : submitForm());
   };
 
   const uploadUrl = `/organizations/${organizationId}/files`;
@@ -166,6 +197,17 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
 
   return (
     <div className="relative border-t border-gray-200 p-0 shrink-0">
+      <ScheduledCountBar
+        count={scheduled.length}
+        onOpen={() => setScheduledDialogOpen(true)}
+      />
+      {scheduledAt && !editing && (
+        <ScheduledForChip
+          at={scheduledAt}
+          onChange={() => setSendLaterOpen(true)}
+          onClear={() => setScheduledAt(null)}
+        />
+      )}
       <TypingIndicator users={typingUsers} />
       {editing && <ComposerEditBar onCancel={cancelEdit} />}
       <form
@@ -186,6 +228,16 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           autoFocus={autoFocus}
           voiceClips={!editing}
           className="chat-trix-editor"
+          toolbarActions={
+            editing ? undefined : (
+              <SendLaterMenu
+                open={sendLaterOpen}
+                onOpenChange={setSendLaterOpen}
+                at={scheduledAt}
+                onPick={setScheduledAt}
+              />
+            )
+          }
         />
         {alsoSendLabel && !editing && (
           <label className="flex items-center gap-2 px-3 pb-2 text-xs text-gray-600 cursor-pointer select-none min-h-11 md:min-h-0">
@@ -200,6 +252,14 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           </label>
         )}
       </form>
+      <ScheduledMessagesDialog
+        channelId={channelId}
+        organizationId={organizationId}
+        scheduled={scheduled}
+        isOpen={scheduledDialogOpen}
+        onClose={() => setScheduledDialogOpen(false)}
+        onChanged={refreshScheduled}
+      />
     </div>
   );
 };

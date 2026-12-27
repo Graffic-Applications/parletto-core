@@ -28,6 +28,9 @@ class Message < ApplicationRecord
   has_many :content_reports, dependent: :nullify
   # The "Send later" row that posted it, if any
   has_one :scheduled_message, dependent: :nullify
+  # "Send later" replies waiting to go in its thread
+  has_many :scheduled_replies, class_name: "ScheduledMessage", foreign_key: :thread_root_id,
+    inverse_of: :thread_root, dependent: :delete_all
   # The message this one forwards, shown as a card under the
   # comment to viewers who can still read it (see readable_by?)
   belongs_to :forwarded_message, class_name: "Message", optional: true

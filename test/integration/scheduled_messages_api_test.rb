@@ -172,4 +172,64 @@ class ScheduledMessagesApiTest < ActionDispatch::IntegrationTest
     list
     assert_response :unauthorized
   end
+
+  # PCORE-804
+  def schedule_reply(root, text = "In the thread", **options)
+    post "/api/v1/channels/#{@channel.id}/scheduled_messages",
+      params: { content: "<div>#{text}</div>", send_at: 1.hour.from_now.iso8601, thread_root_id: root.id, **options },
+      as: :json
+  end
+
+  test "a thread reply is scheduled in its thread and listed only there" do
+    root = Message.create!(user: @other, channel: @channel, content: "<div>Root</div>")
+    schedule("In the channel")
+    schedule_reply(root, also_in_channel: true)
+
+    assert_response :created
+    body = response.parsed_body["scheduled_message"]
+    assert_equal [ root.id, true ], [ body["thread_root_id"], body["also_in_channel"] ]
+
+    list
+    assert_equal [ "In the channel" ], response.parsed_body["scheduled_messages"].map { |s| s["excerpt"] }
+    get "/api/v1/channels/#{@channel.id}/scheduled_messages", params: { thread_root_id: root.id }, as: :json
+    assert_equal [ "In the thread" ], response.parsed_body["scheduled_messages"].map { |s| s["excerpt"] }
+  end
+
+  test "a reply's id stands for its thread's root" do
+    root = Message.create!(user: @other, channel: @channel, content: "<div>Root</div>")
+    reply = Message.create!(user: @other, channel: @channel, thread_root: root, content: "<div>Reply</div>")
+
+    schedule_reply(reply)
+
+    assert_response :created
+    assert_equal root, ScheduledMessage.sole.thread_root
+  end
+
+  test "a deleted, system or other channel's root takes no scheduled reply" do
+    other_channel = create_channel("scheduled-api-elsewhere")
+    ChannelMembership.create!(user: @user, channel: other_channel)
+    elsewhere = Message.create!(user: @other, channel: other_channel, content: "<div>Elsewhere</div>")
+    deleted = Message.create!(user: @other, channel: @channel, content: "<div>Gone</div>", deleted_at: Time.current)
+    joined = Message.create!(user: @other, channel: @channel, content: "<div>joined</div>", kind: "system_join")
+
+    schedule_reply(elsewhere)
+    assert_response :not_found
+    schedule_reply(deleted)
+    assert_response :not_found
+    schedule_reply(joined)
+    assert_response :unprocessable_entity
+    assert_equal 0, ScheduledMessage.count
+  end
+
+  test "send now posts a thread reply in its thread" do
+    root = Message.create!(user: @other, channel: @channel, content: "<div>Root</div>")
+    schedule_reply(root, "Now then")
+    scheduled = ScheduledMessage.sole
+
+    post "/api/v1/scheduled_messages/#{scheduled.id}/send_now", as: :json
+
+    assert_response :success
+    reply = Message.find(response.parsed_body["message_id"])
+    assert_equal [ root, "Now then" ], [ reply.thread_root, reply.plain_text.strip ]
+  end
 end
