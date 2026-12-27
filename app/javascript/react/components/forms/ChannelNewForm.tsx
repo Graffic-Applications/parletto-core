@@ -525,7 +525,9 @@ export const ChannelNewForm: React.FC = () => {
                         e.stopPropagation();
                         handleJoinChannel(channel.id);
                       }}
-                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors"
+                      // A 44px target on a phone: joining is its own action,
+                      // apart from the row that opens the preview
+                      className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white text-sm font-medium py-1.5 px-3 rounded-md transition-colors max-md:min-h-11"
                     >
                       Join
                     </button>
