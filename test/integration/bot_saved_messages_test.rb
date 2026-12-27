@@ -162,4 +162,22 @@ class BotSavedMessagesTest < ActionDispatch::IntegrationTest
     assert_equal [ stays.id ], listed_message_ids
     assert_equal [ stays.id ], response.parsed_body["message_ids"]
   end
+
+  test "a bot checks off a save as completed, as a write, and moves it back" do
+    save(@message)
+
+    patch "/api/v1/messages/#{@message.id}/save", params: { completed: true }, headers: auth, as: :json
+
+    assert_response :success
+    assert_not_nil response.parsed_body.dig("saved_message", "completed_at")
+    assert_equal "30", response.headers["X-RateLimit-Limit"]
+    get "/api/v1/saved_messages", params: { status: "in_progress" }, headers: auth, as: :json
+    assert_empty response.parsed_body["saved_messages"]
+    assert_equal [ @message.id ], response.parsed_body["completed_message_ids"]
+
+    patch "/api/v1/messages/#{@message.id}/save", params: { completed: false }, headers: auth, as: :json
+
+    assert_response :success
+    assert_nil SavedMessage.sole.completed_at
+  end
 end

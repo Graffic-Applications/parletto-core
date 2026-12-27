@@ -46,4 +46,31 @@ class SavedMessageTest < ActiveSupport::TestCase
 
     assert_not SavedMessage.exists?(user: @user)
   end
+
+  test "a save is in progress until marked completed, and can be moved back" do
+    saved = SavedMessage.create!(user: @user, message: @message)
+    assert_equal [ saved ], SavedMessage.in_progress.to_a
+    assert_empty SavedMessage.completed
+
+    saved.mark_completed!(true)
+    assert saved.completed?
+    assert_equal [ saved ], SavedMessage.completed.to_a
+    assert_empty SavedMessage.in_progress
+
+    saved.mark_completed!(false)
+    assert_not saved.reload.completed?
+    assert_equal [ saved ], SavedMessage.in_progress.to_a
+  end
+
+  test "completing twice keeps the first time" do
+    saved = SavedMessage.create!(user: @user, message: @message)
+    saved.mark_completed!(true)
+    first = saved.reload.completed_at
+
+    travel 1.hour do
+      saved.mark_completed!(true)
+    end
+
+    assert_equal first, saved.reload.completed_at
+  end
 end

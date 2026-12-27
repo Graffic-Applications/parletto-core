@@ -17,6 +17,8 @@ import {
   PinOff,
   Bookmark,
   BookmarkMinus,
+  CircleCheck,
+  RotateCcw,
   AlarmClock,
   MailOpen,
   Forward,
@@ -144,6 +146,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
   const isSaved = savedMessages?.isSaved(message.id) ?? false;
+  const isCompleted = savedMessages?.isCompleted(message.id) ?? false;
   const messageReminders = useMessageReminders();
   // The user's recent emoji, newest first (the fixed three until there are
   // any), the same on every device
@@ -238,6 +241,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       document.body.style.overflow = "";
       onClose();
     }, 300);
+  };
+
+  const handleToggleCompleted = () => {
+    void savedMessages?.setCompleted(message, !isCompleted);
+    closeSheet();
   };
 
   const handleRemind = (preset: ReminderPreset) => {
@@ -807,6 +815,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={isSaved ? BookmarkMinus : Bookmark}
                 label={isSaved ? "Unsave message" : "Save message"}
                 onClick={handleToggleSave}
+              />
+            )}
+
+            {savedMessages && !message.deleted && isSaved && (
+              <MenuItem
+                icon={isCompleted ? RotateCcw : CircleCheck}
+                label={isCompleted ? "Move to In progress" : "Mark complete"}
+                onClick={handleToggleCompleted}
               />
             )}
 
