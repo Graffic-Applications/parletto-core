@@ -160,7 +160,7 @@ export const InviteLinksSection: React.FC = () => {
           <button
             type="submit"
             disabled={creating}
-            className="h-10 w-full sm:w-auto bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="h-10 min-h-11 md:min-h-0 w-full sm:w-auto bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {creating ? "Creating..." : "Create invite link"}
           </button>

@@ -8,6 +8,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.30] - 2026-12-27
+
+A round of phone polish from a 360/390px audit. The New group, Edit group and Add People to Channel dialogs fill the screen on a phone, with Save and Add People above the on-screen keyboard; Send later and Scheduled messages fit a small screen; the Activity, People and Files headers lose their tall empty band; the thread panel loses a grey line down its left edge; the Notification schedule times stay on one line; the settings list no longer highlights About Me as if it were open; and buttons across About Me, Members, Send later, Add People and channel creation take a 44px tap. The computer layout is unchanged. Upgrading from v0.1.29 needs no migration and no configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0129--v0130).
+
+### Changed
+
+- `bin/upgrade-test all` now also rehearses upgrading from v0.1.29, the latest release, to this version. Development tooling only; nothing changes in the app. No migration.
+
 ### Fixed
 
 - Phone: your settings list no longer shows "About Me" highlighted as if it were open. On a phone the list is a page of its own, so no row is highlighted, as in Slack. On the computer, About Me stays highlighted while it is open beside the list. No migration; the apps need no new build. (PCORE-799)
@@ -16,6 +24,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Phone: on Notifications settings → Notification schedule, "from [time] to [time]" stays on one line on a 360px screen, the two times sharing the width. Before, the second time wrapped onto a line of its own. On a narrow screen the time fields drop the desktop clock icon (a tap on a phone opens its own time picker); the computer layout is unchanged. No migration; the apps need no new build. (PCORE-793)
 - Phone: Send later and the Scheduled messages list are easier to use on a 360 or 390px screen. The Send later options (In 1 hour, Tomorrow, Custom time…) and the buttons in the custom time dialog and in Scheduled messages (Cancel message, Edit, Send now, Back, Save) now give a finger a 44px tap. Each scheduled message shows on one line ending in "…" (Edit shows all of it), and a long list scrolls inside the dialog so Close stays on screen. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-801)
 - Phone dialogs from a 360/390px audit. The New group and Edit group dialogs (Organization settings → User groups) and Add People to Channel now fill the screen on a phone, as in Slack: Close stays at the top, the fields scroll, and the Save, Add People and Skip buttons stay above the on-screen keyboard. Before, with the keyboard up, the group dialog's title and Save button were off the screen and it could not be scrolled. A picked person's ✕ in Add People, the member rows in the group dialog and their buttons now take a 44px tap. When you create a channel, the card's fields stack with Create below them, and "Make this channel private", Description and Create take a 44px tap. Before, a tap that missed the small checkbox created the channel. In the channel details Members tab, Add people and Find members take a 44px tap too. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-802)
+- Phone: on About Me settings the status suggestions (In a meeting, Commuting…), the status emoji, Clear status, Save Changes, Save status, Change password, the two-factor and session buttons, Download my data and Delete account are now 44px tap targets, and the Back arrow takes a tap 6px around it. On Organization Settings → Members, each member's Actions (⋮) button, Send Invitation and Create invite link are 44px too. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-806)
 
 ### Added
 
@@ -966,7 +975,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.29...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.30...HEAD
+[0.1.30]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.29...v0.1.30
 [0.1.29]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.28...v0.1.29
 [0.1.28]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.27...v0.1.28
 [0.1.27]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.26...v0.1.27
