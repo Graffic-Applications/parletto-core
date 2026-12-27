@@ -333,9 +333,10 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
     }
   }, [pickerOpen]);
 
-  // Handle edit history
+  // As with Forward: the sheet slid over the open dialog before
   const handleEditHistory = () => {
-    setShowEditHistoryDialog(true);
+    closeSheet();
+    setTimeout(() => setShowEditHistoryDialog(true), 300);
   };
 
   // Handle delete confirmation

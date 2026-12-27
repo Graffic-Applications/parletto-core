@@ -299,6 +299,8 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     sheet_action(message, "View edit history")
 
     dialog = find("[role='dialog']", text: "Original Version")
+    # The sheet slides away first; it used to stay over the dialog
+    assert_no_selector "[role='dialog']", text: "Copy link"
     phone(360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
     assert_fills_screen(dialog, 360, SHORT_PHONE_KEYBOARD_UP_HEIGHT)
     within(dialog) do
@@ -485,15 +487,6 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     assert_operator box["bottom"], :<, viewport[1]
   end
 
-  def center_of(selector)
-    page.evaluate_script(<<~JS)
-      (() => {
-        const r = document.querySelector("#{selector}").getBoundingClientRect();
-        return [r.left + r.width / 2, r.top + r.height / 2];
-      })()
-    JS
-  end
-
   def touch(type, x, y)
     cdp("Input.dispatchTouchEvent", type: type, touchPoints: type == "touchEnd" ? [] : [ { x: x, y: y } ])
   end
@@ -507,7 +500,8 @@ class PhoneDialogsTest < ApplicationSystemTestCase
   # Long-presses the message and taps the action in the sheet once it has
   # finished sliding up
   def sheet_action(message, label)
-    long_press(*center_of("article[data-message-id='#{message.id}'] .prose"))
+    # The list can still move as it loads
+    long_press(*settled_center(find("article[data-message-id='#{message.id}'] .prose")))
     sheet = find("[role='dialog'][aria-modal='true'][style*='translateY(0']", text: label)
     Timeout.timeout(Capybara.default_max_wait_time) do
       sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet).zero?
