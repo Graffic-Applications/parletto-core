@@ -358,6 +358,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).
 - For older messages, while `has_more` is `true`, pass `oldest_id` as `before_id`: `…/messages?before_id=1`.
 - `?around=MESSAGE_ID` returns up to 10 messages on each side of that message, with `has_newer`, `target_id` and `target_thread_root_id`.
+- `?around_date=TIME` (ISO 8601, e.g. `2026-12-25T00:00:00-05:00`) returns the same page around the first message at or after that time, skipping deleted ones; `target_id` is that message. A time after the newest message lands on the newest, one before the first lands on the first, and an empty channel gives an empty `messages` with a `null` `target_id`. Give the offset of the day you mean: the web app's "Jump to date" sends the person's local midnight. A time that isn't ISO 8601 is a `400` (`["around_date is invalid"]`), and so is combining it with `after_id`, `before_id` or `around`.
 
 #### Polling for new messages
 
@@ -1848,6 +1849,7 @@ The status says what went wrong; the messages are for people and may change.
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
 | `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after` or `clicks_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["deletions_after is invalid"]`, `["reactions_after is invalid"]`, `["clicks_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | A channel read with an `around_date` that isn't ISO 8601, or with `around_date` and `after_id`, `before_id` or `around` | `["around_date is invalid"]`, `["around_date can't be combined with after_id, before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |

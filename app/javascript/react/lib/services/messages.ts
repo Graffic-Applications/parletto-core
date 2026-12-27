@@ -40,6 +40,13 @@ export const messagesService = {
       around: messageId,
     }),
 
+  // "Jump to date": the page of history around the first message at or
+  // after date (an ISO 8601 time with the user's offset)
+  aroundDate: (channelId: number, date: string) =>
+    api.get<MessagesResponse>(`/api/v1/channels/${channelId}/messages`, {
+      around_date: date,
+    }),
+
   create: (channelId: number, data: { content: string }) =>
     api.post<{
       success: true;
