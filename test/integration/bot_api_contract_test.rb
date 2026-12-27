@@ -73,7 +73,8 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/threads#unread" => { status: :not_acceptable, json: false },
     "api/v1/unreads#index" => { status: :not_acceptable, json: false },
     "api/v1/organizations#mark_all_read" => { status: :not_found, path: { id: :other_organization } },
-    "api/v1/scheduled_messages#index" => { status: :not_found, path: { channel_id: :other_channel } },
+    # Also the organization's list (PCORE-810), which has no channel to miss
+    "api/v1/scheduled_messages#index" => { status: :not_acceptable, json: false, path: { channel_id: :other_channel } },
     "api/v1/scheduled_messages#create" => { status: :not_found, path: { channel_id: :other_channel },
       params: { content: "<div>hi</div>", send_at: "2030-01-01T09:00:00Z" } },
     "api/v1/scheduled_messages#update" => { status: :not_found, path: { id: :other_message },
