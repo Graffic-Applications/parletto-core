@@ -13,7 +13,9 @@ import { createPortal } from "react-dom";
 import { useInView } from "react-intersection-observer";
 import { Message } from "./Message";
 import { ThreadPanel } from "./ThreadPanel/ThreadPanel";
+import { formatISO, isSameDay } from "date-fns";
 import { UnreadDividerLine } from "./UnreadDividerLine";
+import { DateDivider } from "./DateDivider";
 import { NewItemsPill } from "./NewItemsPill";
 import { messagesService } from "../../lib/services/messages";
 import { Message as MessageType } from "../../types";
@@ -136,6 +138,20 @@ const withLiveMessages = (loaded: MessageType[], live: MessageType[]) => {
   const newestId = loaded.reduce((max, m) => Math.max(max, m.id), 0);
   const newer = live.filter((m) => m.id > newestId);
   return newer.length === 0 ? loaded : [...loaded, ...newer];
+};
+
+const validDate = (value: string | undefined) => {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date : null;
+};
+
+// A date divider goes above the first loaded message and each message on a
+// later day than the one before it, in the user's time zone
+const startsDay = (prev: MessageType | undefined, message: MessageType) => {
+  const day = validDate(message.created_at);
+  if (!day) return false;
+  const prevDay = validDate(prev?.created_at);
+  return !prevDay || !isSameDay(prevDay, day);
 };
 
 export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
@@ -538,12 +554,17 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Opening a message link: load the history around the message instead
     // of the newest page. A missing message falls back to the newest page.
-    const loadAround = async (messageId: number) => {
+    // "Jump to date" loads the history around the first message on or after
+    // a day the same way (an empty channel has no target).
+    const loadAround = async (target: number | Date) => {
       const requestId = loadRequestRef.current;
       try {
         await issueAssetCookie();
         loadSentAtConnectsRef.current = cableConnectsRef.current;
-        const response = await messagesService.around(channelId, messageId);
+        const response =
+          typeof target === "number"
+            ? await messagesService.around(channelId, target)
+            : await messagesService.aroundDate(channelId, formatISO(target));
         if (requestId !== loadRequestRef.current) return;
         if (response.messages) {
           const loaded = response.messages;
@@ -554,10 +575,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           setHasMore(response.has_more);
           setOldestId(response.oldest_id);
           setHasNewer(!!response.has_newer);
-          setLinkTarget({
-            id: response.target_id ?? messageId,
-            threadRootId: response.target_thread_root_id ?? undefined,
-          });
+          const targetId =
+            response.target_id ?? (typeof target === "number" ? target : null);
+          setLinkTarget(
+            targetId === null
+              ? null
+              : {
+                  id: targetId,
+                  threadRootId: response.target_thread_root_id ?? undefined,
+                },
+          );
         }
       } catch (error) {
         if (requestId !== loadRequestRef.current) return;
@@ -576,7 +603,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
 
-    const reload = (messageId?: number) => {
+    const reload = (target?: number | Date) => {
       loadRequestRef.current++;
       loadingOlderRef.current = false;
       prependScrollRef.current = null;
@@ -594,8 +621,8 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setUnreadPlaced(false);
       followingRef.current = true;
       hideNewMessagesPill();
-      if (messageId) {
-        loadAround(messageId);
+      if (target) {
+        loadAround(target);
       } else {
         loadMessages();
       }
@@ -605,6 +632,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       onJumpToLatest?.();
     };
     jumpToLatestRef.current = jumpToLatest;
+    // A date divider's menu: null is "Most recent". Like jumpToLatest it
+    // drops ?message=, as the list leaves the linked message.
+    const jumpToDate = (date: Date | null) => {
+      if (!date) {
+        jumpToLatest();
+        return;
+      }
+      reload(date);
+      onJumpToLatest?.();
+    };
 
     // The cable reconnected: add the messages posted while it was down, and
     // apply the edits and deletes made meanwhile to the loaded ones. More
@@ -865,6 +902,12 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           <div>
             {messages.map((message, i) => (
               <Fragment key={message.id}>
+                {startsDay(messages[i - 1], message) && (
+                  <DateDivider
+                    date={new Date(message.created_at)}
+                    onJump={jumpToDate}
+                  />
+                )}
                 {unreadDivider?.messageId === message.id && (
                   <UnreadDividerLine
                     label={
