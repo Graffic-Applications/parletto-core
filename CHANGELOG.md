@@ -21,6 +21,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Phone: Edit history, New section, Rename section, Move to section and the Drafts page's Scheduled tab Edit now fill the screen on a phone, with Close at the top, the middle scrolling and Cancel, Create, Create and move, Back and Save above the on-screen keyboard as 44px taps. Before, a message's earlier versions ran past the bottom of the Edit history dialog with no way to scroll to them (on a computer too), and the phone's message sheet stayed open on top of it. With six sections, Create and move was below the bottom of the screen. With a long message, Save was too. Canvas history already fit and is unchanged. The computer layout is unchanged otherwise. No migration; the apps need no new build. (PCORE-813)
+- Two tabs or windows in different organizations: a tab you'd already left no longer takes the "last organization" back a moment after you open another organization in a new tab. Its late check of its own organization switched the shared session back to it, so a new tab, and the next launch after logout, opened the older tab's organization instead of the one you opened last. No migration; the apps need no new build. (PCORE-820, PCORE-765)
 
 ## [0.1.31] - 2026-12-27
 

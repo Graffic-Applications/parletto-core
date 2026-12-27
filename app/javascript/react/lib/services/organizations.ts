@@ -13,6 +13,18 @@ let switchedOrganizationId: number | null = null;
 /** The organization this page last switched the session to, if any */
 export const lastSwitchedOrganizationId = () => switchedOrganizationId;
 
+/**
+ * The organization this page last put the session in: its own last switch,
+ * else the one its load did (the React layout says). The session is shared
+ * by every tab, so when it is elsewhere now another tab moved it later, and
+ * that choice stands (PCORE-820).
+ */
+export const organizationThisPageChose = (): number | null => {
+  if (switchedOrganizationId !== null) return switchedOrganizationId;
+  const id = Number(document.body.dataset.sessionOrganizationId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+};
+
 export const organizationsService = {
   list: () =>
     api.get<{

@@ -5,6 +5,7 @@ import { useOrganization } from "../contexts/OrganizationContext";
 import { toast } from "sonner";
 import {
   lastSwitchedOrganizationId,
+  organizationThisPageChose,
   organizationsService,
 } from "../lib/services/organizations";
 import { pickDefaultOrganization } from "../lib/utils/defaultOrganization";
@@ -143,7 +144,13 @@ export const OrganizationRouteGuard: React.FC<OrganizationRouteGuardProps> = ({
           if (org) {
             // Move the session there too, for new tabs and the next
             // launch, unless it already is. Nothing here waits for it.
-            if (currentOrganizationId !== orgId) {
+            // Not if this page already did: another tab opened since
+            // moved it, and a late check here (this one runs again when
+            // /users/current answers) must not take it back (PCORE-820).
+            if (
+              currentOrganizationId !== orgId &&
+              organizationThisPageChose() !== orgId
+            ) {
               organizationsService
                 .switch(orgId)
                 .then(() => cacheOrganizations(user.id, organizations, orgId))
