@@ -70,6 +70,15 @@ class Message::SearchQueryTest < ActiveSupport::TestCase
     assert query.filtered?
   end
 
+  test "has:file and has:image, any case, combine with has:link and each other" do
+    query = Message::SearchQuery.new("has:File deploy has:IMAGE has:link")
+    assert_equal [ "deploy", true, true, true ], [ query.text, query.has_link, query.has_file, query.has_image ]
+    assert query.filtered?
+
+    query = Message::SearchQuery.new(%(has:"image" has:files))
+    assert_equal [ "has:files", false, false, true ], [ query.text, query.has_link, query.has_file, query.has_image ]
+  end
+
   test "an empty in:@ stays text" do
     query = Message::SearchQuery.new(%(in:@ in:"@ "))
     assert_equal %(in:@ in:"@ "), query.text

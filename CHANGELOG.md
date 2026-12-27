@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Search: `has:file` and `has:image`, as in Slack. `has:file` finds messages with a file attached, `has:image` those with an image (a file whose type is image/*). They combine with `has:link`, `in:`, `from:`, `before:` and `after:`, and with each other. Each shows as its own removable chip, and both are listed (and tappable, 44px on a phone) under the empty search box. API, additive only: no new parameter; `GET /api/v1/messages/search` understands the two in `q`, and its `filters` gains `has_file` and `has_image` (false without them) ([docs](docs/bots-api.md#search-all-of-the-bots-channels)). No migration: an EXISTS through the existing unique indexes on rich texts and attachments, on SQLite and PostgreSQL. The apps need no new build. (PCORE-821)
+
 ## [0.1.32] - 2026-12-27
 
 Slack's "Later" comes to the Saved page: mark a saved message complete, with In progress and Completed tabs, and set or change a "Remind me" right on each row. The Drafts page gains a Sent tab listing your own messages, backed by a new `GET /api/v1/messages/sent` that bots can call too. The sidebar gets an "Unreads only" filter and a recent-activity sort for Direct messages. On a phone, Edit history, the section dialogs and the Scheduled tab's Edit fill the screen, and two tabs in different organizations no longer pull the session back from each other. Upgrading from v0.1.31 runs 1 migration, which adds a nullable `saved_messages.completed_at` and rewrites no data (every existing save stays In progress); back up first. The API changes are additive. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0131--v0132).

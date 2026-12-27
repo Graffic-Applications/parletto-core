@@ -60,8 +60,16 @@ describe("removeSearchFilter, date, has: and in:@ filters", () => {
     expect(removeSearchFilter("after:2026-10-01 deploy before:2026-10-15", "before")).toBe("after:2026-10-01 deploy");
   });
 
-  it("only takes out has:link, since other has: values are text", () => {
+  it("only takes out has:link, has:file and has:image, since other has: values are text", () => {
     expect(removeSearchFilter('has:LINK deploy has:pizza has:"link"', "has")).toBe("deploy has:pizza");
+    expect(removeSearchFilter('has:File deploy has:"image" has:files', "has")).toBe("deploy has:files");
+  });
+
+  it("takes out just the has: value given", () => {
+    const query = "has:file deploy has:IMAGE has:link has:file";
+    expect(removeSearchFilter(query, "has", "file")).toBe("deploy has:IMAGE has:link");
+    expect(removeSearchFilter(query, "has", "image")).toBe("has:file deploy has:link has:file");
+    expect(removeSearchFilter(query, "has", "link")).toBe("has:file deploy has:IMAGE has:file");
   });
 });
 
