@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -127,8 +128,11 @@ export const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
+        <form
+          onSubmit={handleSubmit}
+          className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
           <DialogHeader>
             <DialogTitle>Forward message</DialogTitle>
             <DialogDescription>
@@ -137,7 +141,7 @@ export const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-4 space-y-3">
+          <div className={`py-4 space-y-3 ${PHONE_DIALOG_BODY}`}>
             <div>
               <Input
                 aria-label="Search channels and direct messages"
@@ -165,7 +169,7 @@ export const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({
                           type="button"
                           aria-pressed={isSelected}
                           onClick={() => setSelected(destination)}
-                          className={`w-full flex items-center gap-2 px-3 py-2 text-left text-sm cursor-pointer ${
+                          className={`w-full flex items-center gap-2 px-3 py-2 min-h-11 md:min-h-0 text-left text-sm cursor-pointer ${
                             isSelected
                               ? "bg-parletto-plum/10 text-parletto-plum font-medium"
                               : "text-gray-700 hover:bg-gray-50"
@@ -204,16 +208,21 @@ export const ForwardMessageDialog: React.FC<ForwardMessageDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="max-sm:gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={sending}
+              className="max-md:h-11"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!selected || sending}>
+            <Button
+              type="submit"
+              disabled={!selected || sending}
+              className="max-md:h-11"
+            >
               {sending
                 ? "Forwarding…"
                 : selected

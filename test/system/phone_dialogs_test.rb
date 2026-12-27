@@ -5,6 +5,7 @@ require "application_system_test_case"
 # keep the footer buttons on screen when the keyboard takes half of it.
 # The create-channel card stacks, with 44px taps. A 420px-tall viewport
 # stands in for the keyboard: the app shrinks to what it leaves.
+# PCORE-805 did the same for Forward message, Create a poll and Members.
 class PhoneDialogsTest < ApplicationSystemTestCase
   KEYBOARD_UP_HEIGHT = 420
 
@@ -111,6 +112,122 @@ class PhoneDialogsTest < ApplicationSystemTestCase
     end
   end
 
+  # PCORE-805: at 360x420 Forward message was 479px tall, its title and
+  # Close above the top of the screen
+  test "with the keyboard up Forward message fills the screen and forwards" do
+    message = Message.create!(user: @bea, channel: @channel, content: "<div>Worth passing on</div>")
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_text "Worth passing on"
+
+    long_press(*center_of("article[data-message-id='#{message.id}'] .prose"))
+    # Tap once the sheet has finished sliding up
+    sheet = find("[role='dialog'][aria-modal='true'][style*='translateY(0']", text: "Forward")
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script("arguments[0].getAnimations().length", sheet).zero?
+    end
+    tap(sheet.find("button", text: "Forward", exact_text: true))
+
+    dialog = find("[role='dialog']", text: "Forward message")
+    phone(360, KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360)
+    within(dialog) do
+      assert_on_screen find("h2", text: "Forward message")
+      assert_tappable_on_screen find_button("Close")
+      fill_in "Search channels and direct messages", with: "phone"
+      destination = find("ul[aria-label='Forward to'] button", text: "phone-room")
+      assert_operator rect(destination)["height"], :>=, 44
+      destination.click
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Forward to #phone-room")
+      click_button "Forward to #phone-room"
+    end
+    assert_no_selector "[role='dialog']"
+    assert_text "Message forwarded to #phone-room"
+  end
+
+  # Before, Post poll sat under the fold and the title scrolled away
+  test "with the keyboard up Create a poll fills the screen and Post poll stays on it" do
+    phone(360, KEYBOARD_UP_HEIGHT)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "trix-toolbar"
+    find("button[aria-label='Create poll']:not(:disabled)").click
+
+    dialog = find("[role='dialog']", text: "Create a poll")
+    assert_fills_screen(dialog, 360)
+    within(dialog) do
+      fill_in "Question", with: "Lunch?"
+      fill_in "Option 1", with: "Pizza"
+      fill_in "Option 2", with: "Sushi"
+      2.times { click_button "Add option" }
+      fill_in "Option 4", with: "Tacos"
+      assert_tappable_on_screen find("button[aria-label='Remove option 4']")
+
+      assert_on_screen find("h2", text: "Create a poll")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Cancel")
+      assert_tappable_on_screen find_button("Post poll")
+      click_button "Post poll"
+    end
+    assert_no_selector "[role='dialog']"
+    assert_selector "[data-testid='poll-card']", text: "Lunch?"
+  end
+
+  # The Members dialog that opens after Add People: 550px tall with
+  # eleven members, its title and Close above the top of the screen
+  test "with the keyboard up the Members dialog fills the screen and its list scrolls" do
+    8.times do |n|
+      ChannelMembership.create!(user: org_member("phone-dialogs-m#{n}@example.com", "Member #{n}"), channel: @channel)
+    end
+    org_member("phone-dialogs-cal@example.com", "Cal Newcomer")
+    phone(360, 740)
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    find("button", text: "phone-room", match: :first).click
+    within("[data-testid='channel-details']") do
+      click_on "Members", match: :first
+      click_button "Add people"
+    end
+    within(find("[role='dialog']", text: "Add People to Channel")) do
+      find("input[placeholder='Type a name…']").fill_in(with: "Cal")
+      find("button", text: "Cal Newcomer").click
+      click_button "Add People"
+    end
+
+    dialog = find("[role='dialog']", text: "11 members")
+    phone(360, KEYBOARD_UP_HEIGHT)
+    assert_fills_screen(dialog, 360)
+    within(dialog) do
+      assert_on_screen find("h2", text: "Members")
+      assert_tappable_on_screen find_button("Close")
+      assert_tappable_on_screen find_button("Add people")
+      list = find("ul[aria-label='Channel members']")
+      assert_operator page.evaluate_script("arguments[0].scrollHeight - arguments[0].clientHeight", list), :>, 0
+      last = find("li", text: "Member 7")
+      page.execute_script("arguments[0].scrollIntoView({ block: 'end' })", last)
+      assert_on_screen last
+    end
+  end
+
+  test "on a computer Create a poll and Forward message stay centered dialogs" do
+    message = Message.create!(user: @bea, channel: @channel, content: "<div>Desktop words</div>")
+    log_in_as(@user)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    assert_selector "trix-toolbar"
+    find("button[aria-label='Create poll']:not(:disabled)").click
+    assert_centered find("[role='dialog']", text: "Create a poll")
+    assert_operator rect(find_button("Post poll", disabled: true))["height"], :<, 44
+    click_button "Cancel"
+    assert_no_selector "[role='dialog']"
+
+    choose_message_action(find("#messages [data-message-id='#{message.id}']"), "Forward")
+    assert_centered find("[role='dialog']", text: "Forward message")
+    assert_operator rect(find_button("Forward", disabled: true))["height"], :<, 44
+  end
+
   test "on a computer the user group dialog stays a centered dialog" do
     log_in_as(@user)
     visit organization_organization_settings_groups_path(@organization)
@@ -130,6 +247,54 @@ class PhoneDialogsTest < ApplicationSystemTestCase
   def phone(width, height)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
     cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 2, mobile: true)
+  end
+
+  def org_member(email, name)
+    user = create_user(email, name)
+    OrganizationMembership.create!(user: user, organization: @organization, role: "member")
+    user
+  end
+
+  def assert_fills_screen(dialog, width)
+    assert_equal({ "left" => 0, "top" => 0, "width" => width, "height" => KEYBOARD_UP_HEIGHT },
+      rect(dialog).slice("left", "top", "width", "height").transform_values(&:round))
+  end
+
+  def assert_centered(dialog)
+    box = rect(dialog)
+    viewport = page.evaluate_script("[innerWidth, innerHeight]")
+    assert_operator box["left"], :>, 0
+    assert_operator box["top"], :>, 0
+    assert_operator box["width"], :<=, 512
+    assert_operator box["bottom"], :<, viewport[1]
+  end
+
+  def center_of(selector)
+    page.evaluate_script(<<~JS)
+      (() => {
+        const r = document.querySelector("#{selector}").getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      })()
+    JS
+  end
+
+  def touch(type, x, y)
+    cdp("Input.dispatchTouchEvent", type: type, touchPoints: type == "touchEnd" ? [] : [ { x: x, y: y } ])
+  end
+
+  def long_press(x, y)
+    touch("touchStart", x, y)
+    sleep 0.7 # past useLongPress's 500ms
+    touch("touchEnd", x, y)
+  end
+
+  # A mouse click right after a long press is swallowed
+  def tap(element)
+    box = rect(element)
+    x = box["left"] + box["width"] / 2
+    y = box["top"] + box["height"] / 2
+    touch("touchStart", x, y)
+    touch("touchEnd", x, y)
   end
 
   def rect(element)
