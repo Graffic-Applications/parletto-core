@@ -16,15 +16,18 @@ module Api
       before_action :require_organization_membership
       before_action :set_message, only: [ :create, :update, :destroy ]
 
-      STATUSES = %w[in_progress completed].freeze
-
       # Newest save first, up to LIST_LIMIT, with the ids of every saved
       # message so menus and the sidebar count know what is saved, and of
       # the completed ones. ?status=in_progress or completed lists only
       # those; without it, every save as before.
       def index
         saved = visible_saved_messages
-        listed = STATUSES.include?(params[:status]) ? saved.public_send(params[:status]) : saved
+        listed =
+          case params[:status]
+          when "in_progress" then saved.in_progress
+          when "completed" then saved.completed
+          else saved
+          end
         entries = listed.newest_first.limit(LIST_LIMIT)
           .includes(message: [ :user, :channel ]).to_a
         preload_summary_members(entries.map { |entry| entry.message.channel })
