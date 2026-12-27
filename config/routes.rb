@@ -294,7 +294,9 @@ Rails.application.routes.draw do
       post "messages/:message_id/reminders", to: "message_reminders#create", as: :remind_message
       # Forward to another channel or DM the user is in
       post "messages/:message_id/forward", to: "message_forwards#create", as: :forward_message
-      resources :scheduled_messages, only: [ :update, :destroy ] do
+      # Without a channel, the user's pending ones in the whole organization:
+      # the Drafts page's Scheduled tab (PCORE-810)
+      resources :scheduled_messages, only: [ :index, :update, :destroy ] do
         post :send_now, on: :member
       end
       get "messages/search", to: "message_search#index", as: :message_search

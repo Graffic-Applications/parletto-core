@@ -44,7 +44,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/message_search` | `index` | [Search everywhere](#search-all-of-the-bots-channels): `GET /api/v1/messages/search` |
 | `api/v1/unreads` | `index` | [All unreads](#unreads-in-all-of-the-bots-channels): `GET /api/v1/unreads` |
 | `api/v1/organizations` | `mark_all_read` | [Mark all read](#mark-everything-read): `POST /api/v1/organizations/:id/mark_all_read` |
-| `api/v1/scheduled_messages` | `index create update destroy send_now` | [Send later](#schedule-a-message): `GET` and `POST /api/v1/channels/:channel_id/scheduled_messages`, `PATCH` and `DELETE /api/v1/scheduled_messages/:id`, send now: `POST …/:id/send_now` |
+| `api/v1/scheduled_messages` | `index create update destroy send_now` | [Send later](#schedule-a-message): `GET` and `POST /api/v1/channels/:channel_id/scheduled_messages`, every channel's: `GET /api/v1/scheduled_messages`, `PATCH` and `DELETE /api/v1/scheduled_messages/:id`, send now: `POST …/:id/send_now` |
 | `api/v1/saved_messages` | `index create destroy` | [Save and unsave](#save-a-message): `POST` and `DELETE /api/v1/messages/:message_id/save`; Saved list: `GET /api/v1/saved_messages` |
 | `api/v1/message_reminders` | `index create destroy` | [Remind me](#set-a-reminder): `POST /api/v1/messages/:message_id/reminders`, `GET /api/v1/message_reminders`, `DELETE /api/v1/message_reminders/:id` |
 | `api/v1/sidebar_sections` | `index create update destroy` | [Its sidebar sections](#file-a-channel-under-a-section): `GET` and `POST /api/v1/sidebar_sections`, `PATCH` and `DELETE /api/v1/sidebar_sections/:id` |
@@ -1280,6 +1280,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 - With a `thread_root_id` (a message in the channel; a reply's id stands for its thread) it is a reply in that thread, posted at `send_at` exactly as if the bot had [replied](#reply-in-a-thread) then. `"also_in_channel": true` also sends it to the channel. A deleted or system message is a `404` or `422`, as for a reply sent now. If the thread's first message is deleted before `send_at`, the reply is cancelled unsent.
 - `GET /api/v1/channels/:channel_id/scheduled_messages` lists the bot's own pending ones in that channel, not in a thread, soonest first, as `{ "success": true, "scheduled_messages": [ … ] }`. With `?thread_root_id=` it lists those in that thread instead. Nobody else's are listed, and nobody else sees the bot's.
+- `GET /api/v1/scheduled_messages` lists the bot's own pending ones in every channel and DM it is in, threads included, soonest first (up to 100), in the same shape, each with a `"channel": { "id", "name", "kind" }` naming where it will post.
 - `PATCH /api/v1/scheduled_messages/:id` with a new `content`, `send_at` or both edits one and answers with it in the same shape.
 - `DELETE /api/v1/scheduled_messages/:id` cancels one and answers `{ "success": true }`.
 - Scheduling, editing and cancelling are [writes](#rate-limits); the list is a read. Scheduling takes an [`Idempotency-Key`](#retries).

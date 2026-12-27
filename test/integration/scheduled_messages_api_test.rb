@@ -232,4 +232,102 @@ class ScheduledMessagesApiTest < ActionDispatch::IntegrationTest
     reply = Message.find(response.parsed_body["message_id"])
     assert_equal [ root, "Now then" ], [ reply.thread_root, reply.plain_text.strip ]
   end
+
+  # PCORE-810: GET /api/v1/scheduled_messages, the Drafts page's Scheduled tab
+  def list_all
+    get "/api/v1/scheduled_messages", as: :json
+  end
+
+  test "lists the user's pending ones in every channel of the organization, soonest first, with the channel" do
+    second = create_channel("scheduled-api-second")
+    ChannelMembership.create!(user: @user, channel: second)
+    dm = Channel.create!(organization: @organization, created_by: @user, kind: :dm)
+    @created_objects << dm
+    ChannelMembership.create!(user: @user, channel: dm)
+    ChannelMembership.create!(user: @other, channel: dm)
+    root = Message.create!(user: @other, channel: @channel, content: "<div>Root</div>")
+    schedule("Later here", at: 3.hours.from_now)
+    schedule("Soon there", at: 1.hour.from_now, channel: second)
+    schedule("To Other", at: 2.hours.from_now, channel: dm)
+    schedule_reply(root, "Reply")
+    ScheduledMessage.where(thread_root: root).update_all(send_at: 4.hours.from_now)
+
+    list_all
+
+    assert_response :success
+    rows = response.parsed_body["scheduled_messages"]
+    assert_equal [ "Soon there", "To Other", "Later here", "Reply" ], rows.map { |s| s["excerpt"] }
+    assert_equal [ second.id, "scheduled-api-second", "public_channel" ], rows[0]["channel"].values_at("id", "name", "kind")
+    assert_equal [ "Scheduled Other", "direct_message" ], rows[1]["channel"].values_at("name", "kind")
+    assert_equal [ root.id, @channel.id ], rows[3].values_at("thread_root_id", "channel_id")
+  end
+
+  test "the organization's list leaves out other users', other organizations', sent, cancelled and left channels' ones" do
+    mine = ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>Mine</div>", send_at: 1.hour.from_now)
+    ScheduledMessage.create!(user: @other, channel: @channel, content: "<div>Theirs</div>", send_at: 1.hour.from_now)
+    ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>Cancelled</div>", send_at: 1.hour.from_now).cancel!
+    ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>Sent</div>", send_at: 1.hour.from_now)
+      .update_columns(sent_at: Time.current)
+    left = create_channel("scheduled-api-left")
+    ChannelMembership.create!(user: @user, channel: left)
+    ScheduledMessage.create!(user: @user, channel: left, content: "<div>Left</div>", send_at: 1.hour.from_now)
+    ChannelMembership.where(user: @user, channel: left).delete_all
+
+    elsewhere_org = Organization.create!(name: "Scheduled Api Elsewhere")
+    @created_objects << elsewhere_org
+    OrganizationMembership.create!(user: @user, organization: elsewhere_org, role: "member")
+    elsewhere = Channel.create!(name: "scheduled-api-elsewhere-org", organization: elsewhere_org, created_by: @user)
+    @created_objects << elsewhere
+    ChannelMembership.create!(user: @user, channel: elsewhere)
+    theirs_elsewhere = ScheduledMessage.create!(user: @user, channel: elsewhere, content: "<div>Other org</div>", send_at: 1.hour.from_now)
+
+    list_all
+
+    assert_response :success
+    assert_equal [ mine.id ], response.parsed_body["scheduled_messages"].map { |s| s["id"] }
+
+    log_in_as @other
+    list_all
+    assert_response :success
+    assert_equal [ "Theirs" ], response.parsed_body["scheduled_messages"].map { |s| s["excerpt"] }
+
+    # The other organization's list has only its own
+    log_in_as @user
+    get "/api/v1/scheduled_messages", headers: { "X-Parletto-Organization-Id" => elsewhere_org.id.to_s }, as: :json
+    assert_equal [ theirs_elsewhere.id ], response.parsed_body["scheduled_messages"].map { |s| s["id"] }
+  end
+
+  test "the organization's list takes the same number of queries for one or many channels" do
+    schedule("One")
+    one = count_queries { list_all }
+
+    3.times do |i|
+      channel = create_channel("scheduled-api-many-#{i}")
+      ChannelMembership.create!(user: @user, channel: channel)
+      schedule("Many #{i}", channel: channel)
+      dm = Channel.create!(organization: @organization, created_by: @user, kind: :dm)
+      @created_objects << dm
+      ChannelMembership.create!(user: @user, channel: dm)
+      ChannelMembership.create!(user: @other, channel: dm)
+      schedule("DM #{i}", channel: dm)
+    end
+    many = count_queries { list_all }
+
+    assert_equal 7, response.parsed_body["scheduled_messages"].size
+    assert_operator many, :<=, one + 2, "the DMs' members in one go (memberships, users), none per row"
+  end
+
+  test "the organization's list needs a login" do
+    delete session_path
+    list_all
+    assert_response :unauthorized
+  end
+
+  # Cache hits too: the test query cache outlives a request
+  def count_queries(&block)
+    count = 0
+    counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record", &block)
+    count
+  end
 end

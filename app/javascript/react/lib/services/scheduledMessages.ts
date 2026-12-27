@@ -15,6 +15,13 @@ export const scheduledMessagesService = {
       threadRootId !== undefined ? { thread_root_id: threadRootId } : undefined,
     ),
 
+  // The current user's pending ones in every channel and DM of the
+  // organization, threads included, soonest first, each with its channel
+  listAll: () =>
+    api.get<{ success: true; scheduled_messages: ScheduledMessage[] }>(
+      "/api/v1/scheduled_messages",
+    ),
+
   // With a threadRootId, a reply in that thread
   create: (
     channelId: number,

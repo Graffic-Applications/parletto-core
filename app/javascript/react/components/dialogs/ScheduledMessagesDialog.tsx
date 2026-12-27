@@ -160,7 +160,8 @@ interface ScheduledMessageEditFormProps {
   onDone: (saved: boolean) => void;
 }
 
-const ScheduledMessageEditForm: React.FC<ScheduledMessageEditFormProps> = ({
+// Also the Drafts page's Scheduled tab's Edit (PCORE-810)
+export const ScheduledMessageEditForm: React.FC<ScheduledMessageEditFormProps> = ({
   item,
   channelId,
   organizationId,

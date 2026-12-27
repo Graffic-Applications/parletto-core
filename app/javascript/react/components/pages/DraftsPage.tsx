@@ -1,6 +1,11 @@
-import React from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
-import { Pencil, Trash2 } from "lucide-react";
+import React, { useRef } from "react";
+import {
+  Link,
+  useParams,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
+import { Clock, Pencil, Trash2 } from "lucide-react";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
 import { useDrafts } from "../../lib/hooks/useDrafts";
 import { useAuth } from "../../contexts/AuthContext";
@@ -9,6 +14,17 @@ import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
 import { Channel } from "../../types";
+import { ScheduledMessagesTab } from "./ScheduledMessagesTab";
+
+type DraftsTab = "drafts" | "scheduled";
+
+// ?tab=scheduled, so Back from a scheduled message's channel returns to it
+const TAB_PARAM = "tab";
+
+const TABS: { tab: DraftsTab; label: string; Icon: typeof Pencil }[] = [
+  { tab: "drafts", label: "Drafts", Icon: Pencil },
+  { tab: "scheduled", label: "Scheduled", Icon: Clock },
+];
 
 const channelLabel = (channel: Channel | undefined) => {
   if (!channel) return "A conversation you left";
@@ -16,13 +32,41 @@ const channelLabel = (channel: Channel | undefined) => {
 };
 
 /**
- * The unsent composer drafts of the organization on this device, newest
- * first. Each opens its channel, or its thread, where the
- * composer restores it; Discard deletes it.
+ * Drafts | Scheduled, as Slack's "Drafts & sent". Drafts: the unsent
+ * composer drafts of the organization on this device, newest first. Each
+ * opens its channel, or its thread, where the composer restores it; Discard
+ * deletes it. Scheduled: the user's pending Send later messages
+ * (PCORE-810).
  */
 export const DraftsPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: DraftsTab =
+    searchParams.get(TAB_PARAM) === "scheduled" ? "scheduled" : "drafts";
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const selectTab = (next: DraftsTab) =>
+    setSearchParams(next === "drafts" ? {} : { [TAB_PARAM]: next }, {
+      replace: true,
+    });
+  // Tabs in the WAI-ARIA way: one tab stop, the arrow keys, Home and End
+  const onTabKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = TABS.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last ? 0 : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0 ? last : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    selectTab(TABS[next].tab);
+    tabRefs.current[next]?.focus();
+  };
   const { user } = useAuth();
   const drafts = useDrafts(
     user?.id,
@@ -57,12 +101,55 @@ export const DraftsPage: React.FC = () => {
           <ChannelName icon={<Pencil className="w-4 h-4" />} text="Drafts" />
         </div>
         <p className="mt-2 text-xs text-gray-500">
-          Drafts are kept in this browser only, not on your other devices.
+          {tab === "drafts"
+            ? "Drafts are kept in this browser only, not on your other devices."
+            : "Messages you scheduled with Send later, soonest first."}
         </p>
       </div>
 
-      <div className="flex-1 overflow-y-auto bg-gray-50">
-        {drafts.length > 0 ? (
+      <div
+        role="tablist"
+        aria-label="Drafts and scheduled messages"
+        className="flex items-center gap-1 px-2 md:px-4 border-b border-gray-200 bg-white shrink-0"
+      >
+        {TABS.map(({ tab: tabName, label, Icon }, index) => {
+          const selected = tab === tabName;
+          return (
+            <button
+              key={tabName}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
+              type="button"
+              role="tab"
+              id={`drafts-tab-${tabName}`}
+              aria-selected={selected}
+              aria-controls={`drafts-panel-${tabName}`}
+              tabIndex={selected ? 0 : -1}
+              onClick={() => selectTab(tabName)}
+              onKeyDown={(event) => onTabKeyDown(event, index)}
+              className={`flex items-center gap-1.5 px-3 min-h-11 md:min-h-9 text-sm border-b-2 -mb-px focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum rounded-t ${
+                selected
+                  ? "border-parletto-plum text-parletto-plum font-medium"
+                  : "border-transparent text-gray-600 hover:text-gray-900"
+              }`}
+            >
+              <Icon className="w-4 h-4" aria-hidden />
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`drafts-panel-${tab}`}
+        aria-labelledby={`drafts-tab-${tab}`}
+        className="flex-1 overflow-y-auto bg-gray-50"
+      >
+        {tab === "scheduled" ? (
+          <ScheduledMessagesTab organizationId={Number(organizationId)} />
+        ) : drafts.length > 0 ? (
           <ul aria-label="Drafts">
             {drafts.map((draft) => {
               const channel =
