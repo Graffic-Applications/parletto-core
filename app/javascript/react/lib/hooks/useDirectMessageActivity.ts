@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { bumpRisenUnread } from "../utils/sidebarFilters";
 
 /**
@@ -11,14 +11,19 @@ export function useDirectMessageActivity(
   unreadCounts: Record<number, number>
 ): Record<number, number> {
   const [bumpedAt, setBumpedAt] = useState<Record<number, number>>({});
-  const [previousCounts, setPreviousCounts] = useState(unreadCounts);
+  const previousCounts = useRef(unreadCounts);
+  const ids = useRef(dmIds);
+  ids.current = dmIds;
 
-  // Set while rendering, so the row moves in the same frame its badge shows
-  if (unreadCounts !== previousCounts) {
-    setPreviousCounts(unreadCounts);
-    const next = bumpRisenUnread(bumpedAt, previousCounts, unreadCounts, dmIds, Date.now());
-    if (next !== bumpedAt) setBumpedAt(next);
-  }
+  useEffect(() => {
+    const previous = previousCounts.current;
+    previousCounts.current = unreadCounts;
+    if (previous === unreadCounts) return;
+    // Unchanged counts return the same object, so nothing re-renders
+    setBumpedAt((current) =>
+      bumpRisenUnread(current, previous, unreadCounts, ids.current, Date.now())
+    );
+  }, [unreadCounts]);
 
   return bumpedAt;
 }
