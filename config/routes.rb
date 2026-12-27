@@ -226,6 +226,8 @@ Rails.application.routes.draw do
           patch :notification_level
           patch :star
           patch :sidebar_section
+          # "Close conversation" on a DM (PCORE-827)
+          post :close
           post :visit
           # Mark as read from a notification, up to its message (PCORE-693)
           post :mark_read
