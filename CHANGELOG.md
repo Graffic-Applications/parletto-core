@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Phone: Edit history, New section, Rename section, Move to section and the Drafts page's Scheduled tab Edit now fill the screen on a phone, with Close at the top, the middle scrolling and Cancel, Create, Create and move, Back and Save above the on-screen keyboard as 44px taps. Before, a message's earlier versions ran past the bottom of the Edit history dialog with no way to scroll to them (on a computer too), and the phone's message sheet stayed open on top of it. With six sections, Create and move was below the bottom of the screen. With a long message, Save was too. Canvas history already fit and is unchanged. The computer layout is unchanged otherwise. No migration; the apps need no new build. (PCORE-813)
+
 ## [0.1.31] - 2026-12-27
 
 Send later in threads, as in Slack: the thread composer schedules a reply (with "Also send to #channel"), and the thread lists its own scheduled replies. The Drafts page gains a Scheduled tab listing every message you scheduled in the organization, backed by a new `GET /api/v1/scheduled_messages` that bots can call too. On a phone, Forward message, Create a poll, Members, Add a bookmark, Send feedback and Report now fill the screen with their buttons above the on-screen keyboard, and Add People no longer suggests someone you have already picked. Upgrading from v0.1.30 runs 1 migration, which adds two columns to `scheduled_messages` and rewrites no data; back up first. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0130--v0131).

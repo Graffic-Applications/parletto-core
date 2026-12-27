@@ -3,7 +3,13 @@ import { toast } from "sonner";
 import { ScheduledMessage } from "../../types";
 import { Button } from "../ui";
 import { TrixEditor } from "../editor";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  PHONE_DIALOG_BODY,
+} from "../ui/dialog";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
@@ -213,35 +219,45 @@ export const ScheduledMessageEditForm: React.FC<ScheduledMessageEditFormProps> =
   };
 
   return (
-    <div ref={containerRef}>
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
-        <TrixEditor
-          inputId={`scheduled_message_content_${item.id}`}
-          inputName="message[content]"
-          placeholder="Edit your message…"
-          ariaLabel="Edit scheduled message"
-          initialContent={item.content}
-          autoFocus
-          channelId={channelId}
-          uploadUrl={`/organizations/${organizationId}/files`}
-          deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
-          showSendButton={false}
-          className="chat-trix-editor"
-        />
-        <label className="flex flex-col gap-1 text-sm text-gray-700">
-          Send at
-          <input
-            type="datetime-local"
-            value={sendAtValue}
-            min={toDateTimeLocal(new Date())}
-            onChange={(e) => setSendAtValue(e.target.value)}
-            className="border border-gray-300 rounded-md px-3 py-2"
-            required
+    // In a fullScreenOnPhone dialog the editor and time scroll and Back and
+    // Save stay at the bottom
+    <div
+      ref={containerRef}
+      className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+    >
+      <form
+        className="flex flex-col gap-4 max-md:flex-1 max-md:min-h-0"
+        onSubmit={handleSubmit}
+      >
+        <div className={`flex flex-col gap-4 ${PHONE_DIALOG_BODY}`}>
+          <TrixEditor
+            inputId={`scheduled_message_content_${item.id}`}
+            inputName="message[content]"
+            placeholder="Edit your message…"
+            ariaLabel="Edit scheduled message"
+            initialContent={item.content}
+            autoFocus
+            channelId={channelId}
+            uploadUrl={`/organizations/${organizationId}/files`}
+            deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
+            showSendButton={false}
+            className="chat-trix-editor"
           />
-        </label>
-        {sendAt && !sendAtInFuture && (
-          <p className="text-sm text-error">Pick a time in the future.</p>
-        )}
+          <label className="flex flex-col gap-1 text-sm text-gray-700">
+            Send at
+            <input
+              type="datetime-local"
+              value={sendAtValue}
+              min={toDateTimeLocal(new Date())}
+              onChange={(e) => setSendAtValue(e.target.value)}
+              className="border border-gray-300 rounded-md px-3 py-2"
+              required
+            />
+          </label>
+          {sendAt && !sendAtInFuture && (
+            <p className="text-sm text-error">Pick a time in the future.</p>
+          )}
+        </div>
         <div className="flex gap-2 justify-end">
           <Button
             type="button"

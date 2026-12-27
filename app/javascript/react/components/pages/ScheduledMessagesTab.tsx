@@ -162,9 +162,10 @@ export const ScheduledMessagesTab: React.FC<ScheduledMessagesTabProps> = ({
         onOpenChange={(open) => !open && setEditing(null)}
       >
         <DialogContent
-          // As in the Scheduled messages dialog: on a phone the form
-          // scrolls inside the dialog, so Save stays on screen
-          className="max-w-2xl max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto"
+          // On a phone the form fills the screen down to the keyboard, its
+          // editor scrolls and Save stays on screen
+          className="max-w-2xl"
+          fullScreenOnPhone
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <DialogHeader>
