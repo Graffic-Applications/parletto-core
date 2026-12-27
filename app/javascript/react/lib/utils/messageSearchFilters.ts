@@ -1,15 +1,17 @@
 /**
  * The message search box understands `in:<channel>` and `from:<name>`,
- * and `in:@<name>`, `before:`/`after:<YYYY-MM-DD>`, `has:link`, `has:file`
- * and `has:image`. The server parses them (Message::SearchQuery) and returns
- * what it found; the client only builds and removes those tokens in the box.
+ * and `in:@<name>`, `before:`/`after:`/`on:<YYYY-MM-DD>`, `during:<YYYY-MM>`
+ * or `during:<YYYY>`, `is:thread`, and `has:link`, `has:file`, `has:image`,
+ * `has:pin` and `has:reaction`. The server parses them (Message::SearchQuery)
+ * and returns what it found; the client only builds and removes those tokens
+ * in the box.
  */
-export type SearchFilterKey = "in" | "from" | "before" | "after" | "has";
+export type SearchFilterKey = "in" | "from" | "before" | "after" | "on" | "during" | "is" | "has";
 
 /** What has: takes; any other has: value is text. */
-export type SearchHasValue = "link" | "file" | "image";
+export type SearchHasValue = "link" | "file" | "image" | "pin" | "reaction";
 
-const HAS_VALUES: SearchHasValue[] = ["link", "file", "image"];
+const HAS_VALUES: SearchHasValue[] = ["link", "file", "image", "pin", "reaction"];
 
 /** Opens the sidebar search with this text; MessageSearch listens. */
 export const OPEN_MESSAGE_SEARCH_EVENT = "parletto:open-message-search";
@@ -50,11 +52,12 @@ export function searchInConversationQuery(channel: {
 
 // Same token shape as the server: at the start or after a space, a value in
 // quotes (optionally after # or @) or up to the next space. has: only ever
-// means has:link, has:file or has:image (or just the one given); any other
-// has: is text.
+// means one of HAS_VALUES (or just the one given), and is: only is:thread;
+// any other has: or is: is text.
 const filterToken = (key: SearchFilterKey, hasValue?: SearchHasValue) => {
-  const values = (hasValue ? [hasValue] : HAS_VALUES).join("|");
-  const value = key === "has" ? `(?:(?:${values})|"(?:${values})")` : '(?:[#@]?"[^"]*"|\\S+)';
+  const values = key === "is" ? "thread" : (hasValue ? [hasValue] : HAS_VALUES).join("|");
+  const value =
+    key === "has" || key === "is" ? `(?:(?:${values})|"(?:${values})")` : '(?:[#@]?"[^"]*"|\\S+)';
   return new RegExp(`(^|\\s)${key}:${value}(?=\\s|$)`, "gi");
 };
 

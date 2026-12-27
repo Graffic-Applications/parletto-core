@@ -253,8 +253,9 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_equal "deploy from the API", body["messages"].first["excerpt"]
   end
 
-  NO_FILTERS = { "channel" => nil, "dm" => nil, "from" => nil, "before" => nil, "after" => nil, "has_link" => false,
-                 "has_file" => false, "has_image" => false }.freeze
+  NO_FILTERS = { "channel" => nil, "dm" => nil, "from" => nil, "before" => nil, "after" => nil, "on" => nil,
+                 "during" => nil, "is_thread" => false, "has_link" => false, "has_file" => false, "has_image" => false,
+                 "has_pin" => false, "has_reaction" => false }.freeze
 
   test "filters are empty without any, and for a blank query" do
     assert_equal NO_FILTERS, search_page("deploy")["filters"]
@@ -357,6 +358,78 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_equal [ late.id ], search_page("before:2026-10-15", tz: "America/Chicago")["messages"].map { |r| r["id"] }
     assert_empty search_page("before:2026-10-15")["messages"]
     assert_empty search_page("before:2026-10-15", tz: "Mars/Olympus")["messages"]
+  end
+
+  test "returns on:, during:, is:thread, has:pin and has:reaction filters, and applies them" do
+    root = send_message(@channel, "deploy root", created_at: Time.utc(2026, 12, 1, 9))
+    reply = send_message(@channel, "deploy reply", thread_root: root, created_at: Time.utc(2026, 12, 1, 10))
+    Reaction.create!(message: reply, user: @user, emoji: "👍")
+    Pin.create!(message: reply, channel: @channel, pinned_by: @user)
+    plain = send_message(@channel, "deploy plain", created_at: Time.utc(2026, 12, 1, 11))
+    Reaction.create!(message: plain, user: @user, emoji: "👍")
+
+    body = search_page("on:2026-12-01 deploy")
+    assert_equal NO_FILTERS.merge("on" => "2026-12-01"), body["filters"]
+    assert_equal [ plain.id, reply.id, root.id ], body["messages"].map { |r| r["id"] }
+
+    body = search_page("during:2026-12 is:thread")
+    assert_equal NO_FILTERS.merge("during" => "2026-12", "is_thread" => true), body["filters"]
+    assert_equal [ reply.id ], body["messages"].map { |r| r["id"] }
+
+    body = search_page("during:2026 has:pin has:reaction")
+    assert_equal NO_FILTERS.merge("during" => "2026", "has_pin" => true, "has_reaction" => true), body["filters"]
+    assert_equal [ reply.id ], body["messages"].map { |r| r["id"] }
+
+    assert_equal [ plain.id, reply.id ], search("has:reaction").map { |r| r["id"] }
+    assert_empty search("during:2025")
+  end
+
+  test "values the new filters don't take stay text" do
+    send_message(@channel, "deploy")
+
+    body = search_page("on:soon during:2026-13 is:pinned has:pins deploy")
+    assert_equal NO_FILTERS, body["filters"]
+    assert_equal "on:soon during:2026-13 is:pinned has:pins deploy", body["text"]
+    assert_empty body["messages"]
+  end
+
+  test "on: and during: use the tz param on DST days" do
+    # In New York, 2026-03-08 (spring forward) runs 05:00 UTC to 04:00 UTC the 9th
+    send_message(@channel, "deploy 7th", created_at: Time.utc(2026, 3, 8, 4, 59))
+    start = send_message(@channel, "deploy 8th start", created_at: Time.utc(2026, 3, 8, 5))
+    finish = send_message(@channel, "deploy 8th end", created_at: Time.utc(2026, 3, 9, 3, 59))
+    send_message(@channel, "deploy 9th", created_at: Time.utc(2026, 3, 9, 4))
+    # And 2026-11-01 (fall back) runs 04:00 UTC to 05:00 UTC the 2nd
+    late = send_message(@channel, "deploy nov 1st late", created_at: Time.utc(2026, 11, 2, 4, 59))
+
+    ids = ->(query, tz) { search_page(query, tz: tz)["messages"].map { |r| r["id"] } }
+    assert_equal [ finish.id, start.id ], ids.call("on:2026-03-08 deploy", "America/New_York")
+    assert_equal [ late.id ], ids.call("on:2026-11-01 deploy", "America/New_York")
+    assert_empty ids.call("on:2026-11-01 deploy", nil)
+    assert_equal [ late.id ], ids.call("during:2026-11 deploy", "America/New_York")
+    assert_equal 5, ids.call("during:2026 deploy", "America/New_York").size
+  end
+
+  test "the query count of has:pin, has:reaction and is:thread doesn't grow with their matches" do
+    seed = lambda do |count|
+      count.times do |i|
+        root = send_message(@channel, "deploy root #{i}")
+        reply = send_message(@channel, "deploy #{i}", thread_root: root)
+        Pin.create!(message: reply, channel: @channel, pinned_by: @user)
+        Reaction.create!(message: reply, user: @user, emoji: "👍")
+        Reaction.create!(message: reply, user: @other, emoji: "🎉")
+      end
+    end
+    query = "is:thread has:pin has:reaction during:#{Date.current.year} deploy"
+
+    seed.call(1)
+    few_count = count_queries { search_page(query) }
+    assert_equal 1, response.parsed_body["messages"].size
+    seed.call(8)
+    many_count = count_queries { search_page(query) }
+    assert_equal 9, response.parsed_body["messages"].size
+
+    assert_equal few_count, many_count
   end
 
   test "leaves files out of the excerpt and lists them apart, with the matched text" do

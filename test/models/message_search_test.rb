@@ -120,7 +120,9 @@ class MessageSearchTest < ActiveSupport::TestCase
     Message.search(query.text, user: user, organization: @organization,
                    channel_name: query.channel_name, dm_member_prefix: query.dm_member_prefix,
                    author_prefix: query.author_prefix, sent_before: query.before, sent_after: query.after,
+                   sent_on: query.on, sent_during: query.during_dates, is_thread: query.is_thread,
                    has_link: query.has_link, has_file: query.has_file, has_image: query.has_image,
+                   has_pin: query.has_pin, has_reaction: query.has_reaction,
                    time_zone: time_zone, before: before).to_a
   end
 
@@ -370,6 +372,8 @@ class MessageSearchTest < ActiveSupport::TestCase
     common_terms do
       assert_not merged?(paged("deploy", limit: 5, author_prefix: "search"))
       assert_not merged?(paged("deploy", limit: 5, has_link: true))
+      %i[is_thread has_pin has_reaction].each { |filter| assert_not merged?(paged("deploy", limit: 5, filter => true)) }
+      assert merged?(paged("deploy", limit: 5, sent_on: Date.current))
       assert_not merged?(search("deploy"))
       assert_match(/messages_fts/, paged("deploy", limit: 5, author_prefix: "search").to_sql) if sqlite?
     end
@@ -585,5 +589,126 @@ class MessageSearchTest < ActiveSupport::TestCase
 
     assert_equal [ note ], filtered(%(in:@"search me"))
     assert_empty filtered(%(in:@"search other"))
+  end
+
+  test "on: keeps the named day only, in UTC by default" do
+    send_message(@channel, "deploy a", created_at: Time.utc(2026, 11, 30, 23, 59))
+    first = send_message(@channel, "deploy b", created_at: Time.utc(2026, 12, 1, 0, 0))
+    last = send_message(@channel, "deploy c", created_at: Time.utc(2026, 12, 1, 23, 59, 59))
+    send_message(@channel, "deploy d", created_at: Time.utc(2026, 12, 2, 0, 0))
+
+    assert_equal [ last, first ], filtered("on:2026-12-01 deploy")
+    assert_empty filtered("on:2026-12-01 after:2026-12-01")
+  end
+
+  # Each day runs from one local midnight to the next, so a DST day is 23 or 25 hours long
+  test "on: covers a whole DST day in the given time zone" do
+    new_york = ActiveSupport::TimeZone["America/New_York"]
+    # Spring forward: 2026-03-08 runs 05:00 UTC (EST) to 04:00 UTC the 9th (EDT)
+    send_message(@channel, "spring before", created_at: Time.utc(2026, 3, 8, 4, 59))
+    spring_start = send_message(@channel, "spring start", created_at: Time.utc(2026, 3, 8, 5, 0))
+    spring_end = send_message(@channel, "spring end", created_at: Time.utc(2026, 3, 9, 3, 59))
+    send_message(@channel, "spring after", created_at: Time.utc(2026, 3, 9, 4, 0))
+    # Fall back: 2026-11-01 runs 04:00 UTC (EDT) to 05:00 UTC the 2nd (EST)
+    send_message(@channel, "fall before", created_at: Time.utc(2026, 11, 1, 3, 59))
+    fall_start = send_message(@channel, "fall start", created_at: Time.utc(2026, 11, 1, 4, 0))
+    fall_end = send_message(@channel, "fall end", created_at: Time.utc(2026, 11, 2, 4, 59))
+    send_message(@channel, "fall after", created_at: Time.utc(2026, 11, 2, 5, 0))
+
+    assert_equal [ spring_end, spring_start ], filtered("on:2026-03-08 spring", time_zone: new_york)
+    assert_equal [ fall_end, fall_start ], filtered("on:2026-11-01 fall", time_zone: new_york)
+  end
+
+  test "on: a day whose midnight doesn't exist starts when the clocks do" do
+    santiago = ActiveSupport::TimeZone["America/Santiago"]
+    # Chile springs forward at midnight: 2026-09-06 starts at 01:00 -03 (04:00 UTC)
+    # and ends at midnight -03 (03:00 UTC on the 7th)
+    on_5th = send_message(@channel, "deploy late on the 5th", created_at: Time.utc(2026, 9, 6, 3, 59))
+    first = send_message(@channel, "deploy first", created_at: Time.utc(2026, 9, 6, 4, 0))
+    last = send_message(@channel, "deploy last", created_at: Time.utc(2026, 9, 7, 2, 59))
+    send_message(@channel, "deploy on the 7th", created_at: Time.utc(2026, 9, 7, 3, 0))
+
+    assert_equal [ last, first ], filtered("on:2026-09-06", time_zone: santiago)
+    assert_equal [ on_5th ], filtered("on:2026-09-05", time_zone: santiago)
+  end
+
+  test "during: keeps a month or a year, across DST changes in the given time zone" do
+    new_york = ActiveSupport::TimeZone["America/New_York"]
+    # March 2026 runs 05:00 UTC Mar 1 (EST) to 04:00 UTC Apr 1 (EDT)
+    feb = send_message(@channel, "deploy feb", created_at: Time.utc(2026, 3, 1, 4, 59))
+    march_start = send_message(@channel, "deploy march start", created_at: Time.utc(2026, 3, 1, 5, 0))
+    march_end = send_message(@channel, "deploy march end", created_at: Time.utc(2026, 4, 1, 3, 59))
+    april = send_message(@channel, "deploy april", created_at: Time.utc(2026, 4, 1, 4, 0))
+    # 2026 runs 05:00 UTC Jan 1 to 05:00 UTC Jan 1 2027 (EST both ends)
+    send_message(@channel, "deploy 2025", created_at: Time.utc(2026, 1, 1, 4, 59))
+    year_start = send_message(@channel, "deploy 2026 start", created_at: Time.utc(2026, 1, 1, 5, 0))
+    year_end = send_message(@channel, "deploy 2026 end", created_at: Time.utc(2027, 1, 1, 4, 59))
+    send_message(@channel, "deploy 2027", created_at: Time.utc(2027, 1, 1, 5, 0))
+
+    assert_equal [ march_end, march_start ], filtered("during:2026-03 deploy", time_zone: new_york)
+    assert_equal [ year_end, april, march_end, march_start, feb, year_start ], filtered("during:2026 deploy", time_zone: new_york)
+    assert_equal [ march_start ], filtered("during:2026-03 on:2026-03-01", time_zone: new_york)
+    assert_empty filtered("during:2026-03 on:2026-04-01", time_zone: new_york)
+  end
+
+  test "during: keeps cursor paging" do
+    at = Time.utc(2026, 10, 10, 12)
+    tied = 3.times.map { |i| send_message(@channel, "tie #{i}", created_at: at) }
+    send_message(@channel, "too new", created_at: Time.utc(2026, 11, 1))
+
+    assert_equal [ tied[1], tied[0] ], filtered("during:2026-10", before: { created_at: at, id: tied[2].id })
+  end
+
+  test "is:thread keeps thread replies only" do
+    root = send_message(@channel, "deploy root", created_at: 3.minutes.ago)
+    reply = send_message(@channel, "deploy reply", thread_root: root, created_at: 2.minutes.ago)
+    send_message(@channel, "deploy plain", created_at: 1.minute.ago)
+
+    assert_equal [ reply ], filtered("is:thread deploy")
+    assert_equal [ reply ], filtered("is:thread")
+  end
+
+  test "has:pin keeps pinned messages, has:reaction those with any reaction" do
+    pinned = send_message(@channel, "deploy pinned", created_at: 3.minutes.ago)
+    Pin.create!(message: pinned, channel: @channel, pinned_by: @other)
+    reacted = send_message(@channel, "deploy reacted", created_at: 2.minutes.ago)
+    Reaction.create!(message: reacted, user: @user, emoji: "👍")
+    Reaction.create!(message: reacted, user: @other, emoji: "🎉")
+    send_message(@channel, "deploy plain", created_at: 1.minute.ago)
+
+    assert_equal [ pinned ], filtered("has:pin deploy")
+    assert_equal [ reacted ], filtered("has:reaction deploy")
+    assert_empty filtered("has:pin has:reaction")
+
+    Pin.create!(message: reacted, channel: @channel, pinned_by: @other)
+    assert_equal [ reacted ], filtered("has:pin has:reaction")
+  end
+
+  test "is:thread, has:pin and has:reaction combine with from: and in:" do
+    filter_fixture
+    root = send_message(@general, "deploy root", user: @ana)
+    mine = send_message(@general, "deploy reply", user: @ana, thread_root: root)
+    Reaction.create!(message: mine, user: @user, emoji: "👍")
+    other = send_message(@random, "deploy reply", user: @ana, thread_root: send_message(@random, "deploy root"))
+    Reaction.create!(message: other, user: @user, emoji: "👍")
+    Pin.create!(message: other, channel: @random, pinned_by: @user)
+
+    assert_equal [ other, mine ], filtered("is:thread has:reaction from:ana")
+    assert_equal [ mine ], filtered(%(is:thread has:reaction in:"search general"))
+    assert_equal [ other ], filtered("has:pin from:ana deploy")
+  end
+
+  test "has:pin and has:reaction never reach other channels or deleted messages" do
+    hidden = create_channel("search-hidden-pins")
+    ChannelMembership.create!(user: @other, channel: hidden)
+    secret = send_message(hidden, "deploy secret")
+    Pin.create!(message: secret, channel: hidden, pinned_by: @other)
+    Reaction.create!(message: secret, user: @other, emoji: "👍")
+    gone = send_message(@channel, "deploy gone")
+    Reaction.create!(message: gone, user: @user, emoji: "👍")
+    gone.update_columns(deleted_at: Time.current)
+
+    assert_empty filtered("has:pin")
+    assert_empty filtered("has:reaction")
   end
 end
