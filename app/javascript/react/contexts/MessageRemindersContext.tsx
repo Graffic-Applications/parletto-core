@@ -19,7 +19,8 @@ import {
 /**
  * "Remind me about this" on a message, private to the user. Holds
  * the pending reminders in the organization for the Reminders list on the
- * Saved page, sets one from a message's menu, and cancels one. When a
+ * Saved page, sets one from a message's menu or a Saved row, changes one
+ * (a new reminder, then the old one cancelled) and cancels one. When a
  * reminder comes due the server sends "message_reminder": this shows it as a
  * toast linking to the message and, if the page is in the background and
  * browser notifications are allowed, as a browser notification too.
@@ -27,9 +28,12 @@ import {
 interface MessageRemindersContextType {
   reminders: MessageReminder[];
   isLoading: boolean;
+  // A preset, or a custom time. With replacing, the reminder with that id
+  // is cancelled once the new one is set, so a failure keeps the old one.
   remind: (
     message: Pick<Message, "id">,
-    preset: ReminderPreset
+    when: ReminderPreset | Date,
+    options?: { replacing?: number }
   ) => Promise<void>;
   cancel: (reminderId: number) => Promise<void>;
   refresh: () => Promise<void>;
@@ -71,13 +75,28 @@ export const MessageRemindersProvider: React.FC<{
   );
 
   const remind = useCallback(
-    async (message: Pick<Message, "id">, preset: ReminderPreset) => {
-      const at = preset.at(new Date());
+    async (
+      message: Pick<Message, "id">,
+      when: ReminderPreset | Date,
+      { replacing }: { replacing?: number } = {}
+    ) => {
+      const at = when instanceof Date ? when : when.at(new Date());
       try {
         await messageRemindersService.create(message.id, at);
-        toast.success(`Reminder set for ${formatReminderTime(at)}`);
+        if (replacing) {
+          // Already delivered or cancelled elsewhere: nothing left to replace
+          await messageRemindersService.cancel(replacing).catch(() => {});
+        }
+        toast.success(
+          `Reminder ${replacing ? "changed to" : "set for"} ${formatReminderTime(at)}`
+        );
       } catch (error) {
-        toast.error(extractErrorMessage(error, "Couldn't set the reminder"));
+        toast.error(
+          extractErrorMessage(
+            error,
+            replacing ? "Couldn't change the reminder" : "Couldn't set the reminder"
+          )
+        );
       }
       await refresh();
     },

@@ -7,13 +7,8 @@ import React, {
 } from "react";
 import { createPortal } from "react-dom";
 import { addHours, startOfHour } from "date-fns";
-import { Button } from "../ui";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
-import {
-  fromDateTimeLocal,
-  SEND_LATER_PRESETS,
-  toDateTimeLocal,
-} from "../../lib/utils/sendLaterPresets";
+import { CustomTimeDialog } from "../dialogs/CustomTimeDialog";
+import { SEND_LATER_PRESETS } from "../../lib/utils/sendLaterPresets";
 
 interface SendLaterMenuProps {
   open: boolean;
@@ -86,7 +81,6 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<MenuPosition | null>(null);
   const [customOpen, setCustomOpen] = useState(false);
-  const [customValue, setCustomValue] = useState("");
 
   // Close when clicking outside the menu or pressing Escape
   useEffect(() => {
@@ -136,24 +130,7 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
 
   const openCustom = () => {
     onOpenChange(false);
-    // The time already set, else the next whole hour after an hour from now
-    setCustomValue(
-      toDateTimeLocal(at ?? startOfHour(addHours(new Date(), 2))),
-    );
     setCustomOpen(true);
-  };
-
-  const customAt = fromDateTimeLocal(customValue);
-  const customInFuture = !!customAt && customAt.getTime() > Date.now();
-
-  const handleCustomSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
-    // The dialog is portalled, but React still bubbles this submit to the
-    // composer's form, which would send the message now
-    event.stopPropagation();
-    if (!customAt || !customInFuture) return;
-    setCustomOpen(false);
-    onPick(customAt);
   };
 
   return (
@@ -209,48 +186,14 @@ export const SendLaterMenu: React.FC<SendLaterMenuProps> = ({
           </div>,
           document.body,
         )}
-      <Dialog open={customOpen} onOpenChange={setCustomOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Send later</DialogTitle>
-          </DialogHeader>
-          <form onSubmit={handleCustomSubmit} className="flex flex-col gap-4">
-            <label className="flex flex-col gap-1 text-sm text-gray-700">
-              Date and time
-              <input
-                type="datetime-local"
-                value={customValue}
-                min={toDateTimeLocal(new Date())}
-                onChange={(e) => setCustomValue(e.target.value)}
-                className="border border-gray-300 rounded-md px-3 py-2"
-                required
-              />
-            </label>
-            {customAt && !customInFuture && (
-              <p className="text-sm text-error">Pick a time in the future.</p>
-            )}
-            <div className="flex gap-2 justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={PHONE_TAP}
-                onClick={() => setCustomOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                className={PHONE_TAP}
-                disabled={!customInFuture}
-              >
-                Set time
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
+      <CustomTimeDialog
+        open={customOpen}
+        onOpenChange={setCustomOpen}
+        title="Send later"
+        // The time already set, else the next whole hour after an hour from now
+        initial={at ?? startOfHour(addHours(new Date(), 2))}
+        onPick={onPick}
+      />
     </>
   );
 };

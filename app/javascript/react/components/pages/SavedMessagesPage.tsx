@@ -26,10 +26,15 @@ import ChannelName from "../ui/ChannelName";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { formatReminderTime } from "../../lib/utils/reminderPresets";
-import { SavedMessage } from "../../types";
+import { RemindMeMenuButton } from "../messages/RemindMeMenuButton";
+import { MessageReminder, SavedMessage } from "../../types";
 
 const channelLabel = (channel: SavedMessage["channel"]) =>
   channel.kind === "direct_message" ? channel.name : `#${channel.name}`;
+
+// Change and Cancel on a row's reminder line: links in looks, 44px on a phone
+const REMINDER_ACTION =
+  "inline-flex items-center min-h-11 md:min-h-0 px-1 rounded text-parletto-plum hover:underline cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum";
 
 type SavedTab = "in_progress" | "completed";
 
@@ -49,8 +54,11 @@ const TABS: { tab: SavedTab; label: string; Icon: typeof Bookmark }[] = [
  * link, in its thread for a reply, and Unsave removes it from either tab.
  * Refetched on open; there are no live updates.
  *
- * Above In progress, Reminders lists the pending "Remind me" reminders,
- * soonest first, each with Cancel.
+ * Each entry has Remind me, the message menu's times and a custom one
+ * (PCORE-819). One with a pending reminder says when it is due instead,
+ * with Change and Cancel. Above In progress, Reminders lists the other
+ * pending reminders, on messages not listed below, soonest first, each with
+ * Cancel.
  */
 export const SavedMessagesPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
@@ -104,7 +112,18 @@ export const SavedMessagesPage: React.FC = () => {
   const entries = (data?.saved_messages ?? []).filter(
     (entry) => !!entry.completed_at === completedTab
   );
-  const pendingReminders = completedTab ? [] : (reminders?.reminders ?? []);
+  // A message's soonest pending reminder; the list comes soonest first
+  const reminderByMessage = new Map<number, MessageReminder>();
+  for (const reminder of reminders?.reminders ?? []) {
+    if (!reminderByMessage.has(reminder.message_id))
+      reminderByMessage.set(reminder.message_id, reminder);
+  }
+  const listedMessageIds = new Set(entries.map((entry) => entry.message_id));
+  const pendingReminders = completedTab
+    ? []
+    : (reminders?.reminders ?? []).filter(
+        (reminder) => !listedMessageIds.has(reminder.message_id)
+      );
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -232,74 +251,120 @@ export const SavedMessagesPage: React.FC = () => {
               completedTab ? "Completed saved messages" : "Saved messages"
             }
           >
-            {entries.map((entry) => (
-              <li
-                key={entry.id}
-                className="flex items-start border-b border-gray-200 hover:bg-gray-100 transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() =>
-                    saved.setCompleted({ id: entry.message_id }, !completedTab)
-                  }
-                  className="ml-1 mt-3 md:ml-3 md:mt-4 shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-                  title={completedTab ? "Move to In progress" : "Mark complete"}
-                  aria-label={
-                    completedTab ? "Move to In progress" : "Mark complete"
-                  }
+            {entries.map((entry) => {
+              const reminder = reminderByMessage.get(entry.message_id);
+              return (
+                <li
+                  key={entry.id}
+                  className="group flex items-start border-b border-gray-200 hover:bg-gray-100 transition-colors"
                 >
-                  {completedTab ? (
-                    <SquareCheckBig
-                      className="w-5 h-5 text-parletto-plum"
-                      aria-hidden
-                    />
-                  ) : (
-                    <Square className="w-5 h-5" aria-hidden />
-                  )}
-                </button>
-                <Link
-                  // The saved route always has the organization
-                  to={messagePath(
-                    organizationId as string,
-                    entry.channel_id,
-                    entry.message_id,
-                    entry.thread_root_id
-                  )}
-                  className="flex-1 min-w-0 py-4 pr-4 pl-1 md:pl-3"
-                >
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <strong className="text-gray-900 text-sm font-semibold">
-                      {entry.message.user.name}
-                    </strong>
-                    <span className="text-gray-500 text-xs">in</span>
-                    <span className="text-parletto-plum text-sm font-medium">
-                      {channelLabel(entry.channel)}
-                    </span>
-                    {entry.thread_root_id && (
-                      <span className="text-gray-500 text-xs">(thread)</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      saved.setCompleted({ id: entry.message_id }, !completedTab)
+                    }
+                    className="ml-1 mt-3 md:ml-3 md:mt-4 shrink-0 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+                    title={completedTab ? "Move to In progress" : "Mark complete"}
+                    aria-label={
+                      completedTab ? "Move to In progress" : "Mark complete"
+                    }
+                  >
+                    {completedTab ? (
+                      <SquareCheckBig
+                        className="w-5 h-5 text-parletto-plum"
+                        aria-hidden
+                      />
+                    ) : (
+                      <Square className="w-5 h-5" aria-hidden />
                     )}
-                    <span className="text-gray-500 text-xs">·</span>
-                    <span className="text-gray-500 text-xs">
-                      {entry.completed_at
-                        ? `Completed ${formatRelativeTime(entry.completed_at)}`
-                        : `Saved ${formatRelativeTime(entry.saved_at)}`}
-                    </span>
+                  </button>
+                  <div className="flex-1 min-w-0">
+                    <Link
+                      // The saved route always has the organization
+                      to={messagePath(
+                        organizationId as string,
+                        entry.channel_id,
+                        entry.message_id,
+                        entry.thread_root_id
+                      )}
+                      className={`block py-4 pr-4 pl-1 md:pl-3 ${reminder ? "pb-1" : ""}`}
+                    >
+                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                        <strong className="text-gray-900 text-sm font-semibold">
+                          {entry.message.user.name}
+                        </strong>
+                        <span className="text-gray-500 text-xs">in</span>
+                        <span className="text-parletto-plum text-sm font-medium">
+                          {channelLabel(entry.channel)}
+                        </span>
+                        {entry.thread_root_id && (
+                          <span className="text-gray-500 text-xs">(thread)</span>
+                        )}
+                        <span className="text-gray-500 text-xs">·</span>
+                        <span className="text-gray-500 text-xs">
+                          {entry.completed_at
+                            ? `Completed ${formatRelativeTime(entry.completed_at)}`
+                            : `Saved ${formatRelativeTime(entry.saved_at)}`}
+                        </span>
+                      </div>
+                      <div className="text-gray-800 text-sm line-clamp-2 break-words">
+                        {entry.message.excerpt || "(attachment)"}
+                      </div>
+                    </Link>
+                    {reminder && (
+                      <div className="flex items-center gap-1 flex-wrap pb-2 md:pb-3 pr-4 pl-1 md:pl-3 text-xs text-gray-600">
+                        <AlarmClock
+                          className="w-3.5 h-3.5 text-parletto-plum"
+                          aria-hidden
+                        />
+                        <span>Due {formatReminderTime(reminder.remind_at)}</span>
+                        <span className="text-gray-400" aria-hidden>
+                          ·
+                        </span>
+                        <RemindMeMenuButton
+                          messageId={entry.message_id}
+                          replacing={reminder}
+                          label="Change reminder"
+                          className={REMINDER_ACTION}
+                        >
+                          Change
+                        </RemindMeMenuButton>
+                        <span className="text-gray-400" aria-hidden>
+                          ·
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => reminders?.cancel(reminder.id)}
+                          className={REMINDER_ACTION}
+                          aria-label="Cancel reminder"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <div className="text-gray-800 text-sm line-clamp-2 break-words">
-                    {entry.message.excerpt || "(attachment)"}
-                  </div>
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => saved.toggleSave({ id: entry.message_id })}
-                  className="m-3 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
-                  title="Unsave message"
-                  aria-label="Unsave message"
-                >
-                  <BookmarkMinus className="w-4 h-4" />
-                </button>
-              </li>
-            ))}
+                  {!reminder && (
+                    <RemindMeMenuButton
+                      messageId={entry.message_id}
+                      label="Remind me"
+                      // On a phone always there; on desktop on hover or focus
+                      className="mt-3 -mr-2 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:aria-expanded:opacity-100"
+                    >
+                      <AlarmClock className="w-4 h-4" />
+                    </RemindMeMenuButton>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => saved.toggleSave({ id: entry.message_id })}
+                    className="m-3 inline-flex items-center justify-center min-h-11 min-w-11 md:min-h-0 md:min-w-0 rounded p-1.5 text-gray-500 hover:text-parletto-plum hover:bg-gray-50 cursor-pointer"
+                    title="Unsave message"
+                    aria-label="Unsave message"
+                  >
+                    <BookmarkMinus className="w-4 h-4" />
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         ) : completedTab ? (
           <div className="flex-1 flex items-center justify-center p-8">
