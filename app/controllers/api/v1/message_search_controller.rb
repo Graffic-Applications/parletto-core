@@ -31,7 +31,8 @@ module Api
         page = Message.search(search.text, user: current_user, organization: current_organization,
           channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
-          has_link: search.has_link, time_zone: search_time_zone, before: before, archived: search_archived?,
+          has_link: search.has_link, has_file: search.has_file, has_image: search.has_image,
+          time_zone: search_time_zone, before: before, archived: search_archived?,
           limit: Message::SEARCH_LIMIT + 1)
           .includes(:channel, user: { photo_attachment: :blob }, rich_text_content: { embeds_attachments: :blob })
           .to_a
@@ -97,7 +98,9 @@ module Api
           from: search.author_prefix,
           before: search.before&.iso8601,
           after: search.after&.iso8601,
-          has_link: search.has_link
+          has_link: search.has_link,
+          has_file: search.has_file,
+          has_image: search.has_image
         }
       end
 

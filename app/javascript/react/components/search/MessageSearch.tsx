@@ -23,6 +23,7 @@ import {
   OpenMessageSearchDetail,
   removeSearchFilter,
   SearchFilterKey,
+  SearchHasValue,
 } from "../../lib/utils/messageSearchFilters";
 import { Button, LoadingSpinner } from "../ui";
 import { BotBadge } from "../ui/BotBadge";
@@ -100,6 +101,8 @@ const FILTER_HELP: { syntax: string; meaning: string; insert: string }[] = [
   { syntax: "after:YYYY-MM-DD", meaning: "sent after that day", insert: "after:" },
   { syntax: "before:YYYY-MM-DD", meaning: "sent before that day", insert: "before:" },
   { syntax: "has:link", meaning: "messages with a link", insert: "has:link " },
+  { syntax: "has:file", meaning: "messages with a file", insert: "has:file " },
+  { syntax: "has:image", meaning: "messages with an image", insert: "has:image " },
 ];
 
 // Buttons next to the box keep its focus, so a phone keeps its keyboard up
@@ -265,8 +268,8 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
     requestAnimationFrame(() => box.setSelectionRange(next.length, next.length));
   };
 
-  const removeFilter = (key: SearchFilterKey) => {
-    setInput((current) => removeSearchFilter(current, key));
+  const removeFilter = (key: SearchFilterKey, hasValue?: SearchHasValue) => {
+    setInput((current) => removeSearchFilter(current, key, hasValue));
     inputRef.current?.focus();
   };
 
@@ -278,13 +281,15 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   // Hide results for an older query while the new one is debouncing or loading
   const resultsCurrent = enabled && resultsQuery === normalize(input);
   const filters = resultsCurrent ? data?.pages[0]?.filters : undefined;
-  const chips: { key: SearchFilterKey; label: string }[] = [];
+  const chips: { key: SearchFilterKey; hasValue?: SearchHasValue; label: string }[] = [];
   if (filters?.channel) chips.push({ key: "in", label: `in #${filters.channel.name}` });
   if (filters?.dm) chips.push({ key: "in", label: `in @${filters.dm}` });
   if (filters?.from) chips.push({ key: "from", label: `from ${filters.from}` });
   if (filters?.after) chips.push({ key: "after", label: `after ${filters.after}` });
   if (filters?.before) chips.push({ key: "before", label: `before ${filters.before}` });
-  if (filters?.has_link) chips.push({ key: "has", label: "has link" });
+  if (filters?.has_link) chips.push({ key: "has", hasValue: "link", label: "has link" });
+  if (filters?.has_file) chips.push({ key: "has", hasValue: "file", label: "has file" });
+  if (filters?.has_image) chips.push({ key: "has", hasValue: "image", label: "has image" });
 
   // Only for the text in the box, not one still debouncing
   const directoryCurrent = directoryEnabled && query === normalize(input);
@@ -413,13 +418,13 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
             <ul aria-label="Search filters" className="flex flex-wrap gap-1.5 px-4 pt-3 pb-3 md:pb-1">
               {chips.map((chip) => (
                 <li
-                  key={chip.key}
+                  key={chip.hasValue ? `${chip.key}:${chip.hasValue}` : chip.key}
                   className="inline-flex items-center gap-1 rounded-full bg-parletto-plum/10 pl-2.5 pr-1 py-0.5 text-xs font-medium text-parletto-plum"
                 >
                   {chip.label}
                   <button
                     type="button"
-                    onClick={() => removeFilter(chip.key)}
+                    onClick={() => removeFilter(chip.key, chip.hasValue)}
                     aria-label={`Remove filter ${chip.label}`}
                     className="relative rounded-full p-0.5 hover:bg-parletto-plum/20 after:absolute after:-inset-3.5 md:after:hidden"
                   >

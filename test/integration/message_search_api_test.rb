@@ -253,7 +253,8 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_equal "deploy from the API", body["messages"].first["excerpt"]
   end
 
-  NO_FILTERS = { "channel" => nil, "dm" => nil, "from" => nil, "before" => nil, "after" => nil, "has_link" => false }.freeze
+  NO_FILTERS = { "channel" => nil, "dm" => nil, "from" => nil, "before" => nil, "after" => nil, "has_link" => false,
+                 "has_file" => false, "has_image" => false }.freeze
 
   test "filters are empty without any, and for a blank query" do
     assert_equal NO_FILTERS, search_page("deploy")["filters"]
@@ -292,6 +293,61 @@ class MessageSearchApiTest < ActionDispatch::IntegrationTest
     assert_equal NO_FILTERS.merge("dm" => "searcher o", "after" => "2026-10-01", "before" => "2026-10-15", "has_link" => true),
                  body["filters"]
     assert_equal [ hit.id ], body["messages"].map { |r| r["id"] }
+  end
+
+  def file_blob(filename, content_type, organization: @organization)
+    ActiveStorage::Blob.create_and_upload!(io: StringIO.new("file"), filename: filename, content_type: content_type,
+      key: "organizations/#{organization.id}/files/#{SecureRandom.alphanumeric(28)}#{File.extname(filename)}")
+  end
+
+  def send_files(channel, text, *blobs, user: @other, **attrs)
+    embeds = blobs.map { |blob| %(<action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>) }
+    Message.create!(user: user, channel: channel, content: "<div>#{text}</div>#{embeds.join}", **attrs)
+  end
+
+  test "has:file finds messages with any file, has:image those with an image" do
+    image = send_files(@channel, "deploy screenshot", file_blob("shot.png", "image/png"))
+    pdf = send_files(@channel, "deploy notes", file_blob("notes.pdf", "application/pdf"))
+    both = send_files(@channel, "deploy both", file_blob("a.pdf", "application/pdf"), file_blob("b.jpg", "image/jpeg"))
+    send_message(@channel, "deploy no files https://example.com")
+
+    body = search_page("has:file deploy")
+    assert_equal NO_FILTERS.merge("has_file" => true), body["filters"]
+    assert_equal [ both.id, pdf.id, image.id ], body["messages"].map { |r| r["id"] }
+
+    body = search_page("has:image")
+    assert_equal NO_FILTERS.merge("has_image" => true), body["filters"]
+    assert_equal [ both.id, image.id ], body["messages"].map { |r| r["id"] }
+  end
+
+  test "has:file and has:image combine with has:link, in: and from:" do
+    other_channel = create_channel("search-api-other-files")
+    ChannelMembership.create!(user: @user, channel: other_channel)
+    ChannelMembership.create!(user: @third, channel: @channel)
+    linked = send_files(@channel, "see https://example.com", file_blob("a.png", "image/png"))
+    send_files(@channel, "no link", file_blob("b.png", "image/png"))
+    send_message(@channel, "link only https://example.com")
+    by_third = send_files(@channel, "from third", file_blob("c.txt", "text/plain"), user: @third)
+    send_files(other_channel, "elsewhere", file_blob("d.png", "image/png"))
+
+    assert_equal [ linked.id ], search("has:image has:link").map { |r| r["id"] }
+    assert_equal [ linked.id ], search("has:link has:file in:#search-api-mine").map { |r| r["id"] }
+    assert_equal [ by_third.id ], search(%(has:file from:"searcher t")).map { |r| r["id"] }
+    assert_empty search(%(has:image from:"searcher t"))
+    assert_equal 3, search("has:file in:#search-api-mine").size
+  end
+
+  test "has:file leaves out deleted messages, other organizations' files and other channels" do
+    deleted = send_files(@channel, "gone", file_blob("gone.png", "image/png"))
+    deleted.update!(deleted_at: Time.current)
+    # A blob outside this organization's files (a stray embed) isn't a file here
+    send_files(@channel, "stray", file_blob("x.png", "image/png", organization: create_organization("Search Api Elsewhere")))
+    hidden = create_channel("search-api-hidden-files")
+    ChannelMembership.create!(user: @other, channel: hidden)
+    send_files(hidden, "hidden", file_blob("h.png", "image/png"))
+
+    assert_empty search("has:file")
+    assert_empty search("has:image")
   end
 
   test "date filters use the tz param, and fall back to UTC for an unknown zone" do
