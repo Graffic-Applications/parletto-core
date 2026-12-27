@@ -80,6 +80,21 @@ class BotScheduledMessagesTest < ActionDispatch::IntegrationTest
       "the bot's stay private to it"
   end
 
+  test "a bot lists its own in every channel it is in, with the channel" do
+    @bot.user.ensure_membership_in(@other_channel)
+    there = ScheduledMessage.create!(user: @bot.user, channel: @other_channel, content: "<div>There</div>", send_at: 1.hour.from_now)
+    here = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Here</div>", send_at: 2.hours.from_now)
+    ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>The owner's</div>", send_at: 1.hour.from_now)
+
+    get "/api/v1/scheduled_messages", headers: auth, as: :json
+
+    assert_response :success
+    rows = response.parsed_body["scheduled_messages"]
+    assert_equal [ there.id, here.id ], rows.map { |s| s["id"] }
+    assert_equal [ "bot-scheduled-other-room", "bot-scheduled-room" ], rows.map { |s| s.dig("channel", "name") }
+    assert_equal Api::V1::BaseController::BOT_READ_LIMIT.to_s, response.headers["X-RateLimit-Limit"]
+  end
+
   test "a bot edits and cancels its own, but not someone else's" do
     ours = ScheduledMessage.create!(user: @bot.user, channel: @channel, content: "<div>Ours</div>", send_at: 2.hours.from_now)
     theirs = ScheduledMessage.create!(user: @user, channel: @channel, content: "<div>Theirs</div>", send_at: 1.hour.from_now)

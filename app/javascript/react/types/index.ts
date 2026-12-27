@@ -378,6 +378,8 @@ export interface ScheduledMessage {
   // A reply in this thread, also sent to the channel if also_in_channel
   thread_root_id: number | null;
   also_in_channel: boolean;
+  // Where it will post; only in the organization's list (PCORE-810)
+  channel?: { id: number; name: string; kind: string };
 }
 
 export interface PollOption {
