@@ -128,6 +128,8 @@ export interface Channel {
   // Announcement channel: only organization owners post, others
   // react and reply in threads
   only_owners_can_post?: boolean;
+  // "Bo joined" and "Bo left" lines are posted in it (false hides them)
+  join_leave_messages_enabled?: boolean;
   organization_id: number;
   archived: boolean;
   archived_at?: string;
@@ -441,6 +443,9 @@ export interface ChannelWithMembership extends Channel {
   can_rename?: boolean;
   // Whether the current user may set the topic (same rule as adding members)
   can_edit_description?: boolean;
+  // Whether the current user may turn join and leave lines off or on:
+  // owners and its creator (Channel#join_leave_messages_editable_by?)
+  can_set_join_leave_messages?: boolean;
   // Whether the current user may remove others from it: organization
   // owners and its creator, never in General or a DM
   // (Channel#members_removable_by?)
@@ -658,7 +663,11 @@ export interface AuditEvent {
     // whether the icon was removed, never the file
     removed?: boolean;
     // channel_updated: [old, new] for each setting that changed
-    changes?: { name?: [string, string]; only_owners_can_post?: [boolean, boolean] };
+    changes?: {
+      name?: [string, string];
+      only_owners_can_post?: [boolean, boolean];
+      join_leave_messages_enabled?: [boolean, boolean];
+    };
   };
   created_at: string;
 }

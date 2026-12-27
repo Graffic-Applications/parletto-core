@@ -177,7 +177,7 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
     case "organization_icon_changed":
       return event.metadata.removed ? "removed the organization icon" : "changed the organization icon";
-    // A rename, the posting restriction, or both on one row
+    // A rename, the posting restriction, join and leave lines, or several on one row
     case "channel_updated": {
       const changes = event.metadata.changes ?? {};
       const prefix = event.metadata.private ? "🔒" : "#";
@@ -188,6 +188,13 @@ export const describeAuditEvent = (event: AuditEvent): string => {
           changes.only_owners_can_post[1]
             ? `made ${channelLabel(event)} owners-only for posting`
             : `let everyone post in ${channelLabel(event)}`
+        );
+      }
+      if (changes.join_leave_messages_enabled) {
+        parts.push(
+          changes.join_leave_messages_enabled[1]
+            ? `showed join and leave messages in ${channelLabel(event)}`
+            : `hid join and leave messages in ${channelLabel(event)}`
         );
       }
       return parts.length ? parts.join(" and ") : `changed ${channelLabel(event)}`;

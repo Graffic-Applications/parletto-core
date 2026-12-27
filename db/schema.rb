@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_27_120000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -166,6 +166,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_26_130000) do
     t.boolean "only_owners_can_post", default: false, null: false
     t.string "import_ref"
     t.integer "self_dm_user_id"
+    t.boolean "join_leave_messages_enabled", default: true, null: false
     t.index "organization_id, lower(name)", name: "index_channels_on_organization_id_and_lower_name", unique: true, where: "name IS NOT NULL AND deleted_at IS NULL"
     t.index ["archived_at"], name: "index_channels_on_archived_at"
     t.index ["created_by_id"], name: "index_channels_on_created_by_id"

@@ -195,6 +195,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
       "description": null,
       "kind": "public_channel",
       "only_owners_can_post": false,
+      "join_leave_messages_enabled": true,
       "organization_id": 1,
       "archived": false,
       …
@@ -203,7 +204,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. Its `members` lists the others in it (`id`, `name`, `bot`), and `system_dm` is `true` only for Parletto's welcome DM. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. Its `members` lists the others in it (`id`, `name`, `bot`), and `system_dm` is `true` only for Parletto's welcome DM. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `join_leave_messages_enabled` is `false` where the channel's owners turned off "Show when people join or leave": no "joined" or "left" [system lines](#read-messages) are posted there, while the others (renamed, description, pinned) still are. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`.
 
 ### Read one channel
 
@@ -249,7 +250,7 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 ```
 
 - An empty `description` clears it. Over 250 characters is a `422`.
-- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
+- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post`, `join_leave_messages_enabled` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
 - A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Setting the description counts as a [write](#rate-limits).

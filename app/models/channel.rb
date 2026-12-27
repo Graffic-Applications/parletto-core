@@ -253,6 +253,19 @@ class Channel < ApplicationRecord
     membership.owner? || created_by_id == user.id
   end
 
+  # Who may turn the "Bo joined" and "Bo left" lines off or on (channel
+  # details' "Show when people join or leave", PCORE-825): organization
+  # owners and the channel's creator, Slack's channel managers. General
+  # included, never in a DM or an archived channel, by a guest or a bot.
+  def join_leave_messages_editable_by?(user)
+    return false if user.nil? || user.bot? || dm? || archived?
+
+    membership = user.organization_membership_for(organization)
+    return false if membership.nil? || membership.guest?
+
+    membership.owner? || created_by_id == user.id
+  end
+
   # Same as editing, except General keeps its name (see general_name_unchanged)
   def can_be_renamed_by?(user)
     can_be_edited_by?(user) && !general?

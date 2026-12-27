@@ -183,6 +183,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             name: string;
             description?: string | null;
             only_owners_can_post?: boolean;
+            join_leave_messages_enabled?: boolean;
           };
         }>(["channel", data.channel_id], (current) =>
           current && data.channel_name
@@ -197,6 +198,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
                   // Swaps the composer and the owners-only notice
                   ...("only_owners_can_post" in data && {
                     only_owners_can_post: !!data.only_owners_can_post,
+                  }),
+                  // Channel details' "Show when people join or leave"
+                  ...("join_leave_messages_enabled" in data && {
+                    join_leave_messages_enabled: !!data.join_leave_messages_enabled,
                   }),
                 },
               }

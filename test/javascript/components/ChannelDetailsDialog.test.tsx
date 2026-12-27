@@ -144,6 +144,7 @@ describe("ChannelDetailsDialog", () => {
           onLeave={actions.onLeave}
           onAddPeople={actions.onAddPeople}
           onSearchInChannel={actions.onSearchInChannel}
+          onToggleJoinLeaveMessages={actions.onToggleJoinLeaveMessages}
         />
       </>
     );
@@ -378,6 +379,35 @@ describe("ChannelDetailsDialog", () => {
     expect(levelShown()).toBe("Only mentions");
     await click(muteSwitch());
     expect(actions.onSetNotificationLevel).toHaveBeenCalledWith("all");
+  });
+
+  it("Show when people join or leave is a switch, on unless the channel turned it off (PCORE-825)", async () => {
+    const joinLeaveSwitch = () =>
+      Array.from(dialog()!.querySelectorAll('button[role="switch"]')).find((b) =>
+        b.textContent?.includes("Show when people join or leave")
+      ) as HTMLElement | undefined;
+
+    await render();
+    await openDetails();
+    expect(joinLeaveSwitch()).toBeUndefined();
+    act(() => root.unmount());
+
+    actions.onToggleJoinLeaveMessages = jest.fn();
+    root = createRoot(container);
+    await render();
+    await openDetails();
+    expect(joinLeaveSwitch()!.getAttribute("aria-checked")).toBe("true");
+    expect(joinLeaveSwitch()!.className).toContain("min-h-11");
+    await click(joinLeaveSwitch()!);
+    expect(actions.onToggleJoinLeaveMessages).toHaveBeenCalledTimes(1);
+    // A setting, like the posting restriction: the details stay open
+    expect(dialog()).not.toBeNull();
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    await render(channel({ join_leave_messages_enabled: false }));
+    await openDetails();
+    expect(joinLeaveSwitch()!.getAttribute("aria-checked")).toBe("false");
   });
 
   it("a DM's switch is Mute conversation", async () => {

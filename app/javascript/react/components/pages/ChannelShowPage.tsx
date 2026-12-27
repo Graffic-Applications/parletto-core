@@ -436,6 +436,30 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError("Failed to change who can post"),
   });
 
+  const joinLeaveMessagesMutation = useMutation({
+    mutationFn: (enabled: boolean) =>
+      channelsService.update(channelId, { join_leave_messages_enabled: enabled }),
+    onSuccess: ({ channel: saved }) => {
+      queryClient.setQueryData<typeof channelData>(
+        ["channel", channelId],
+        (current) =>
+          current && {
+            ...current,
+            channel: {
+              ...current.channel,
+              join_leave_messages_enabled: saved.join_leave_messages_enabled !== false,
+            },
+          }
+      );
+      toast.success(
+        saved.join_leave_messages_enabled !== false
+          ? "People joining or leaving will be shown in this channel"
+          : "People joining or leaving won't be shown in this channel"
+      );
+    },
+    onError: handleMutationError("Failed to change join and leave messages"),
+  });
+
   const leaveMutation = useLeaveChannel(channelId, {
     onLeft: () => navigate(organizationId ? `/organizations/${organizationId}` : "/"),
     onError: handleMutationError,
@@ -556,6 +580,13 @@ const ChannelShowPageContent: React.FC = () => {
     onToggleOnlyOwnersCanPost:
       canSetPostingRestriction && !previewing
         ? () => postingRestrictionMutation.mutate(!channel.only_owners_can_post)
+        : undefined,
+    onToggleJoinLeaveMessages:
+      channel.can_set_join_leave_messages && !previewing
+        ? () =>
+            joinLeaveMessagesMutation.mutate(
+              channel.join_leave_messages_enabled === false
+            )
         : undefined,
     onToggleStar: memberOnly(() => starChannel(channelId, !isStarred)),
     isStarred,

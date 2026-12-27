@@ -145,6 +145,7 @@ class OrganizationExport
         private: !channel.public_channel?,
         archived_at: channel.archived_at,
         only_owners_can_post: channel.only_owners_can_post,
+        join_leave_messages_enabled: channel.join_leave_messages_enabled,
         # New members join it
         default_for_new_members: channel.default_for_new_members,
         created_at: channel.created_at
