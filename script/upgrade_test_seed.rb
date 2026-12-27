@@ -2,7 +2,7 @@
 # with the code of the release being upgraded from. It runs under
 # `bin/rails runner` in that release's checkout, so it only uses what every
 # release has and checks for the rest (pins, bookmarks, saved messages,
-# two-factor sign-in, Web Push) before seeding it.
+# two-factor sign-in, Web Push, scheduled messages) before seeding it.
 #
 #   UPGRADE_TEST_MANIFEST=/tmp/x/manifest.json bin/rails runner /path/to/script/upgrade_test_seed.rb
 #
@@ -172,6 +172,20 @@ if defined?(PushSubscription) && has_table.call("push_subscriptions")
     auth: "tBHItJI5svbpez7KI4CCXg", user_agent: USER_AGENT)
   features << "push_subscriptions"
 end
+# Alice's pending Send later messages, far enough off that none comes due
+# during the run: one in the channel, and from v0.1.31 on (PCORE-804) one
+# scheduled as a reply in the thread, also sent to the channel
+scheduled = []
+if defined?(ScheduledMessage) && has_table.call("scheduled_messages")
+  scheduled << ScheduledMessage.create!(user: alice, channel: town_square,
+    content: "<div>Scheduled before the upgrade</div>", send_at: 20.days.from_now)
+  features << "scheduled_messages"
+  if ScheduledMessage.column_names.include?("thread_root_id")
+    scheduled << ScheduledMessage.create!(user: alice, channel: town_square, thread_root: root, also_in_channel: true,
+      content: "<div>Scheduled thread reply before the upgrade</div>", send_at: 21.days.from_now)
+    features << "scheduled_thread_replies"
+  end
+end
 
 tables = connection.tables - %w[ar_internal_metadata schema_migrations]
 counts = tables.sort.to_h { |table| [ table, connection.select_value("SELECT COUNT(*) FROM #{connection.quote_table_name(table)}").to_i ] }
@@ -194,6 +208,10 @@ manifest = {
   read_points: { alice_town_square_last_read_at: alice_town.reload.last_read_at.iso8601(6),
                  alice_thread_last_read_at: participation.reload.last_read_at.iso8601(6) },
   push_endpoint: features.include?("push_subscriptions") ? push_endpoint : nil,
+  scheduled_messages: scheduled.map do |record|
+    { id: record.id, content: record.content.to_s, send_at: record.send_at.iso8601(6),
+      thread_root_id: record.try(:thread_root_id), also_in_channel: record.try(:also_in_channel) || false }
+  end,
   migrations: connection.select_values("SELECT version FROM schema_migrations").map(&:to_s).sort,
   counts: counts
 }

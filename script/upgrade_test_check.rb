@@ -126,6 +126,27 @@ check "row counts kept in every table" do
   "#{before.size} tables, #{before.values.sum} rows#{"; grew: #{changes.map { |t, c, n| "#{t} #{c} -> #{n}" }.join(", ")}" if changes.any?}"
 end
 
+scheduled = manifest.fetch("scheduled_messages", [])
+check "pending scheduled messages kept" do
+  next "not in the old release" if scheduled.empty?
+
+  alice_id = manifest.dig("users", "alice", "id")
+  scheduled.each do |seeded|
+    record = ScheduledMessage.find_by(id: seeded["id"])
+    expect!(record, "scheduled message #{seeded["id"]} is gone")
+    expect!(record.pending?, "#{record.id} is no longer pending (sent_at #{record.sent_at.inspect}, cancelled_at #{record.cancelled_at.inspect})")
+    expect!(record.content.to_s == seeded["content"], "#{record.id}'s content is #{record.content.to_s.inspect}")
+    expect!(record.send_at.iso8601(6) == seeded["send_at"], "#{record.id}'s send_at moved to #{record.send_at.iso8601(6)}")
+    # Rows from before v0.1.31 get no thread and stay channel-only
+    expect!(record.thread_root_id == seeded["thread_root_id"], "#{record.id}'s thread_root_id is #{record.thread_root_id.inspect}, not #{seeded["thread_root_id"].inspect}")
+    expect!(record.also_in_channel == seeded["also_in_channel"], "#{record.id}'s also_in_channel is #{record.also_in_channel.inspect}")
+  end
+  ids = ScheduledMessage.pending.where(user_id: alice_id).pluck(:id)
+  missing = scheduled.map { |seeded| seeded["id"] } - ids
+  expect!(missing.empty?, "#{missing} not in Alice's pending ones #{ids}")
+  "#{scheduled.size} (#{scheduled.count { |seeded| seeded["thread_root_id"] }} in a thread)"
+end
+
 check "no pending migrations (parletto:doctor)" do
   output = `bin/rails parletto:doctor 2>&1`
   line = output.lines.find { |l| l.include?("Migrations") }
@@ -243,6 +264,20 @@ check "API returns the thread replies" do
   reactions = Reaction.where(message_id: thread["root_id"]).count
   expect!(reactions == manifest["reactions_on_root"], "#{reactions} reactions on the root instead of #{manifest["reactions_on_root"]}")
   "#{ids.size} replies"
+end
+
+check "API lists the scheduled messages (Drafts page's Scheduled tab)" do
+  next "not in the old release" if scheduled.empty?
+
+  listed = alice.json("/api/v1/scheduled_messages").fetch("scheduled_messages")
+  scheduled.each do |seeded|
+    json = listed.find { |s| s["id"] == seeded["id"] }
+    expect!(json, "scheduled message #{seeded["id"]} is not in #{listed.map { |s| s["id"] }}")
+    expect!(json["content"] == seeded["content"], "#{seeded["id"]}'s content is #{json["content"].inspect}")
+    expect!(json["thread_root_id"] == seeded["thread_root_id"] && json["also_in_channel"] == seeded["also_in_channel"],
+      "#{seeded["id"]} has thread_root_id #{json["thread_root_id"].inspect}, also_in_channel #{json["also_in_channel"].inspect}")
+  end
+  "#{listed.size} listed"
 end
 
 manifest.fetch("files").each do |file|
