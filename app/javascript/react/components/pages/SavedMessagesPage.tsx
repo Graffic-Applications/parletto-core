@@ -312,13 +312,13 @@ export const SavedMessagesPage: React.FC = () => {
                       </div>
                     </Link>
                     {reminder && (
-                      <div className="flex items-center gap-1 flex-wrap pb-2 md:pb-3 pr-4 pl-1 md:pl-3 text-xs text-gray-600">
+                      <div className="flex items-center gap-x-2 md:gap-x-1 flex-wrap pb-2 md:pb-3 md:pr-4 pl-1 md:pl-3 text-xs text-gray-600">
                         <AlarmClock
                           className="w-3.5 h-3.5 text-parletto-plum"
                           aria-hidden
                         />
                         <span>Due {formatReminderTime(reminder.remind_at)}</span>
-                        <span className="text-gray-400" aria-hidden>
+                        <span className="hidden md:inline text-gray-400" aria-hidden>
                           ·
                         </span>
                         <RemindMeMenuButton
@@ -329,7 +329,7 @@ export const SavedMessagesPage: React.FC = () => {
                         >
                           Change
                         </RemindMeMenuButton>
-                        <span className="text-gray-400" aria-hidden>
+                        <span className="hidden md:inline text-gray-400" aria-hidden>
                           ·
                         </span>
                         <button
