@@ -2,7 +2,7 @@ import React, { ReactNode, useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
-import { SidebarLayout, SidebarConfig } from "./SidebarLayout";
+import { SidebarLayout, SidebarConfig, SidebarSection } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { useChannels, useDirectMessages } from "../../lib/hooks/useChannels";
@@ -18,6 +18,12 @@ import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { useActivitySectionCollapsed } from "../../lib/hooks/useActivitySectionCollapsed";
+import { useSidebarPreferences } from "../../lib/hooks/useSidebarPreferences";
+import { useDirectMessageActivity } from "../../lib/hooks/useDirectMessageActivity";
+import {
+  keptByUnreadsOnly,
+  sortDirectMessages,
+} from "../../lib/utils/sidebarFilters";
 import { SidebarMenuButton } from "./SidebarRowMenu";
 import { ChannelActionsSheet } from "./ChannelActionsSheet";
 import {
@@ -44,10 +50,12 @@ import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import {
   ArrowDown,
+  ArrowDownAZ,
   ArrowUp,
   AtSign,
   Bookmark,
   CheckCheck,
+  Clock,
   Ellipsis,
   Files,
   FolderInput,
@@ -57,6 +65,7 @@ import {
   House,
   Inbox,
   Layers,
+  ListFilter,
   Lock,
   MessagesSquare,
   Pencil,
@@ -122,7 +131,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const [isDesktop, setIsDesktop] = useState(false);
   const { data: channels = [], isLoading: channelsLoading } = useChannels();
-  const { data: directMessages = [], isLoading: dmsLoading } =
+  const { data: loadedDirectMessages = [], isLoading: dmsLoading } =
     useDirectMessages();
   const {
     unreadCounts,
@@ -137,6 +146,24 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     0
   );
   useUnreadIndicator(totalUnread);
+  // "Unreads only" and the order of Direct messages, remembered on this
+  // device as in Slack's sidebar Filter and Sort
+  const sidebarPreferences = useSidebarPreferences(
+    user?.id,
+    currentOrganization?.id
+  );
+  const { unreadsOnly } = sidebarPreferences;
+  // Newest activity first by default: the server's order, with a DM that
+  // just got a message moved to the top
+  const dmActivity = useDirectMessageActivity(
+    loadedDirectMessages.map((channel) => channel.id),
+    unreadCounts
+  );
+  const directMessages = sortDirectMessages(
+    loadedDirectMessages,
+    sidebarPreferences.dmSort,
+    dmActivity
+  );
 
   // Match both legacy and new URL patterns
   const currentChannelId =
@@ -214,6 +241,13 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     customSectionIds.has(channel.sidebar_section_id)
       ? channel.sidebar_section_id
       : null;
+  // Under "Unreads only" a row stays while it has unread or is open
+  const shown = (channel: Channel) =>
+    !unreadsOnly ||
+    keptByUnreadsOnly(channel.id, unreadCounts, currentChannelId);
+  const nothingUnread = [...channels, ...directMessages].every(
+    (channel) => (unreadCounts[channel.id] || 0) === 0
+  );
 
   // Right click or long press on a row offers "Mark as read" while it has
   // unread, the same mark_as_read as opening the channel,
@@ -363,22 +397,32 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // Starred rows move to their own section above Channels and Direct
   // messages, channels first, each keeping its badge and menu
   const starredItems = [
-    ...channelItems.filter((_, i) => channels[i].starred),
-    ...dmItems.filter((_, i) => directMessages[i].starred),
+    ...channelItems.filter((_, i) => channels[i].starred && shown(channels[i])),
+    ...dmItems.filter(
+      (_, i) => directMessages[i].starred && shown(directMessages[i])
+    ),
   ];
   // Rows in one of the user's sections leave Channels and Direct messages
   // for it, channels first
   const unstarredChannelItems = channelItems.filter(
-    (_, i) => !channels[i].starred && sectionOf(channels[i]) === null
+    (_, i) =>
+      !channels[i].starred &&
+      sectionOf(channels[i]) === null &&
+      shown(channels[i])
   );
   const unstarredDmItems = dmItems.filter(
-    (_, i) => !directMessages[i].starred && sectionOf(directMessages[i]) === null
+    (_, i) =>
+      !directMessages[i].starred &&
+      sectionOf(directMessages[i]) === null &&
+      shown(directMessages[i])
   );
   const customSectionConfigs = customSections.map((section, index) => {
     const inSection = (channel: Channel) => sectionOf(channel) === section.id;
     const items = [
-      ...channelItems.filter((_, i) => inSection(channels[i])),
-      ...dmItems.filter((_, i) => inSection(directMessages[i])),
+      ...channelItems.filter((_, i) => inSection(channels[i]) && shown(channels[i])),
+      ...dmItems.filter(
+        (_, i) => inSection(directMessages[i]) && shown(directMessages[i])
+      ),
     ];
     // Its rows' numbers: mentions in channels, unread in DMs
     const badge =
@@ -452,6 +496,104 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     };
   });
 
+  const channelsSection: SidebarSection = {
+    title: "Channels",
+    headerAction: (
+      <div className="flex items-center gap-1 md:gap-0.5">
+        <SidebarMenuButton
+          label="Channel options"
+          items={[
+            {
+              label: "New section",
+              icon: FolderPlus,
+              onSelect: () => setSectionNameDialog({ mode: "create" }),
+            },
+          ]}
+        >
+          <Ellipsis className="w-4 h-4" />
+        </SidebarMenuButton>
+        <Link
+          to={channelsNewPath}
+          className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
+          title={switcherLabel}
+          aria-label={switcherLabel}
+          aria-keyshortcuts={shortcut.ariaKeyShortcuts}
+        >
+          {/* A bare magnifier doesn't say "other channels" to a newcomer */}
+          <span className="md:hidden text-xs font-medium">Browse</span>
+          <Search className="w-4 h-4" />
+          {/* Phones have no keyboard shortcut to advertise */}
+          <kbd
+            aria-hidden="true"
+            className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
+          >
+            {shortcut.kbd}
+          </kbd>
+        </Link>
+      </div>
+    ),
+    loading: channelsLoading ? (
+      <div className="px-4 py-2">
+        <LoadingSpinner text="Loading..." size="sm" />
+      </div>
+    ) : undefined,
+    items: channelsLoading ? undefined : unstarredChannelItems,
+    empty:
+      !channelsLoading && channels.length === 0 ? (
+        <div className="px-4 py-2 text-center text-gray-500">
+          <p className="text-sm mb-2">No channels yet</p>
+          <Link
+            to={channelsNewPath}
+            className="text-parletto-plum hover:text-parletto-plum/90 text-sm font-medium underline"
+          >
+            Create one
+          </Link>
+        </div>
+      ) : undefined,
+  };
+  const directMessagesSection: SidebarSection = {
+    title: "Direct messages",
+    headerAction: (
+      <div className="flex items-center gap-1 md:gap-0.5">
+        {/* Newest activity first, or A–Z; channels are always A–Z */}
+        <SidebarMenuButton
+          label="Direct message options"
+          items={[
+            sidebarPreferences.dmSort === "recent"
+              ? {
+                  label: "Sort A–Z",
+                  icon: ArrowDownAZ,
+                  onSelect: () => sidebarPreferences.setDmSort("alphabetical"),
+                }
+              : {
+                  label: "Sort by recent activity",
+                  icon: Clock,
+                  onSelect: () => sidebarPreferences.setDmSort("recent"),
+                },
+          ]}
+        >
+          <Ellipsis className="w-4 h-4" />
+        </SidebarMenuButton>
+        <Link
+          to={dmsNewPath}
+          className="inline-flex items-center justify-center min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum px-2 py-1 rounded cursor-pointer"
+          title="New direct message"
+          aria-label="New direct message"
+        >
+          <Plus className="w-4 h-4" />
+        </Link>
+      </div>
+    ),
+    loading: dmsLoading ? (
+      <div className="px-4 py-2 text-gray-500 text-sm">Loading...</div>
+    ) : undefined,
+    items: dmsLoading ? undefined : unstarredDmItems,
+    empty:
+      !dmsLoading && directMessages.length === 0 ? (
+        <div className="px-4 py-2 text-gray-400 text-sm">No recent DMs</div>
+      ) : undefined,
+  };
+
   const config: SidebarConfig = {
     navLabel: SIDEBAR_NAV_LABEL,
     // The phone's channel list: its rows, sections and Threads' bold
@@ -462,8 +604,33 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           (key) => [key, currentOrganization?.id]
         )
       ),
+    // Search, and the "Unreads only" filter beside it as in Slack
     header: currentOrganization ? (
-      <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
+      <div className="flex items-start">
+        <div className="flex-1 min-w-0">
+          <MessageSearch organizationId={organizationId ?? currentOrganization.id} />
+        </div>
+        <button
+          type="button"
+          onClick={sidebarPreferences.toggleUnreadsOnly}
+          aria-pressed={unreadsOnly}
+          aria-label="Unreads only"
+          title={unreadsOnly ? "Show all channels and DMs" : "Show only unreads"}
+          data-unreads-only-toggle
+          className={`group inline-flex items-center justify-center shrink-0 w-11 h-11 -mt-0.5 -ml-2 mr-1 md:w-8 md:h-8 md:mt-0 md:mr-2 cursor-pointer ${
+            unreadsOnly ? "text-parletto-plum" : "text-gray-400 hover:text-parletto-plum"
+          }`}
+        >
+          {/* 44px hit area on a phone, around a box the search field's height */}
+          <span
+            className={`w-9 h-9 md:w-8 md:h-8 rounded flex items-center justify-center transition-colors ${
+              unreadsOnly ? "bg-parletto-plum/10" : "group-hover:bg-gray-50"
+            }`}
+          >
+            <ListFilter className="w-4 h-4" aria-hidden="true" />
+          </span>
+        </button>
+      </div>
     ) : undefined,
     sections: [
       {
@@ -676,86 +843,38 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           },
         ],
       },
+      // Nothing left to read under "Unreads only"
+      ...(unreadsOnly && nothingUnread && !channelsLoading && !dmsLoading
+        ? [
+            {
+              title: "Unreads only",
+              key: "unreads-only-caught-up",
+              items: [],
+              empty: (
+                <div className="px-4 py-1 text-sm text-gray-500" data-caught-up>
+                  <p>You&rsquo;re all caught up</p>
+                  <Link
+                    to={unreadsPath}
+                    className="inline-flex items-center min-h-11 md:min-h-0 md:mt-1 text-parletto-plum hover:text-parletto-plum/90 font-medium underline"
+                  >
+                    Open Unreads
+                  </Link>
+                </div>
+              ),
+            },
+          ]
+        : []),
       ...(starredItems.length > 0
         ? [{ title: "Starred", items: starredItems }]
         : []),
-      ...customSectionConfigs,
-      {
-        title: "Channels",
-        headerAction: (
-          <div className="flex items-center gap-1 md:gap-0.5">
-            <SidebarMenuButton
-              label="Channel options"
-              items={[
-                {
-                  label: "New section",
-                  icon: FolderPlus,
-                  onSelect: () => setSectionNameDialog({ mode: "create" }),
-                },
-              ]}
-            >
-              <Ellipsis className="w-4 h-4" />
-            </SidebarMenuButton>
-            <Link
-              to={channelsNewPath}
-              className="inline-flex items-center justify-center gap-1 min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum hover:bg-gray-50 rounded transition-colors cursor-pointer px-2 py-1"
-              title={switcherLabel}
-              aria-label={switcherLabel}
-              aria-keyshortcuts={shortcut.ariaKeyShortcuts}
-            >
-              {/* A bare magnifier doesn't say "other channels" to a newcomer */}
-              <span className="md:hidden text-xs font-medium">Browse</span>
-              <Search className="w-4 h-4" />
-              {/* Phones have no keyboard shortcut to advertise */}
-              <kbd
-                aria-hidden="true"
-                className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
-              >
-                {shortcut.kbd}
-              </kbd>
-            </Link>
-          </div>
-        ),
-        loading: channelsLoading ? (
-          <div className="px-4 py-2">
-            <LoadingSpinner text="Loading..." size="sm" />
-          </div>
-        ) : undefined,
-        items: channelsLoading ? undefined : unstarredChannelItems,
-        empty:
-          !channelsLoading && channels.length === 0 ? (
-            <div className="px-4 py-2 text-center text-gray-500">
-              <p className="text-sm mb-2">No channels yet</p>
-              <Link
-                to={channelsNewPath}
-                className="text-parletto-plum hover:text-parletto-plum/90 text-sm font-medium underline"
-              >
-                Create one
-              </Link>
-            </div>
-          ) : undefined,
-      },
-      {
-        title: "Direct messages",
-        headerAction: (
-          <Link
-            to={dmsNewPath}
-            className="inline-flex items-center justify-center min-h-11 min-w-11 -my-1.5 -mr-1.5 md:min-h-0 md:min-w-0 md:my-0 md:mr-0 text-gray-400 hover:text-parletto-plum px-2 py-1 rounded cursor-pointer"
-            title="New direct message"
-            aria-label="New direct message"
-          >
-            <Plus className="w-4 h-4" />
-          </Link>
-        ),
-        loading: dmsLoading ? (
-          <div className="px-4 py-2 text-gray-500 text-sm">Loading...</div>
-        ) : undefined,
-        items: dmsLoading ? undefined : unstarredDmItems,
-        empty:
-          !dmsLoading && directMessages.length === 0 ? (
-            <div className="px-4 py-2 text-gray-400 text-sm">No recent DMs</div>
-          ) : undefined,
-      },
+      // Under "Unreads only" a section with nothing left goes away
+      ...customSectionConfigs.filter(
+        (section) => !unreadsOnly || section.items.length > 0
+      ),
+      ...[channelsSection, directMessagesSection].filter(
+        (section) =>
+          !unreadsOnly || !!section.loading || (section.items?.length ?? 0) > 0
+      ),
     ],
   };
 
