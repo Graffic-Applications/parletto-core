@@ -25,7 +25,7 @@ export const DownloadMyDataSection: React.FC = () => (
       <a
         href="/user/settings/export"
         download
-        className="inline-flex items-center px-4 py-2 border border-parletto-plum text-parletto-plum font-medium rounded-md transition-colors text-sm hover:bg-parletto-plum/10"
+        className="inline-flex items-center px-4 py-2 min-h-11 md:min-h-0 border border-parletto-plum text-parletto-plum font-medium rounded-md transition-colors text-sm hover:bg-parletto-plum/10"
       >
         <Download className="w-4 h-4 mr-2" aria-hidden="true" />
         Download my data

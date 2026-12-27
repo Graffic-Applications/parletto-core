@@ -486,7 +486,7 @@ export const UserSettingsForm: React.FC = () => {
             <button
               type="submit"
               disabled={submitting || !changed}
-              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {submitting ? "Saving..." : "Save Changes"}
             </button>

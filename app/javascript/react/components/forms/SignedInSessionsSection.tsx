@@ -12,7 +12,7 @@ import {
 } from "../../lib/utils/dateFormatting";
 
 const secondaryButtonClassName =
-  "border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-2 px-4 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+  "border border-gray-300 text-gray-700 hover:bg-gray-50 font-medium py-2 px-4 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
 const HOUR = 60 * 60 * 1000;
 

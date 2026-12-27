@@ -229,7 +229,7 @@ export const CustomStatusSection: React.FC = () => {
             type="button"
             onClick={handleClear}
             disabled={saving}
-            className="shrink-0 text-sm font-medium text-parletto-plum hover:underline disabled:opacity-50"
+            className="shrink-0 min-h-11 md:min-h-0 text-sm font-medium text-parletto-plum hover:underline disabled:opacity-50"
           >
             Clear status
           </button>
@@ -247,7 +247,7 @@ export const CustomStatusSection: React.FC = () => {
               setExpiry(preset.expiry);
               setError(null);
             }}
-            className="px-3 py-1 rounded-full border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
+            className="px-3 py-1 min-h-11 md:min-h-0 rounded-full border border-gray-200 text-sm text-gray-700 hover:bg-gray-50"
           >
             <span aria-hidden="true" className="mr-1">
               {preset.emoji}
@@ -272,7 +272,7 @@ export const CustomStatusSection: React.FC = () => {
                 onClick={() => setPickerOpen((open) => !open)}
                 aria-label={`Status emoji: ${emoji}. Choose another`}
                 aria-expanded={pickerOpen}
-                className="h-10 w-10 flex items-center justify-center text-xl border border-gray-300 rounded-md hover:bg-gray-50"
+                className="h-10 w-10 max-md:h-11 max-md:w-11 flex items-center justify-center text-xl border border-gray-300 rounded-md hover:bg-gray-50"
               >
                 {emoji}
               </button>
@@ -342,7 +342,7 @@ export const CustomStatusSection: React.FC = () => {
           <button
             type="submit"
             disabled={saving || !user}
-            className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-6 min-h-11 md:min-h-0 rounded-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? "Saving..." : "Save status"}
           </button>

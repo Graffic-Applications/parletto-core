@@ -68,7 +68,12 @@ export const DeleteAccountSection: React.FC<{ navigate?: (url: string) => void }
       </p>
 
       <div className="flex items-center justify-end">
-        <Button type="button" variant="danger" onClick={() => setOpen(true)}>
+        <Button
+          type="button"
+          variant="danger"
+          className="min-h-11 md:min-h-0"
+          onClick={() => setOpen(true)}
+        >
           Delete account
         </Button>
       </div>
