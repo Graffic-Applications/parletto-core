@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import {
@@ -68,8 +69,11 @@ export const SendFeedbackDialog: React.FC<SendFeedbackDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit}>
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
+        <form
+          onSubmit={handleSubmit}
+          className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
           <DialogHeader>
             <DialogTitle>Send feedback</DialogTitle>
             <DialogDescription>
@@ -78,7 +82,7 @@ export const SendFeedbackDialog: React.FC<SendFeedbackDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-4">
+          <div className={`py-4 ${PHONE_DIALOG_BODY}`}>
             <label htmlFor="feedback-body" className="sr-only">
               Feedback
             </label>
@@ -103,16 +107,21 @@ export const SendFeedbackDialog: React.FC<SendFeedbackDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="max-sm:gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={sending}
+              className="max-md:h-11"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!canSend}>
+            <Button
+              type="submit"
+              disabled={!canSend}
+              className="max-md:h-11"
+            >
               {sending ? "Sending…" : "Send"}
             </Button>
           </DialogFooter>

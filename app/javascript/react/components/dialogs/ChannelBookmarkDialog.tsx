@@ -7,6 +7,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
@@ -81,8 +82,12 @@ export const ChannelBookmarkDialog: React.FC<ChannelBookmarkDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form onSubmit={handleSubmit} noValidate>
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className="max-md:flex max-md:flex-1 max-md:min-h-0 max-md:flex-col"
+        >
           <DialogHeader>
             <DialogTitle>{editing ? "Edit bookmark" : "Add a bookmark"}</DialogTitle>
             <DialogDescription>
@@ -91,7 +96,7 @@ export const ChannelBookmarkDialog: React.FC<ChannelBookmarkDialogProps> = ({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="py-4 space-y-3">
+          <div className={`py-4 space-y-3 ${PHONE_DIALOG_BODY}`}>
             <div>
               <label
                 htmlFor="bookmark-url"
@@ -141,16 +146,21 @@ export const ChannelBookmarkDialog: React.FC<ChannelBookmarkDialogProps> = ({
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="max-sm:gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={onClose}
               disabled={saveMutation.isPending}
+              className="max-md:h-11"
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saveMutation.isPending}>
+            <Button
+              type="submit"
+              disabled={saveMutation.isPending}
+              className="max-md:h-11"
+            >
               {saveMutation.isPending ? "Saving…" : editing ? "Save" : "Add"}
             </Button>
           </DialogFooter>
