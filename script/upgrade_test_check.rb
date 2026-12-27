@@ -160,6 +160,17 @@ check "saved message kept, in progress" do
   nil
 end
 
+check "existing channels keep join and leave lines on" do
+  next "not in this release" unless Channel.column_names.include?("join_leave_messages_enabled")
+
+  # Channels from before v0.1.33 (PCORE-825) default to posting "Bo joined"
+  off = Channel.where.not(join_leave_messages_enabled: true).pluck(:id)
+  expect!(off.empty?, "channels #{off} came out with join_leave_messages_enabled false or null")
+  seeded = manifest.fetch("channels").values.compact
+  expect!(Channel.where(id: seeded).count == seeded.size, "some seeded channels #{seeded} are gone")
+  "#{Channel.count} channels"
+end
+
 check "no pending migrations (parletto:doctor)" do
   output = `bin/rails parletto:doctor 2>&1`
   line = output.lines.find { |l| l.include?("Migrations") }
@@ -256,9 +267,13 @@ check "member logs in over HTTP" do
 end
 
 check "API lists the channels" do
-  ids = alice.json("/api/v1/channels").fetch("channels").map { |c| c["id"] }
+  channels = alice.json("/api/v1/channels").fetch("channels")
+  ids = channels.map { |c| c["id"] }
   wanted = manifest.fetch("channels").values_at("town_square", "design", "secret")
   expect!((wanted - ids).empty?, "missing channel ids #{wanted - ids} in #{ids}")
+  # Channel details' "Show when people join or leave" is on (PCORE-825)
+  off = channels.select { |c| c.key?("join_leave_messages_enabled") && c["join_leave_messages_enabled"] != true }.map { |c| c["id"] }
+  expect!(off.empty?, "channels #{off} list join_leave_messages_enabled off")
   "#{ids.size} channels"
 end
 

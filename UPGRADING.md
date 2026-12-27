@@ -906,3 +906,36 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 Rolling back to v0.1.31 afterwards needs no restore: v0.1.31 ignores the column. It doesn't know about Completed, so saved messages you marked complete show in its Saved list again; mark them complete again after you upgrade back, or unsave them.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.32 → v0.1.33
+
+This also applies to an upgrade to `main` from v0.1.32. It has 1 new migration, applied on the first boot. `db/migrate/20261227120000_add_join_leave_messages_enabled_to_channels.rb` adds a `join_leave_messages_enabled` column to `channels` (boolean, default true, not null), which the channel details' "Show when people join or leave" switch turns off. Every existing channel gets the default, true, so join and leave lines keep being posted until someone turns them off. It adds a column with a default and does no backfill, so the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work.
+
+Because it migrates the database, take a backup with `bin/backup` before you start it, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.33 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddJoinLeaveMessagesEnabledToChannels: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.33
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The API changes are all additive; nothing was removed or changed:
+
+- **Show when people join or leave:** channels in the API gain `join_leave_messages_enabled` (and `can_set_join_leave_messages`), `PATCH /api/v1/channels/:id` accepts `join_leave_messages_enabled` from organization owners and the channel's creator (anyone else, bots included, gets a `403`), and the `channel_updated` broadcast carries it. Organization exports include it, and importing an older export leaves it on.
+- **Jump to date:** `GET /api/v1/channels/:id/messages` takes an optional `?around_date=<ISO 8601 time>` and returns the page around the first message at or after that time. Without it, nothing changes.
+- **Search `has:file` and `has:image`:** `GET /api/v1/messages/search` understands both in `q`, and its `filters` gains `has_file` and `has_image` (false when they aren't used).
+- **Phone: edit the topic from the channel header:** uses the existing API.
+
+Rolling back to v0.1.32 afterwards needs no restore: v0.1.32 ignores the column. It doesn't know about the switch, so channels where you turned join and leave lines off post them again until you upgrade back.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
