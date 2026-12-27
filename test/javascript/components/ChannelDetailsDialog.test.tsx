@@ -142,6 +142,7 @@ describe("ChannelDetailsDialog", () => {
           onSetNotificationLevel={actions.onSetNotificationLevel}
           notificationLevel={level}
           onLeave={actions.onLeave}
+          onCloseConversation={actions.onCloseConversation}
           onAddPeople={actions.onAddPeople}
           onSearchInChannel={actions.onSearchInChannel}
           onToggleJoinLeaveMessages={actions.onToggleJoinLeaveMessages}
@@ -187,6 +188,7 @@ describe("ChannelDetailsDialog", () => {
       onToggleStar: jest.fn(),
       onSetNotificationLevel: jest.fn(),
       onLeave: jest.fn(),
+      onCloseConversation: jest.fn(),
       onAddPeople: jest.fn(),
       onSearchInChannel: jest.fn(),
     };
@@ -464,6 +466,25 @@ describe("ChannelDetailsDialog", () => {
     expect(document.querySelector('[data-testid="channel-details-topic"]')).toBeNull();
     expect(buttonNamed("Leave channel")).toBeUndefined();
     expect(tabs().map((t) => t.textContent)).toEqual(["About", "Members", "Pinned", "Files"]);
+  });
+
+  it("a DM offers Close conversation instead of Leave, and a channel doesn't", async () => {
+    await render(
+      channel({
+        kind: "direct_message",
+        name: "dm-1-2",
+        description: null,
+        members: [{ id: 2, name: "Bea" }],
+      })
+    );
+    await openDetails();
+    await click(buttonNamed("Close conversation")!);
+    expect(actions.onCloseConversation).toHaveBeenCalled();
+    expect(dialog()).toBeNull();
+
+    await render();
+    await openDetails();
+    expect(buttonNamed("Close conversation")).toBeUndefined();
   });
 });
 

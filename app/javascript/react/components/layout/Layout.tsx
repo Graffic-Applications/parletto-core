@@ -16,6 +16,7 @@ import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
+import { useCloseConversation } from "../../lib/hooks/useChannelMembershipMutations";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { useActivitySectionCollapsed } from "../../lib/hooks/useActivitySectionCollapsed";
 import { useSidebarPreferences } from "../../lib/hooks/useSidebarPreferences";
@@ -75,6 +76,7 @@ import {
   StarOff,
   Trash2,
   Users,
+  XCircle,
 } from "lucide-react";
 import { Channel, CustomSidebarSection } from "../../types";
 
@@ -221,6 +223,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const queryClient = useQueryClient();
 
   const starChannel = useStarChannel();
+  // "Close conversation" on a DM: the open one goes home, as Leave does
+  const closeConversation = useCloseConversation({
+    onClosed: (channelId) => {
+      if (currentChannelId === String(channelId)) {
+        navigate(`/organizations/${organizationId ?? currentOrganization?.id}`);
+      }
+    },
+  });
   // The user's own sections and the dialogs that manage them
   const sidebarSections = useSidebarSections();
   const { sections: customSections } = sidebarSections;
@@ -252,7 +262,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // Right click or long press on a row offers "Mark as read" while it has
   // unread, the same mark_as_read as opening the channel,
   // "Star" or "Unstar", and "Move to section..." and "Remove from
-  // section"
+  // section", and on a DM "Close conversation"
   const rowMenu = (channel: Channel, unreadCount: number) => [
     ...(unreadCount > 0
       ? [
@@ -288,6 +298,15 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             label: "Remove from section",
             icon: FolderMinus,
             onSelect: () => sidebarSections.moveChannel(channel.id, null),
+          },
+        ]
+      : []),
+    ...(channel.kind === "direct_message"
+      ? [
+          {
+            label: "Close conversation",
+            icon: XCircle,
+            onSelect: () => closeConversation.mutate(channel.id),
           },
         ]
       : []),
@@ -980,6 +999,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             navigate(`/organizations/${organizationId ?? currentOrganization?.id}`);
           }
         }}
+        onCloseConversation={(channel) => closeConversation.mutate(channel.id)}
       />
       <MoveToSectionDialog
         channel={movingChannel}
