@@ -9,6 +9,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ## [Unreleased]
 
 - Add People to Channel: someone you have already picked (shown as a chip) is no longer listed again in the suggestions. Before, picking Bob Smith and typing "c" listed Bob again (his email contains a c), and tapping him removed him. The "Add People (optional)" label now names the search field for screen readers. On a phone, a channel's Join button in the Create channel results is a 44px tap. No migration; the apps need no new build. (PCORE-807)
+- Phone: Forward message, Create a poll and the channel's Members dialog (it opens after Add People) now fill the screen on a phone, like the group and Add People dialogs: Close stays at the top, the middle scrolls, and Forward, Post poll and Cancel stay above the on-screen keyboard and take a 44px tap. Before, with the keyboard up, Forward message and a Members dialog of ten or more people had their title and Close off the top of the screen, and Post poll sat below the bottom. The forward destinations, a poll's Add option and ✕ and a member's Remove button take a 44px tap too. The computer layout is unchanged. No migration; the apps need no new build. (PCORE-805)
 
 ## [0.1.30] - 2026-12-27
 

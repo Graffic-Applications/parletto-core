@@ -8,6 +8,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -75,7 +76,7 @@ const MemberRow: React.FC<MemberRowProps> = ({
         onClick={onRemove}
         aria-label={`Remove ${name} from channel`}
         title="Remove from channel"
-        className="shrink-0 p-1.5 rounded text-gray-500 hover:text-error hover:bg-error/10"
+        className="shrink-0 p-1.5 rounded text-gray-500 hover:text-error hover:bg-error/10 max-md:inline-flex max-md:items-center max-md:justify-center max-md:min-w-11 max-md:min-h-11 max-md:-my-1.5"
       >
         <UserMinus className="w-4 h-4" />
       </button>
@@ -187,7 +188,7 @@ export const ChannelMembersList: React.FC<
       ) : (
         <ul
           aria-label="Channel members"
-          className={`divide-y divide-gray-100 ${embedded ? "" : "max-h-80 overflow-y-auto"}`}
+          className={`divide-y divide-gray-100 ${embedded ? "" : `max-h-80 overflow-y-auto max-md:max-h-none ${PHONE_DIALOG_BODY}`}`}
         >
           {user && showUser && (
             <MemberRow
@@ -247,6 +248,7 @@ export const ChannelMembersDialog: React.FC<ChannelMembersDialogProps> = ({
   <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
     <DialogContent
       className="sm:max-w-md"
+      fullScreenOnPhone
       // On phones the keyboard would cover the list, so nothing takes focus
       onOpenAutoFocus={
         isMobileDevice() ? (event) => event.preventDefault() : undefined
