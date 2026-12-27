@@ -876,3 +876,33 @@ PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 Rolling back to v0.1.30 afterwards needs no restore: v0.1.30 ignores the two columns. But v0.1.30 doesn't know about thread replies, so it would post a scheduled reply that is still pending in the channel as an ordinary message when its time comes. Before rolling back, send or cancel pending scheduled thread replies (Drafts → Scheduled, "in thread").
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.31 → v0.1.32
+
+This also applies to an upgrade to `main` from v0.1.31. It has 1 new migration, applied on the first boot. `db/migrate/20261226130000_add_completed_at_to_saved_messages.rb` adds a nullable `completed_at` column to `saved_messages`, set when you mark a saved message complete. There is no backfill: every message already saved keeps a null `completed_at` and stays In progress, so it rewrites no data and the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work.
+
+Because it migrates the database, take a backup with `bin/backup` before you start it, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.32 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddCompletedAtToSavedMessages: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.32
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+- **Saved: In progress and Completed:** a saved message can be marked complete. For API clients, every saved entry gains `completed_at` (null while in progress), `GET /api/v1/saved_messages` gains `completed_message_ids` and an optional `?status=in_progress|completed` (without it, it lists every save as before), and the new `PATCH /api/v1/messages/:message_id/save` with `{ "completed": true|false }` sets or clears it. All of it is additive.
+- **Sent tab on the Drafts page:** it lists your own messages in the organization. It reads the new `GET /api/v1/messages/sent`, which bots can call for their own messages. It is a new endpoint; nothing was removed or changed.
+- **Saved: Remind me, sidebar Unreads only filter and DM sort:** these use the existing APIs or are kept in the browser, with no API change.
+
+Rolling back to v0.1.31 afterwards needs no restore: v0.1.31 ignores the column. It doesn't know about Completed, so saved messages you marked complete show in its Saved list again; mark them complete again after you upgrade back, or unsave them.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
