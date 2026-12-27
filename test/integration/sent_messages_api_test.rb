@@ -65,10 +65,10 @@ class SentMessagesApiTest < ActionDispatch::IntegrationTest
 
     # Never a member: a private channel where a message carries the user's id
     # (an old membership, an import)
-    secret = Channel.create!(name: "sent-api-secret", organization: @organization, created_by: @other, kind: :private_channel)
-    @created_objects << secret
-    ChannelMembership.create!(user: @other, channel: secret)
-    post_message("In a private channel", channel: secret)
+    private_channel = Channel.create!(name: "sent-api-private", organization: @organization, created_by: @other, kind: :private_channel)
+    @created_objects << private_channel
+    ChannelMembership.create!(user: @other, channel: private_channel)
+    post_message("In a private channel", channel: private_channel)
 
     gone = create_channel("sent-api-deleted-channel")
     ChannelMembership.create!(user: @user, channel: gone)
