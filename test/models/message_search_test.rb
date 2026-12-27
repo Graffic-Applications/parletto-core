@@ -701,9 +701,9 @@ class MessageSearchTest < ActiveSupport::TestCase
   test "has:pin and has:reaction never reach other channels or deleted messages" do
     hidden = create_channel("search-hidden-pins")
     ChannelMembership.create!(user: @other, channel: hidden)
-    secret = send_message(hidden, "deploy secret")
-    Pin.create!(message: secret, channel: hidden, pinned_by: @other)
-    Reaction.create!(message: secret, user: @other, emoji: "👍")
+    hidden_msg = send_message(hidden, "deploy hidden")
+    Pin.create!(message: hidden_msg, channel: hidden, pinned_by: @other)
+    Reaction.create!(message: hidden_msg, user: @other, emoji: "👍")
     gone = send_message(@channel, "deploy gone")
     Reaction.create!(message: gone, user: @user, emoji: "👍")
     gone.update_columns(deleted_at: Time.current)
