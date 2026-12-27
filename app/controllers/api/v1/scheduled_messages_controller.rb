@@ -5,23 +5,30 @@ module Api
     # message there; SendScheduledMessagesJob posts it at send_at. With a
     # thread_root_id it is a reply in that thread, also sent to the channel
     # with also_in_channel (PCORE-804). The list is the user's pending ones
-    # in one channel, or with thread_root_id in one thread, soonest first. Only the author
+    # in one channel, or with thread_root_id in one thread, soonest first;
+    # without a channel, in every channel of the current organization they
+    # are still in (the Drafts page's Scheduled tab, PCORE-810). Only the author
     # sees, edits, sends now or cancels them; anyone else gets a 404. A bot
     # does the same in channels it is in, send now included.
     class ScheduledMessagesController < BaseController
+      include ChannelSummaries
+
       LIST_LIMIT = 100
 
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :index, :create ]
-      before_action :require_channel_membership, only: [ :index, :create ]
-      before_action :set_thread_root, only: [ :index, :create ]
+      before_action :set_channel, only: [ :index, :create ], if: :in_channel?
+      before_action :require_channel_membership, only: [ :index, :create ], if: :in_channel?
+      before_action :set_thread_root, only: [ :index, :create ], if: :in_channel?
       before_action :set_scheduled_message, only: [ :update, :destroy, :send_now ]
 
       # GET /channels/:channel_id/scheduled_messages, with thread_root_id
-      # for a thread's
+      # for a thread's; GET /scheduled_messages for the organization's, each
+      # with its channel's name
       def index
+        return index_organization unless in_channel?
+
         scheduled = current_user.scheduled_messages.pending.where(channel: @channel, thread_root: @thread_root)
           .soonest_first.limit(LIST_LIMIT).includes(:channel)
         render json: { success: true, scheduled_messages: scheduled.map(&:as_client_json) }
@@ -79,12 +86,28 @@ module Api
 
       private
 
+      def in_channel?
+        params[:channel_id].present?
+      end
+
+      def index_organization
+        scheduled = visible_pending.soonest_first.limit(LIST_LIMIT).includes(:channel).to_a
+        preload_summary_members(scheduled.map(&:channel))
+        render json: {
+          success: true,
+          scheduled_messages: scheduled.map { |item| item.as_client_json.merge(channel: channel_summary(item.channel)) }
+        }
+      end
+
       # Pending, in a channel the user is still in, in this organization
-      def set_scheduled_message
-        @scheduled = current_user.scheduled_messages.pending
+      def visible_pending
+        current_user.scheduled_messages.pending
           .where(channel_id: current_organization.channels.not_deleted
             .where(id: current_user.channel_memberships.select(:channel_id)).select(:id))
-          .find(params[:id])
+      end
+
+      def set_scheduled_message
+        @scheduled = visible_pending.find(params[:id])
       end
 
       # A reply's thread: a root in the channel that takes replies, as for
