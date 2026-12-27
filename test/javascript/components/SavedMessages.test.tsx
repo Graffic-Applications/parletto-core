@@ -1,7 +1,7 @@
 /**
  * Save and unsave from the message menu (desktop and mobile), the
  * bookmark on saved messages, the sidebar's Saved entry with its count, and
- * the Saved page.
+ * the Saved page, with Remind me, Change and Cancel on its rows.
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -9,13 +9,16 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { SavedMessagesProvider } from "../../../app/javascript/react/contexts/SavedMessagesContext";
+import { MessageRemindersProvider } from "../../../app/javascript/react/contexts/MessageRemindersContext";
 import { MessageContextMenu } from "../../../app/javascript/react/components/messages/MessageContextMenu";
 import { MessageBottomSheet } from "../../../app/javascript/react/components/messages/MessageBottomSheet";
 import { Message as MessageRow } from "../../../app/javascript/react/components/messages/Message";
 import { Layout } from "../../../app/javascript/react/components/layout/Layout";
 import { SavedMessagesPage } from "../../../app/javascript/react/components/pages/SavedMessagesPage";
 import { savedMessagesService } from "../../../app/javascript/react/lib/services/savedMessages";
-import type { Message, SavedMessage } from "../../../app/javascript/react/types";
+import { messageRemindersService } from "../../../app/javascript/react/lib/services/messageReminders";
+import { toDateTimeLocal } from "../../../app/javascript/react/lib/utils/sendLaterPresets";
+import type { Message, MessageReminder, SavedMessage } from "../../../app/javascript/react/types";
 import { openMoreMenu } from "../support/messageMoreMenu";
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
@@ -49,6 +52,8 @@ jest.mock("../../../app/javascript/react/lib/services/savedMessages", () => ({
 jest.mock("../../../app/javascript/react/lib/services/messageReminders", () => ({
   messageRemindersService: {
     list: jest.fn().mockResolvedValue({ success: true, reminders: [] }),
+    create: jest.fn(),
+    cancel: jest.fn(),
   },
 }));
 
@@ -89,6 +94,9 @@ const list = savedMessagesService.list as jest.Mock;
 const save = savedMessagesService.save as jest.Mock;
 const unsave = savedMessagesService.unsave as jest.Mock;
 const setCompleted = savedMessagesService.setCompleted as jest.Mock;
+const listReminders = messageRemindersService.list as jest.Mock;
+const createReminder = messageRemindersService.create as jest.Mock;
+const cancelReminder = messageRemindersService.cancel as jest.Mock;
 
 const message = (overrides: Partial<Message> = {}) =>
   ({
@@ -120,6 +128,29 @@ const savedFor = (messageId: number, overrides: Partial<SavedMessage> = {}): Sav
   },
   ...overrides,
 });
+
+const reminderFor = (messageId: number, remindAt: Date): MessageReminder => ({
+  id: messageId * 100,
+  message_id: messageId,
+  channel_id: 3,
+  thread_root_id: null,
+  organization_id: 7,
+  remind_at: remindAt.toISOString(),
+  channel: { id: 3, name: "general", kind: "public_channel" },
+  message: {
+    id: messageId,
+    excerpt: `Message ${messageId}`,
+    created_at: "2026-10-22T10:00:00Z",
+    user: { id: 2, name: "Bea" },
+  },
+});
+
+// A controlled input takes a value React sees through the native setter
+const typeInto = (input: HTMLInputElement, value: string) => {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+  setter.call(input, value);
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+};
 
 const listing = (entries: SavedMessage[]) => ({
   success: true,
@@ -186,6 +217,9 @@ describe("saved messages", () => {
     save.mockReset().mockResolvedValue({ success: true });
     unsave.mockReset().mockResolvedValue({ success: true });
     setCompleted.mockReset().mockResolvedValue({ success: true });
+    listReminders.mockReset().mockResolvedValue({ success: true, reminders: [] });
+    createReminder.mockReset().mockResolvedValue({ success: true });
+    cancelReminder.mockReset().mockResolvedValue({ success: true });
     (toast.success as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
@@ -385,6 +419,146 @@ describe("saved messages", () => {
     await act(async () => (completed[0].querySelector("button[aria-label='Unsave message']") as HTMLButtonElement).click());
     await settle();
     expect(unsave).toHaveBeenCalledWith(12);
+  });
+
+  describe("Remind me on a saved row", () => {
+    const renderPage = () =>
+      render(
+        <MessageRemindersProvider organizationId={7}>
+          <SavedMessagesPage />
+        </MessageRemindersProvider>,
+        { path: "/organizations/7/saved" }
+      );
+    const row = () => document.querySelector("[aria-label='Saved messages'] li") as HTMLElement;
+    const inRow = (label: string) =>
+      Array.from(row().querySelectorAll("button")).find(
+        (b) => b.getAttribute("aria-label") === label || b.textContent === label
+      );
+    const menuItems = () =>
+      Array.from(document.querySelectorAll("[role='menuitem']")).map((i) => i.textContent);
+    const menuItem = (label: string) =>
+      Array.from(document.querySelectorAll<HTMLButtonElement>("[role='menuitem']")).find(
+        (i) => i.textContent === label
+      )!;
+
+    beforeEach(() => list.mockResolvedValue(listing([savedFor(12)])));
+
+    it("sets one from the row's menu, then says when it is due", async () => {
+      await renderPage();
+
+      expect(row().textContent).not.toContain("Due");
+      expect(inRow("Change reminder")).toBeUndefined();
+      const remindMe = inRow("Remind me")!;
+      expect(remindMe.getAttribute("aria-haspopup")).toBe("menu");
+      await act(async () => remindMe.click());
+      expect(menuItems()).toEqual([
+        "In 20 minutes",
+        "In 1 hour",
+        "In 3 hours",
+        "Tomorrow at 9 AM",
+        "Custom time…",
+      ]);
+
+      const due = new Date(Date.now() + 60 * 60 * 1000);
+      listReminders.mockResolvedValue({ success: true, reminders: [reminderFor(12, due)] });
+      await act(async () => menuItem("In 1 hour").click());
+      await settle();
+
+      expect(createReminder).toHaveBeenCalledWith(12, expect.any(Date));
+      const at = createReminder.mock.calls[0][1] as Date;
+      expect(Math.abs(at.getTime() - due.getTime())).toBeLessThan(5000);
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Reminder set for /));
+      // The row has it now, and the Reminders list above leaves it out
+      expect(row().textContent).toMatch(/Due (today|tomorrow) at /);
+      expect(inRow("Remind me")).toBeUndefined();
+      expect(inRow("Change reminder")!.textContent).toBe("Change");
+      expect(inRow("Cancel reminder")!.textContent).toBe("Cancel");
+      expect(document.querySelector("[aria-label='Reminders']")).toBeNull();
+    });
+
+    it("cancels a pending one", async () => {
+      listReminders.mockResolvedValue({
+        success: true,
+        reminders: [reminderFor(12, new Date(Date.now() + 60 * 60 * 1000))],
+      });
+      await renderPage();
+
+      listReminders.mockResolvedValue({ success: true, reminders: [] });
+      await act(async () => inRow("Cancel reminder")!.click());
+      await settle();
+
+      expect(cancelReminder).toHaveBeenCalledWith(1200);
+      expect(row().textContent).not.toContain("Due");
+      expect(inRow("Remind me")).toBeDefined();
+    });
+
+    it("changes a pending one: the new time is set, then the old one cancelled", async () => {
+      listReminders.mockResolvedValue({
+        success: true,
+        reminders: [reminderFor(12, new Date(Date.now() + 60 * 60 * 1000))],
+      });
+      await renderPage();
+
+      await act(async () => inRow("Change reminder")!.click());
+      expect(menuItems()).toContain("In 3 hours");
+      const later = new Date(Date.now() + 3 * 60 * 60 * 1000);
+      const changed = { ...reminderFor(12, later), id: 1201 };
+      listReminders.mockResolvedValue({ success: true, reminders: [changed] });
+      await act(async () => menuItem("In 3 hours").click());
+      await settle();
+
+      expect(createReminder).toHaveBeenCalledWith(12, expect.any(Date));
+      expect(cancelReminder).toHaveBeenCalledWith(1200);
+      expect(createReminder.mock.invocationCallOrder[0]).toBeLessThan(
+        cancelReminder.mock.invocationCallOrder[0]
+      );
+      expect(toast.success).toHaveBeenCalledWith(expect.stringMatching(/^Reminder changed to /));
+      expect(row().textContent).toContain("Due");
+    });
+
+    it("keeps the pending one when the new time can't be set", async () => {
+      listReminders.mockResolvedValue({
+        success: true,
+        reminders: [reminderFor(12, new Date(Date.now() + 60 * 60 * 1000))],
+      });
+      createReminder.mockRejectedValue(new Error("nope"));
+      await renderPage();
+
+      await act(async () => inRow("Change reminder")!.click());
+      await act(async () => menuItem("In 3 hours").click());
+      await settle();
+
+      expect(cancelReminder).not.toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalled();
+    });
+
+    it("sets a custom time within a week", async () => {
+      await renderPage();
+
+      await act(async () => inRow("Remind me")!.click());
+      await act(async () => menuItem("Custom time…").click());
+      const dialog = document.querySelector("[role='dialog']") as HTMLElement;
+      expect(dialog.textContent).toContain("Remind me");
+      const input = dialog.querySelector("input[type='datetime-local']") as HTMLInputElement;
+      const submit = () =>
+        Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Set time")!;
+
+      // More than a week out is more than the server takes
+      const tooLate = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+      await act(async () => typeInto(input, toDateTimeLocal(tooLate)));
+      expect(dialog.textContent).toContain("Pick a time within a week.");
+      expect(submit().disabled).toBe(true);
+
+      const at = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+      at.setSeconds(0, 0);
+      await act(async () => typeInto(input, toDateTimeLocal(at)));
+      expect(submit().disabled).toBe(false);
+      await act(async () => submit().click());
+      await settle();
+
+      expect(createReminder).toHaveBeenCalledWith(12, at);
+      expect(document.querySelector("[role='dialog']")).toBeNull();
+    });
   });
 
   it("explains an empty Completed tab", async () => {
