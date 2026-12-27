@@ -32,6 +32,7 @@ class ChannelJoinLeaveMessagesSettingSystemTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }
 
     open_channel_details
+    save_screenshot_if_requested("channel-join-leave-setting-desktop")
     find("#{SWITCH}[aria-checked='true']", text: LABEL).click
 
     assert_text "People joining or leaving won't be shown in this channel"
