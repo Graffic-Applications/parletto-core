@@ -101,9 +101,11 @@ export default function AddPeopleToChannelDialog({
     }
   }, [showAddMembersDialog]);
 
+  // Someone already picked shows as a chip, not as a suggestion
   const filteredMembers = members.filter(
     (member) =>
       !existingMemberIds.includes(member.id) &&
+      !selectedMembers.some((m) => m.id === member.id) &&
       (member.name.toLowerCase().includes(memberSearchQuery.toLowerCase()) ||
         member.email?.toLowerCase().includes(memberSearchQuery.toLowerCase()))
   );
@@ -194,7 +196,10 @@ export default function AddPeopleToChannelDialog({
             )}
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
+              <label
+                htmlFor="add-people-search"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
                 Add People (optional)
               </label>
               <div className="relative">
@@ -221,6 +226,7 @@ export default function AddPeopleToChannelDialog({
                   </div>
                   <input
                     type="text"
+                    id="add-people-search"
                     ref={memberInputRef}
                     placeholder="Type a name…"
                     autoFocus
