@@ -33,8 +33,12 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => mockOrganizationState,
 }));
 
+// The organization this page's load or its own last switch left the
+// session in
+let mockPageChose: number | null = null;
 jest.mock("../../../app/javascript/react/lib/services/organizations", () => ({
   lastSwitchedOrganizationId: () => null,
+  organizationThisPageChose: () => mockPageChose,
   organizationsService: { list: jest.fn(), switch: jest.fn() },
 }));
 
@@ -98,6 +102,7 @@ describe("OrganizationRouteGuard", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    mockPageChose = null;
     mockOrganizationState.organizations = [];
     mockOrganizationState.fetchedAt = null;
     list.mockReset();
@@ -150,6 +155,30 @@ describe("OrganizationRouteGuard", () => {
       switching.resolve({ success: true, last_channel_id: null });
     });
     expect(readCachedOrganizations(5)?.currentOrganizationId).toBe(2);
+  });
+
+  it("leaves the session to another tab that moved it after this page did", async () => {
+    // This page's load put the session in Beta; another tab opened Alpha
+    // since. The check here answers late (it runs again once
+    // /users/current answers) and must not take it back (PCORE-820).
+    mockPageChose = 2;
+    cacheOrganizations(5, [alpha, beta], 2);
+    list.mockResolvedValue({ organizations: [alpha, beta], current_organization_id: 1 });
+
+    await render("/organizations/2/channels/9");
+
+    expect(page()).not.toBeNull();
+    expect(switchTo).not.toHaveBeenCalled();
+  });
+
+  it("switches back to an organization this page left for another", async () => {
+    mockPageChose = 1;
+    cacheOrganizations(5, [alpha, beta], 1);
+    list.mockResolvedValue({ organizations: [alpha, beta], current_organization_id: 1 });
+
+    await render("/organizations/2");
+
+    expect(switchTo).toHaveBeenCalledWith(2);
   });
 
   it("waits for the check without a cache, and saves its answer", async () => {

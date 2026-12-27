@@ -92,6 +92,10 @@
     <%# Only the id: the app opens from this device's cache of that user (PCORE-654) %>
     <% if authenticated? %>
     data-user-id="<%= Current.session.user_id %>"
+    <%# The organization this page's load left the session in, see organizationThisPageChose %>
+    <% if session[:current_organization_id] %>
+    data-session-organization-id="<%= session[:current_organization_id] %>"
+    <% end %>
     <% end %>
     data-parletto-version="<%= Parletto.full_version %>"
     data-parletto-app-version="<%= Parletto.version %>"
