@@ -1849,6 +1849,7 @@ The status says what went wrong; the messages are for people and may change.
 | `400` | The body has no `message` object, or `message` is a string or a list (posts, replies and edits) | `["Missing required parameter: message"]` |
 | `400` | A body that isn't valid JSON, on any endpoint. Never stored under an `Idempotency-Key` and not counted as a write | `["Request body is not valid JSON"]` |
 | `400` | `/api/v1/bot/events` without `after_id` or with a malformed `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after` or `clicks_after`, or `after_id` with `before_id` or `around` | `["after_id is required"]`, `["edits_after is invalid"]`, `["deletions_after is invalid"]`, `["reactions_after is invalid"]`, `["clicks_after is invalid"]`, `["after_id can't be combined with before_id or around"]` |
+| `400` | A channel read with an `around_date` that isn't ISO 8601, or with `around_date` and `after_id`, `before_id` or `around` | `["around_date is invalid"]`, `["around_date can't be combined with after_id, before_id or around"]` |
 | `400` | An `Idempotency-Key` over 255 characters | `["Idempotency-Key must be at most 255 characters"]` |
 | `401` | Unknown or revoked token | `["Invalid or revoked bot token"]` |
 | `401` | No `Authorization` header | `["Please log in to access this page."]` |
