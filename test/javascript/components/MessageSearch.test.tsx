@@ -379,6 +379,22 @@ describe("MessageSearch", () => {
     expect(input().value).toBe("in:@ana after:2026-10-01 before:2026-10-15 launch");
   });
 
+  it("shows a chip each for has:link, has:file and has:image, and removes only the one tapped", async () => {
+    const query = "has:file deploy has:image has:link";
+    searchMock
+      .mockResolvedValueOnce(
+        filtered(query, { channel: null, from: null, has_link: true, has_file: true, has_image: true })
+      )
+      .mockResolvedValue(filtered("deploy has:image has:link", { channel: null, from: null }));
+    await render();
+    await type(query);
+
+    expect(chips()).toEqual(["has link", "has file", "has image"]);
+
+    await act(async () => removeButton("has file").click());
+    expect(input().value).toBe("deploy has:image has:link");
+  });
+
   const help = () => container.querySelector('[aria-label="Search filters help"]');
 
   it("lists the filters while the box is focused and nearly empty", async () => {
@@ -390,6 +406,8 @@ describe("MessageSearch", () => {
     expect(help()!.textContent).toContain("in:@namein your DMs with someone");
     expect(help()!.textContent).toContain("before:YYYY-MM-DDsent before that day");
     expect(help()!.textContent).toContain("has:linkmessages with a link");
+    expect(help()!.textContent).toContain("has:filemessages with a file");
+    expect(help()!.textContent).toContain("has:imagemessages with an image");
 
     await type("l");
     expect(help()).not.toBeNull();

@@ -2,10 +2,11 @@
 # `in:general` names a channel (case-insensitive, `#`
 # optional), `in:@ana` the DMs with someone whose name starts with "ana", and
 # `from:ana` the start of an author's name (`@` optional). `before:2026-10-01`
-# and `after:2026-10-01` take a date (the day itself is left out of both), and
-# `has:link` keeps messages with a link. Quotes allow spaces:
-# `in:"release planning"`, `in:@"ana l"`, `from:"ana l"`. A filter given twice
-# keeps the last one. Everything else, in order, is the text, including filters with a value
+# and `after:2026-10-01` take a date (the day itself is left out of both).
+# `has:link` keeps messages with a link, `has:file` those with a file and
+# `has:image` those with an image file; several has: all apply. Quotes allow
+# spaces: `in:"release planning"`, `in:@"ana l"`, `from:"ana l"`. Any other
+# filter given twice keeps the last one. Everything else, in order, is the text, including filters with a value
 # they don't understand (`before:soon`, `has:pizza`).
 #
 #   Message::SearchQuery.new("in:#General from:ana after:2026-10-01 deploy notes")
@@ -15,7 +16,8 @@ class Message::SearchQuery
   TOKEN = /(?<=\A|\s)(in|from|before|after|has):([#@]?)(?:"([^"]*)"|(\S+))(?=\s|\z)/i
   DATE = /\A\d{4}-\d{2}-\d{2}\z/
 
-  attr_reader :text, :channel_name, :dm_member_prefix, :author_prefix, :before, :after, :has_link
+  attr_reader :text, :channel_name, :dm_member_prefix, :author_prefix, :before, :after, :has_link, :has_file,
+    :has_image
 
   def initialize(raw)
     @channel_name = nil
@@ -24,18 +26,20 @@ class Message::SearchQuery
     @before = nil
     @after = nil
     @has_link = false
+    @has_file = false
+    @has_image = false
     @text = raw.to_s.gsub(TOKEN) { |token| take(token, $1.downcase, $2 + ($3 || $4)) }.squish
   end
 
   def filtered?
     channel_name.present? || dm_member_prefix.present? || author_prefix.present? ||
-      before.present? || after.present? || has_link
+      before.present? || after.present? || has_link || has_file || has_image
   end
 
   def to_h
     {
       text: text, channel_name: channel_name, dm_member_prefix: dm_member_prefix, author_prefix: author_prefix,
-      before: before, after: after, has_link: has_link
+      before: before, after: after, has_link: has_link, has_file: has_file, has_image: has_image
     }
   end
 
@@ -72,9 +76,12 @@ class Message::SearchQuery
 
       instance_variable_set(:"@#{key}", date)
     when "has"
-      return token unless value.casecmp?("link")
-
-      @has_link = true
+      case value.downcase
+      when "link" then @has_link = true
+      when "file" then @has_file = true
+      when "image" then @has_image = true
+      else return token
+      end
     end
     ""
   end

@@ -799,7 +799,7 @@ curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json"
 ```json
 {
   "query": "from:ana deploy rule",
-  "filters": { "channel": null, "dm": null, "from": "ana", "before": null, "after": null, "has_link": false },
+  "filters": { "channel": null, "dm": null, "from": "ana", "before": null, "after": null, "has_link": false, "has_file": false, "has_image": false },
   "messages": [
     {
       "id": 88,
@@ -815,7 +815,7 @@ curl -G -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json"
 }
 ```
 
-- Filters go in `q`, as in the search box: `in:deploys` (or `in:#deploys`) one channel, `in:@ana` the DMs with someone whose name starts with "ana", `from:ana` an author whose name starts with "ana" (`from:` with the bot's own name finds its messages), `before:2026-10-01` and `after:2026-10-01` (the day itself left out of both, in UTC unless `tz` is an IANA time zone such as `Europe/Madrid`), and `has:link`. Quotes allow spaces: `in:"release planning"`. `filters` echoes what was understood; a channel the bot isn't in comes back with `"id": null` and finds nothing.
+- Filters go in `q`, as in the search box: `in:deploys` (or `in:#deploys`) one channel, `in:@ana` the DMs with someone whose name starts with "ana", `from:ana` an author whose name starts with "ana" (`from:` with the bot's own name finds its messages), `before:2026-10-01` and `after:2026-10-01` (the day itself left out of both, in UTC unless `tz` is an IANA time zone such as `Europe/Madrid`), `has:link`, `has:file` (a message with any file) and `has:image` (with an image file); several `has:` all apply (`has:image has:link`). Quotes allow spaces: `in:"release planning"`. `filters` echoes what was understood; a channel the bot isn't in comes back with `"id": null` and finds nothing.
 - For the next page, send `next_before` back as `?before=`. `has_more` is `false` and `next_before` `null` on the last page. A malformed cursor is a `400` `{"success":false,"errors":["Invalid cursor"]}`.
 - A missing or blank `q` finds nothing: `200` with an empty `messages`. `q` is cut to 200 characters.
 - Deleted messages, channels the bot isn't in or left, archived or deleted channels and other organizations' channels stay out. (People also search their archived channels; a bot doesn't, as in [its mentions](#list-the-bots-mentions).)

@@ -26,6 +26,8 @@ export interface MessageSearchFilters {
   before?: string | null;
   after?: string | null;
   has_link?: boolean;
+  has_file?: boolean;
+  has_image?: boolean;
 }
 
 export interface MessageSearchResponse {

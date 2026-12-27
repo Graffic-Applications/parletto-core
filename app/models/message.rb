@@ -390,7 +390,8 @@ class Message < ApplicationRecord
   # `author_prefix` to authors whose name starts with it, all
   # case-insensitive. `sent_before` and `sent_after` (dates) leave out that day
   # and everything after or before it, with days in `time_zone` (UTC when
-  # nil). `has_link` keeps messages with a link. `before` ({ created_at:, id: })
+  # nil). `has_link` keeps messages with a link, `has_file` those with a file
+  # and `has_image` those with an image file (with_files). `before` ({ created_at:, id: })
   # continues after that message, for paging. `archived: false` leaves out
   # archived channels (see searchable_channels). `limit` is the page size
   # (SEARCH_LIMIT + 1 to see if there is more); without it every match comes
@@ -398,14 +399,14 @@ class Message < ApplicationRecord
   #
   # A narrowed search for a common term (common_term?) skips the text index
   # and walks its channels newest first. So does any search with a `limit`
-  # and no `author_prefix` or `has_link` (with those, a walk could read whole
+  # and no `author_prefix` or has_ filter (with those, a walk could read whole
   # channels to fill a page). Over several channels, the walk takes the
   # newest `limit` messages of each channel through the (channel_id,
   # created_at, id) index (newest_per_channel), so its cost follows the page
   # size and the number of channels, not the term's matches (PCORE-441).
   def self.search(text, user:, organization:, channel_name: nil, channel_id: nil, dm_member_prefix: nil,
-                  author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, time_zone: nil,
-                  before: nil, archived: true, limit: nil)
+                  author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, has_file: false,
+                  has_image: false, time_zone: nil, before: nil, archived: true, limit: nil)
     channels = searchable_channels(user: user, organization: organization, archived: archived)
     channels = channels.where(id: channel_id) if channel_id
     if channel_name.present?
@@ -425,7 +426,7 @@ class Message < ApplicationRecord
     # pg_prepared_statements (PCORE-521).
     channel_ids = channels.ids
     narrowed = channel_id.present? || channel_name.present? || dm_member_prefix.present?
-    per_channel = limit.present? && author_prefix.blank? && !has_link
+    per_channel = limit.present? && author_prefix.blank? && !has_link && !has_file && !has_image
     indexed = text.length >= 3 && !((narrowed || per_channel) && common_term?(text))
     merged = per_channel && !indexed && channel_ids.size > 1
     results = not_deleted.written.order(created_at: :desc, id: :desc)
@@ -448,6 +449,8 @@ class Message < ApplicationRecord
     results = results.where(messages: { created_at: ...sent_before.in_time_zone(zone) }) if sent_before
     results = results.where(messages: { created_at: sent_after.next_day.in_time_zone(zone).. }) if sent_after
     results = results.where(has_link: true) if has_link
+    results = results.with_files(organization) if has_file
+    results = results.with_files(organization, images: true) if has_image
     if before
       # The first condition is implied by the second; it lets an index on
       # created_at start the walk at the cursor
@@ -463,6 +466,28 @@ class Message < ApplicationRecord
       results.where(arel_table[:channel_id].in(channel_ids))
     end
     limit ? results.limit(limit) : results
+  end
+
+  # Messages with an organization file embedded, the files search results and
+  # MessagePresenter list (images only: a content type of image/*). An EXISTS
+  # per message through the unique indexes on action_text_rich_texts
+  # (record_type, record_id, name) and active_storage_attachments
+  # (record_type, record_id, name, blob_id), then the blob by id.
+  def self.with_files(organization, images: false)
+    sql = <<~SQL.squish
+      EXISTS (SELECT 1 FROM action_text_rich_texts
+        INNER JOIN active_storage_attachments
+          ON active_storage_attachments.record_type = 'ActionText::RichText'
+          AND active_storage_attachments.record_id = action_text_rich_texts.id
+          AND active_storage_attachments.name = 'embeds'
+        INNER JOIN active_storage_blobs ON active_storage_blobs.id = active_storage_attachments.blob_id
+        WHERE action_text_rich_texts.record_type = 'Message'
+          AND action_text_rich_texts.record_id = messages.id
+          AND action_text_rich_texts.name = 'content'
+          AND active_storage_blobs.key LIKE :files ESCAPE '\\'
+          #{"AND active_storage_blobs.content_type LIKE 'image/%'" if images})
+    SQL
+    where(sql, files: "#{sanitize_sql_like("organizations/#{organization.id}/files/")}%")
   end
 
   # Channels per UNION ALL in newest_per_channel. SQLite allows 500 terms in
