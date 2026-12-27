@@ -68,7 +68,7 @@ class DraftsScheduledSystemTest < ApplicationSystemTestCase
       visit organization_organization_drafts_path(@organization)
       wait_for_main_settled
       tabs = "[role='tab']"
-      assert_selector tabs, count: 2
+      assert_selector tabs, count: 3
       assert_fits_and_taps(tabs, tabs, width: width)
       find(tabs, text: "Scheduled").click
 

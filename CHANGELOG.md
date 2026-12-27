@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A Sent tab on the Drafts page, completing Slack's "Drafts & sent": Drafts | Scheduled | Sent. Sent lists your own messages in the organization's channels, DMs and threads, newest first, 30 at a time with Load more. Each row names the channel or DM (and "in thread" for a reply), shows an excerpt and how long ago you sent it, and opens the message in its channel or thread. Only channels you can still see count (the same ones search covers). Deleted messages, system lines and incoming-webhook posts stay out. It fits a phone with 44px taps. The list comes from a new `GET /api/v1/messages/sent`, which bots can call for their own messages ([docs](docs/bots-api.md#the-bots-own-messages)). No migration: the existing `messages.user_id` index serves it on SQLite and PostgreSQL. The apps need no new build. (PCORE-816)
+
 ## [0.1.31] - 2026-12-27
 
 Send later in threads, as in Slack: the thread composer schedules a reply (with "Also send to #channel"), and the thread lists its own scheduled replies. The Drafts page gains a Scheduled tab listing every message you scheduled in the organization, backed by a new `GET /api/v1/scheduled_messages` that bots can call too. On a phone, Forward message, Create a poll, Members, Add a bookmark, Send feedback and Report now fill the screen with their buttons above the on-screen keyboard, and Add People no longer suggests someone you have already picked. Upgrading from v0.1.30 runs 1 migration, which adds two columns to `scheduled_messages` and rewrites no data; back up first. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0130--v0131).
