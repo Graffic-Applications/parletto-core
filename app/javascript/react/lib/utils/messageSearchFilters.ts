@@ -1,11 +1,15 @@
 /**
  * The message search box understands `in:<channel>` and `from:<name>`,
- * and `in:@<name>`, `before:`/`after:<YYYY-MM-DD>` and
- * `has:link`. The server parses them (Message::SearchQuery) and
- * returns what it found; the client only builds and removes those tokens in
- * the box.
+ * and `in:@<name>`, `before:`/`after:<YYYY-MM-DD>`, `has:link`, `has:file`
+ * and `has:image`. The server parses them (Message::SearchQuery) and returns
+ * what it found; the client only builds and removes those tokens in the box.
  */
 export type SearchFilterKey = "in" | "from" | "before" | "after" | "has";
+
+/** What has: takes; any other has: value is text. */
+export type SearchHasValue = "link" | "file" | "image";
+
+const HAS_VALUES: SearchHasValue[] = ["link", "file", "image"];
 
 /** Opens the sidebar search with this text; MessageSearch listens. */
 export const OPEN_MESSAGE_SEARCH_EVENT = "parletto:open-message-search";
@@ -46,13 +50,18 @@ export function searchInConversationQuery(channel: {
 
 // Same token shape as the server: at the start or after a space, a value in
 // quotes (optionally after # or @) or up to the next space. has: only ever
-// means has:link; any other has: is text.
-const filterToken = (key: SearchFilterKey) => {
-  const value = key === "has" ? '(?:link|"link")' : '(?:[#@]?"[^"]*"|\\S+)';
+// means has:link, has:file or has:image (or just the one given); any other
+// has: is text.
+const filterToken = (key: SearchFilterKey, hasValue?: SearchHasValue) => {
+  const values = (hasValue ? [hasValue] : HAS_VALUES).join("|");
+  const value = key === "has" ? `(?:(?:${values})|"(?:${values})")` : '(?:[#@]?"[^"]*"|\\S+)';
   return new RegExp(`(^|\\s)${key}:${value}(?=\\s|$)`, "gi");
 };
 
-/** The query with every `key:` token taken out, spaces tidied. */
-export function removeSearchFilter(query: string, key: SearchFilterKey): string {
-  return query.replace(filterToken(key), "$1").trim().replace(/\s+/g, " ");
+/**
+ * The query with every `key:` token taken out, spaces tidied. For has:,
+ * `hasValue` takes out only that one (has:file leaves has:image).
+ */
+export function removeSearchFilter(query: string, key: SearchFilterKey, hasValue?: SearchHasValue): string {
+  return query.replace(filterToken(key, hasValue), "$1").trim().replace(/\s+/g, " ");
 }

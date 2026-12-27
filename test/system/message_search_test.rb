@@ -319,4 +319,45 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     end
     assert linked.reload.has_link
   end
+
+  test "on a phone, tapping has:image narrows to messages with an image, and its chip takes it out again" do
+    photo = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png"), filename: "venue.png",
+      content_type: "image/png", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.png")
+    plan = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("pdf"), filename: "plan.pdf",
+      content_type: "application/pdf", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
+    [ [ "Offsite venue photo", photo ], [ "Offsite plan", plan ] ].each do |text, blob|
+      Message.create!(user: @user, channel: @channel,
+        content: %(<div>#{text}</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
+    end
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    find("main button[aria-label='Search']").click
+    # It opens with in:#search-system-room; taking that off lists the filters
+    find("button[aria-label='Remove filter in #search-system-room']").click
+    within("[data-search-overlay] [aria-label='Search filters help']") do
+      option = find("button", text: "messages with an image")
+      assert_operator option.evaluate_script("this.getBoundingClientRect().height"), :>=, 44
+      option.click
+    end
+    assert_field "Search (in:, from:)", with: "has:image "
+    find_field("Search (in:, from:)").send_keys("offsite")
+
+    within("[data-search-overlay] [aria-label='Search results']") do
+      within("[aria-label='Search filters']") { assert_text "has image" }
+      assert_text "Offsite venue photo"
+      assert_no_text "Offsite plan"
+      assert_no_text "Kickoff agenda for the offsite"
+
+      find("button[aria-label='Remove filter has image']").click
+
+      assert_text "Offsite plan"
+      assert_text "Kickoff agenda for the offsite"
+      assert_no_selector "[aria-label='Search filters']"
+    end
+    assert_field "Search (in:, from:)", with: "offsite"
+  ensure
+    clear_phone_emulation
+  end
 end
