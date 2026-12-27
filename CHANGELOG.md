@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - A Sent tab on the Drafts page, completing Slack's "Drafts & sent": Drafts | Scheduled | Sent. Sent lists your own messages in the organization's channels, DMs and threads, newest first, 30 at a time with Load more. Each row names the channel or DM (and "in thread" for a reply), shows an excerpt and how long ago you sent it, and opens the message in its channel or thread. Only channels you can still see count (the same ones search covers). Deleted messages, system lines and incoming-webhook posts stay out. It fits a phone with 44px taps. The list comes from a new `GET /api/v1/messages/sent`, which bots can call for their own messages ([docs](docs/bots-api.md#the-bots-own-messages)). No migration: the existing `messages.user_id` index serves it on SQLite and PostgreSQL. The apps need no new build. (PCORE-816)
 
+### Changed
+
+- `bin/upgrade-test` now seeds a pending Send later message on the release it upgrades from (and, from v0.1.31 on, a scheduled thread reply also sent to the channel) and checks that after the upgrade each is still pending with the same text, time, thread and "also send to channel", and that the Drafts page's Scheduled list returns them. `bin/upgrade-test all` also rehearses upgrading from v0.1.31, the latest release. Development tooling only; nothing changes in the app. No migration. (PCORE-815)
+
 ### Fixed
 
 - Phone: Edit history, New section, Rename section, Move to section and the Drafts page's Scheduled tab Edit now fill the screen on a phone, with Close at the top, the middle scrolling and Cancel, Create, Create and move, Back and Save above the on-screen keyboard as 44px taps. Before, a message's earlier versions ran past the bottom of the Edit history dialog with no way to scroll to them (on a computer too), and the phone's message sheet stayed open on top of it. With six sections, Create and move was below the bottom of the screen. With a long message, Save was too. Canvas history already fit and is unchanged. The computer layout is unchanged otherwise. No migration; the apps need no new build. (PCORE-813)
