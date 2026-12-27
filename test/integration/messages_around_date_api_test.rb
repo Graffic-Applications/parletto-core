@@ -127,11 +127,11 @@ class MessagesAroundDateApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a non-member of a private channel gets not found" do
-    secret = Channel.create!(name: "around-date-secret", kind: :private_channel, organization: @organization, created_by: @other)
-    ChannelMembership.create!(user: @other, channel: secret)
-    Message.create!(user: @other, channel: secret, content: "<div>Secret</div>")
+    hidden_channel = Channel.create!(name: "around-date-hidden", kind: :private_channel, organization: @organization, created_by: @other)
+    ChannelMembership.create!(user: @other, channel: hidden_channel)
+    Message.create!(user: @other, channel: hidden_channel, content: "<div>Hidden</div>")
 
-    get "/api/v1/channels/#{secret.id}/messages", params: { around_date: "2020-01-01T00:00:00Z" }, as: :json
+    get "/api/v1/channels/#{hidden_channel.id}/messages", params: { around_date: "2020-01-01T00:00:00Z" }, as: :json
 
     assert_response :not_found
     assert_nil response.parsed_body["messages"]
