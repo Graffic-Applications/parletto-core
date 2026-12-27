@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Saved: mark a saved message complete, as Slack's "Later". The Saved page has In progress (the default) and Completed tabs, in the Drafts page's tab style. Each saved message has a checkbox (a 44px tap on a phone) to mark it complete, which moves it to Completed, and in Completed the same checkbox moves it back to In progress; a saved message's menu (and the phone's message sheet) offers Mark complete or Move to In progress too. Unsave still removes a message from either tab, and the sidebar's Saved count now counts In progress only. API, additive only: every saved entry gains `completed_at` (null while in progress), `GET /api/v1/saved_messages` gains `completed_message_ids` and an optional `?status=in_progress|completed` (without it, every save as before), and a new `PATCH /api/v1/messages/:message_id/save` with `{ "completed": true|false }` sets or clears it; bots can call it too ([docs](docs/bots-api.md#save-a-message)). The personal data export includes `completed_at` for each saved item. **One reversible migration** adds a nullable `saved_messages.completed_at`; no backfill, so every existing save stays In progress and the migration is quick. The apps need no new build. (PCORE-817)
+
 ### Changed
 
 - `bin/upgrade-test` now seeds a pending Send later message on the release it upgrades from (and, from v0.1.31 on, a scheduled thread reply also sent to the channel) and checks that after the upgrade each is still pending with the same text, time, thread and "also send to channel", and that the Drafts page's Scheduled list returns them. `bin/upgrade-test all` also rehearses upgrading from v0.1.31, the latest release. Development tooling only; nothing changes in the app. No migration. (PCORE-815)

@@ -45,7 +45,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/unreads` | `index` | [All unreads](#unreads-in-all-of-the-bots-channels): `GET /api/v1/unreads` |
 | `api/v1/organizations` | `mark_all_read` | [Mark all read](#mark-everything-read): `POST /api/v1/organizations/:id/mark_all_read` |
 | `api/v1/scheduled_messages` | `index create update destroy send_now` | [Send later](#schedule-a-message): `GET` and `POST /api/v1/channels/:channel_id/scheduled_messages`, every channel's: `GET /api/v1/scheduled_messages`, `PATCH` and `DELETE /api/v1/scheduled_messages/:id`, send now: `POST …/:id/send_now` |
-| `api/v1/saved_messages` | `index create destroy` | [Save and unsave](#save-a-message): `POST` and `DELETE /api/v1/messages/:message_id/save`; Saved list: `GET /api/v1/saved_messages` |
+| `api/v1/saved_messages` | `index create update destroy` | [Save and unsave](#save-a-message): `POST` and `DELETE /api/v1/messages/:message_id/save`; mark completed: `PATCH /api/v1/messages/:message_id/save`; Saved list: `GET /api/v1/saved_messages` |
 | `api/v1/message_reminders` | `index create destroy` | [Remind me](#set-a-reminder): `POST /api/v1/messages/:message_id/reminders`, `GET /api/v1/message_reminders`, `DELETE /api/v1/message_reminders/:id` |
 | `api/v1/sidebar_sections` | `index create update destroy` | [Its sidebar sections](#file-a-channel-under-a-section): `GET` and `POST /api/v1/sidebar_sections`, `PATCH` and `DELETE /api/v1/sidebar_sections/:id` |
 | `api/v1/notification_keywords` | `index create destroy` | [Its keywords](#watch-for-keywords): `GET` and `POST /api/v1/notification_keywords`, `DELETE …/:id` |
@@ -1308,6 +1308,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
     "channel_id": 2,
     "thread_root_id": null,
     "saved_at": "2026-11-05T10:12:03Z",
+    "completed_at": null,
     "channel": { "id": 2, "name": "ops", "kind": "public_channel" },
     "message": { "id": 13, "excerpt": "Deploy v1.2 on Friday", "created_at": "2026-11-05T10:10:00Z", "user": { "id": 3, "name": "Ada" } }
   }
@@ -1316,8 +1317,9 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 - Saving a message that is already saved is the same `200` with the existing save, so a retry is safe. An [`Idempotency-Key`](#retries) works too.
 - `DELETE /api/v1/messages/:message_id/save` unsaves it and answers `{ "success": true }`, also when it wasn't saved.
-- `GET /api/v1/saved_messages` lists the bot's saves, newest first, up to 100, as `{ "success": true, "saved_messages": [ … ], "message_ids": [ … ] }`, with every saved message's id in `message_ids`. A DM's `channel.name` is the person's name, and its `kind` is `direct_message`.
-- Saving and unsaving are [writes](#rate-limits); the list is a read.
+- `PATCH /api/v1/messages/:message_id/save` with `{ "completed": true }` checks a save off, as the Saved page's Completed tab, and `{ "completed": false }` moves it back to in progress. It answers `{ "success": true, "saved_message": { … } }` with `completed_at` set or `null`. Completing one that is already completed keeps its first `completed_at`. A message the bot hasn't saved is a `404`, and a missing `completed` a `422`. Unsaving a completed save removes it like any other.
+- `GET /api/v1/saved_messages` lists the bot's saves, newest first, up to 100, as `{ "success": true, "saved_messages": [ … ], "message_ids": [ … ], "completed_message_ids": [ … ] }`, with every saved message's id in `message_ids` and the completed ones' in `completed_message_ids`. `?status=in_progress` or `?status=completed` lists only those; without it, every save. A DM's `channel.name` is the person's name, and its `kind` is `direct_message`.
+- Saving, unsaving and completing are [writes](#rate-limits); the list is a read.
 - Saves in a channel the bot left, deleted messages and deleted channels drop out of the list. Another organization's messages are never listed.
 - A message in a channel the bot isn't in, a deleted message and another organization's message are a `404`.
 
