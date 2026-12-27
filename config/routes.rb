@@ -300,6 +300,9 @@ Rails.application.routes.draw do
         post :send_now, on: :member
       end
       get "messages/search", to: "message_search#index", as: :message_search
+      # The user's own messages, newest first: the Drafts page's Sent tab
+      # (PCORE-816)
+      get "messages/sent", to: "sent_messages#index", as: :sent_messages
       # The Files page: files shared in the user's channels and DMs
       get "files", to: "files#index"
       # "@designers"; the organization is the current one
