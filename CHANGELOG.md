@@ -14,7 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
-- Composer: you can now leave a quote started with "> ", as in Slack. Enter or Shift+Enter on an empty quoted line takes that line out of the quote, and typing continues as normal text. On a computer, Enter there doesn't send. On a non-empty quoted line, Enter still sends and Shift+Enter still adds a quoted line. Backspace on an empty quoted line removes the quote from that line only, where before it jumped back to the line above. The text quoted above stays quoted, and one undo brings the quoted line back. This works in channels, DMs and threads, on a computer and with a phone's keyboard. Lists already behaved this way; code blocks keep their blank lines and still turn off with the code button. No migration, and the apps need no new build. (PCORE-832)
+- Composer: you can now leave a quote started with "> ", as in Slack. Shift+Enter on a quoted line with text adds a quoted line, as before; a second Shift+Enter on the empty quoted line leaves the quote, and you type on in plain text. Backspace at the start of an empty quoted line removes the quote from that line only (it used to jump back to the line above). Either way, the text quoted above stays quoted, and one undo brings the quoted line back. Enter still sends on a computer, even on an empty quoted line, and the empty line is trimmed from the message. On a phone, where Enter starts a new line, a second Enter on an empty quoted line leaves the quote, like Shift+Enter. Code blocks started with "```" end the same way, and lists already did. This works in channels, DMs and threads. No migration, and the apps need no new build. (PCORE-832)
 
 ### Security
 
