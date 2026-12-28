@@ -165,7 +165,8 @@ export type MessageKind =
   | "system_archive"
   | "system_unarchive"
   | "system_remove"
-  | "system_pin";
+  | "system_pin"
+  | "system_private";
 
 export interface Message {
   id: number;
@@ -446,6 +447,9 @@ export interface ChannelWithMembership extends Channel {
   // Whether the current user may turn join and leave lines off or on:
   // owners and its creator (Channel#join_leave_messages_editable_by?)
   can_set_join_leave_messages?: boolean;
+  // Whether the current user may change it to a private channel: owners,
+  // for an active public channel other than General or a default one
+  can_make_private?: boolean;
   // Whether the current user may remove others from it: organization
   // owners and its creator, never in General or a DM
   // (Channel#members_removable_by?)
@@ -667,6 +671,8 @@ export interface AuditEvent {
       name?: [string, string];
       only_owners_can_post?: [boolean, boolean];
       join_leave_messages_enabled?: [boolean, boolean];
+      // Made private: ["public_channel", "private_channel"]
+      kind?: [string, string];
     };
   };
   created_at: string;

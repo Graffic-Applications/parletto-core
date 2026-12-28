@@ -52,9 +52,10 @@ class Message < ApplicationRecord
   SYSTEM_UNARCHIVE_KIND = "system_unarchive".freeze
   SYSTEM_REMOVE_KIND = "system_remove".freeze
   SYSTEM_PIN_KIND = "system_pin".freeze
+  SYSTEM_PRIVATE_KIND = "system_private".freeze
   KINDS = [ MESSAGE_KIND, SYSTEM_JOIN_KIND, SYSTEM_LEAVE_KIND, SYSTEM_RENAME_KIND,
     SYSTEM_DESCRIPTION_KIND, SYSTEM_ARCHIVE_KIND, SYSTEM_UNARCHIVE_KIND, SYSTEM_REMOVE_KIND,
-    SYSTEM_PIN_KIND ].freeze
+    SYSTEM_PIN_KIND, SYSTEM_PRIVATE_KIND ].freeze
   validates :kind, inclusion: { in: KINDS }
 
   validate :content_presence_and_length

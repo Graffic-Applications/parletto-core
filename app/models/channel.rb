@@ -142,13 +142,15 @@ class Channel < ApplicationRecord
   # Users who may receive live events about this channel and its messages.
   # Public channels go to the whole organization except guests who aren't in
   # them. Private channels and DMs go only to their members, so
-  # their content never reaches anyone else.
+  # their content never reaches anyone else. +as_public+ true is the public
+  # channel's audience whatever its kind: who could see it before it was
+  # made private (make_private!).
   # Returns a fresh relation (never a cached association), so it always reflects current memberships.
-  def broadcast_recipients
+  def broadcast_recipients(as_public: nil)
     memberships = OrganizationMembership.where(organization_id: organization_id)
     members = User.where(id: memberships.select(:user_id))
     in_channel = members.where(id: channel_memberships.select(:user_id))
-    return in_channel unless public_channel?
+    return in_channel unless as_public || public_channel?
 
     members.where(id: memberships.where.not(role: "guest").select(:user_id)).or(in_channel)
   end
@@ -157,16 +159,22 @@ class Channel < ApplicationRecord
   # to MessageNotificationService.inline_recipient_limit of them, beyond it
   # from ChannelFanoutJob, in turn with the channel's message fan-outs
   # (PCORE-500)
-  def broadcast_to_recipients(payload)
-    if MessageNotificationService.fan_out_later?(self)
+  def broadcast_to_recipients(payload, as_public: nil)
+    if as_public
+      if broadcast_recipients(as_public: true).count > MessageNotificationService.inline_recipient_limit
+        ChannelFanoutJob.perform_later(self, payload, as_public: true)
+      else
+        broadcast_to_recipients_now(payload, as_public: true)
+      end
+    elsif MessageNotificationService.fan_out_later?(self)
       ChannelFanoutJob.perform_later(self, payload)
     else
       broadcast_to_recipients_now(payload)
     end
   end
 
-  def broadcast_to_recipients_now(payload)
-    broadcast_recipients.find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
+  def broadcast_to_recipients_now(payload, as_public: nil)
+    broadcast_recipients(as_public: as_public).find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
   end
 
   # Fresh unread_counts to the members it holds unread for, once archiving,
@@ -286,6 +294,26 @@ class Channel < ApplicationRecord
     return false unless user
 
     !dm? && user.owner_of?(organization)
+  end
+
+  # "Change to a private channel" (PCORE-828): organization owners only,
+  # never a bot
+  def privacy_editable_by?(user)
+    return false if user.nil? || user.bot?
+
+    user.owner_of?(organization)
+  end
+
+  # Why the channel can't be made private, or nil if it can: only an active
+  # public channel that new members don't join on their own. It is one way,
+  # as in Slack: a private channel never goes public again.
+  def make_private_error
+    if dm? then "A direct message can't be made private"
+    elsif private_channel? then "This channel is already private"
+    elsif general? then "The General channel can't be made private"
+    elsif default_for_new_members? then "A default channel can't be made private"
+    elsif archived? then "An archived channel can't be made private"
+    end
   end
 
   # A bot's DM once the bot is revoked: archived, so nobody posts

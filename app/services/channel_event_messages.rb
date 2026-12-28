@@ -46,6 +46,12 @@ module ChannelEventMessages
       text: "#{user.name} archived this channel", archived: true)
   end
 
+  # After "Change to a private channel": only its members see the line
+  def made_private(user:, channel:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_PRIVATE_KIND,
+      text: "#{user.name} made this channel private")
+  end
+
   def unarchived(user:, channel:)
     JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_UNARCHIVE_KIND,
       text: "#{user.name} unarchived this channel")

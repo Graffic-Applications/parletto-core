@@ -11,6 +11,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useOrganization } from "../../contexts/OrganizationContext";
+import { useNotificationSubscription } from "../../contexts/NotificationsContext";
 import BackButton from "../ui/BackButton";
 import AddPeopleToChannelDialog from "./AddPeopleToChannelDialog";
 import {
@@ -103,6 +104,14 @@ export const ChannelNewForm: React.FC = () => {
       }
     };
   }, [searchQuery]);
+
+  // A channel made private leaves the list for everyone outside it
+  useNotificationSubscription((data) => {
+    if (data.type !== "channel_updated" || data.channel_kind !== "private_channel") return;
+    setChannels((current) =>
+      current.filter((channel) => channel.id !== data.channel_id || channel.is_member)
+    );
+  });
 
   const performSearch = async (): Promise<SearchResult[]> => {
     const query = searchQuery.trim();

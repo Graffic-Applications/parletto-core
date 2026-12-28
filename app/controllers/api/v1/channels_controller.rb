@@ -220,6 +220,8 @@ module Api
                  can_edit_description: member && @channel.can_be_edited_by?(current_user),
                  can_remove_members: member && @channel.members_removable_by?(current_user),
                  can_set_join_leave_messages: member && @channel.join_leave_messages_editable_by?(current_user),
+                 # "Change to a private channel"
+                 can_make_private: member && @channel.make_private_error.nil? && @channel.privacy_editable_by?(current_user),
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
                  general: @channel.general?,
@@ -268,7 +270,7 @@ module Api
       def update
         # A bot sets the description and nothing else: renaming,
         # members and the posting restriction stay with people
-        if current_bot && (params.key?(:member_ids) || bot_channel_fields.any? { |field| field != "description" })
+        if current_bot && (params.key?(:member_ids) || params.key?(:private) || bot_channel_fields.any? { |field| field != "description" })
           return render json: { success: false, errors: [ "A bot can only change a channel's description" ] }, status: :forbidden
         end
 
@@ -281,6 +283,9 @@ module Api
         attributes.delete(:only_owners_can_post)
         join_leave = channel_params[:join_leave_messages_enabled]
         attributes.delete(:join_leave_messages_enabled)
+        # Not a column, so it isn't in channel_params, and JSON params wrapping
+        # leaves a top-level "private" out of "channel"
+        make_private = bot_channel_fields.include?("private") ? params[:channel][:private] : params[:private]
 
         if (params[:member_ids].present? || attributes.present?) && !@channel.can_be_edited_by?(current_user)
           return render json: { error: "Permission denied" }, status: :forbidden
@@ -304,6 +309,18 @@ module Api
           attributes[:join_leave_messages_enabled] = ActiveModel::Type::Boolean.new.cast(join_leave) || false
         end
 
+        # "Change to a private channel": owners only, and one way
+        unless make_private.nil?
+          unless @channel.privacy_editable_by?(current_user)
+            return render json: { error: "Permission denied" }, status: :forbidden
+          end
+
+          error = ActiveModel::Type::Boolean.new.cast(make_private) ? @channel.make_private_error : "A channel can't be made public"
+          return render json: { errors: [ error ] }, status: :unprocessable_entity if error
+
+          attributes[:kind] = :private_channel
+        end
+
         # Handle member additions if provided
         if params[:member_ids].present?
           added_user_ids = addable_member_ids(params[:member_ids]).select { |user_id| add_member(@channel, user_id) }
@@ -321,9 +338,14 @@ module Api
           return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity unless updated
 
           ChannelEventMessages.updated(user: current_user, channel: @channel)
+          ChannelEventMessages.made_private(user: current_user, channel: @channel) if @channel.saved_change_to_kind?
         end
 
-        if @channel.saved_change_to_name? || @channel.saved_change_to_description? ||
+        if @channel.saved_change_to_kind?
+          # Everyone who could see it hears it went private: members see the
+          # lock, everyone else drops it from browse, search and an open copy
+          broadcast_channel_updated(@channel, as_public: true)
+        elsif @channel.saved_change_to_name? || @channel.saved_change_to_description? ||
             @channel.saved_change_to_only_owners_can_post? || @channel.saved_change_to_join_leave_messages_enabled?
           broadcast_channel_updated(@channel)
         end
@@ -764,12 +786,13 @@ module Api
           target: channel, metadata: { name: channel.name, private: channel.private_channel? })
       end
 
-      # A rename, a change to who can post or to join and leave lines, with only what
+      # A rename, a change to who can post or to join and leave lines, or making
+      # it private (kind public_channel → private_channel), with only what
       # changed as [old, new]. The description is content, so it isn't logged.
       def record_channel_update(channel)
         return if channel.dm?
 
-        changes = channel.saved_changes.slice("name", "only_owners_can_post", "join_leave_messages_enabled")
+        changes = channel.saved_changes.slice("name", "only_owners_can_post", "join_leave_messages_enabled", "kind")
         return if changes.empty?
 
         AuditEvent.record!(organization: current_organization, actor: current_user, action: "channel_updated",
@@ -804,7 +827,8 @@ module Api
       end
 
       # Every field a bot's PATCH sends under "channel", permitted or not, so
-      # one it may not change is refused rather than ignored
+      # one it may not change is refused rather than ignored. Also where update
+      # finds "private", which isn't a permitted column.
       def bot_channel_fields
         fields = params[:channel]
         fields.is_a?(ActionController::Parameters) ? fields.keys : []
@@ -1031,7 +1055,7 @@ module Api
       # topic, so their sidebar and channel header update without a reload.
       # Beyond MessageNotificationService.inline_recipient_limit of them it goes
       # from ChannelFanoutJob (PCORE-501).
-      def broadcast_channel_updated(channel)
+      def broadcast_channel_updated(channel, as_public: nil)
         channel.broadcast_to_recipients({
           type: "channel_updated",
           channel_id: channel.id,
@@ -1041,7 +1065,7 @@ module Api
           only_owners_can_post: channel.only_owners_can_post,
           join_leave_messages_enabled: channel.join_leave_messages_enabled,
           organization_id: channel.organization_id
-        })
+        }, as_public: as_public)
       end
     end
   end
