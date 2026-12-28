@@ -146,6 +146,7 @@ describe("ChannelDetailsDialog", () => {
           onAddPeople={actions.onAddPeople}
           onSearchInChannel={actions.onSearchInChannel}
           onToggleJoinLeaveMessages={actions.onToggleJoinLeaveMessages}
+          onMakePrivate={actions.onMakePrivate}
         />
       </>
     );
@@ -410,6 +411,34 @@ describe("ChannelDetailsDialog", () => {
     await render(channel({ join_leave_messages_enabled: false }));
     await openDetails();
     expect(joinLeaveSwitch()!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it("Change to a private channel shows where it may be done, and closes the details for the confirm (PCORE-828)", async () => {
+    const makePrivate = () =>
+      Array.from(dialog()!.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Change to a private channel")
+      ) as HTMLElement | undefined;
+
+    await render();
+    await openDetails();
+    expect(makePrivate()).toBeUndefined();
+    act(() => root.unmount());
+
+    actions.onMakePrivate = jest.fn();
+    root = createRoot(container);
+    await render();
+    await openDetails();
+    expect(makePrivate()!.className).toContain("min-h-11");
+    await click(makePrivate()!);
+    expect(actions.onMakePrivate).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
+    act(() => root.unmount());
+
+    // Never on a channel that is already private
+    root = createRoot(container);
+    await render(channel({ kind: "private_channel" }));
+    await openDetails();
+    expect(makePrivate()).toBeUndefined();
   });
 
   it("a DM's switch is Mute conversation", async () => {

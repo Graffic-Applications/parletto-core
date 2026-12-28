@@ -42,6 +42,7 @@ import {
   LeaveChannelDialog,
   leaveNeedsConfirmation,
 } from "../dialogs/LeaveChannelDialog";
+import { MakeChannelPrivateDialog } from "../dialogs/MakeChannelPrivateDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
@@ -129,6 +130,7 @@ const ChannelShowPageContent: React.FC = () => {
   );
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
+  const [showMakePrivateDialog, setShowMakePrivateDialog] = useState(false);
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -319,6 +321,21 @@ const ChannelShowPageContent: React.FC = () => {
     navigate(organizationId ? `/organizations/${organizationId}` : "/");
   });
 
+  // Made private while previewing it: it closes, as for anyone else
+  // outside it, who can no longer open it
+  useNotificationSubscription((data) => {
+    if (
+      data.type !== "channel_updated" ||
+      data.channel_id !== channelId ||
+      data.channel_kind !== "private_channel" ||
+      loadedChannel?.is_member !== false
+    )
+      return;
+    queryClient.removeQueries({ queryKey: ["channel", channelId] });
+    toast(`#${data.channel_name} is now a private channel`);
+    navigate(organizationId ? `/organizations/${organizationId}` : "/");
+  });
+
   // Determine if user can delete channel
   // User can delete if they're an owner and channel is not "General"
   // Note: We could also check if user is the creator, but created_by_id is not in the API response
@@ -467,6 +484,28 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError("Failed to change join and leave messages"),
   });
 
+  // One way: the lock shows at once here, and the channel_updated broadcast
+  // updates everyone else
+  const makePrivateMutation = useMutation({
+    mutationFn: () => channelsService.update(channelId, { private: true }),
+    onSuccess: ({ channel: saved }) => {
+      queryClient.setQueryData<typeof channelData>(
+        ["channel", channelId],
+        (current) =>
+          current && {
+            ...current,
+            channel: { ...current.channel, kind: saved.kind, can_make_private: false },
+          }
+      );
+      queryClient.invalidateQueries({
+        queryKey: ["channels", currentOrganization?.id],
+      });
+      setShowMakePrivateDialog(false);
+      toast.success(`#${saved.name} is now a private channel`);
+    },
+    onError: handleMutationError("Failed to change the channel to private"),
+  });
+
   const leaveMutation = useLeaveChannel(channelId, {
     onLeft: () => navigate(organizationId ? `/organizations/${organizationId}` : "/"),
     onError: handleMutationError,
@@ -608,6 +647,10 @@ const ChannelShowPageContent: React.FC = () => {
             joinLeaveMessagesMutation.mutate(
               channel.join_leave_messages_enabled === false
             )
+        : undefined,
+    onMakePrivate:
+      channel.can_make_private && !previewing
+        ? () => setShowMakePrivateDialog(true)
         : undefined,
     onToggleStar: memberOnly(() => starChannel(channelId, !isStarred)),
     isStarred,
@@ -801,6 +844,13 @@ const ChannelShowPageContent: React.FC = () => {
               })
             }
             isLeaving={leaveMutation.isPending}
+          />
+          <MakeChannelPrivateDialog
+            isOpen={showMakePrivateDialog}
+            onClose={() => setShowMakePrivateDialog(false)}
+            onConfirm={() => makePrivateMutation.mutate()}
+            channelName={channel.name}
+            isSaving={makePrivateMutation.isPending}
           />
           {view === "canvas" && (
             <div

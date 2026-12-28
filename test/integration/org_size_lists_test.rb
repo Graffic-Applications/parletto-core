@@ -73,10 +73,11 @@ class OrgSizeListsTest < ActionDispatch::IntegrationTest
     # channel: +1 for the creator shown in the channel intro (PCORE-529),
     # +1 for can_remove_members (PCORE-532), +1 for member_count in the channel
     # details (PCORE-725), -7 for its messages page, now opt-in (PCORE-738),
-    # +1 for can_set_join_leave_messages (PCORE-825).
+    # +1 for can_set_join_leave_messages (PCORE-825), +1 for can_make_private
+    # (PCORE-828).
     # unreads: +2 for the badges sent with the list, the memberships and their
     # mentions (PCORE-605). members, mention_suggestions, member_page and\n    # dm_picker: +1 for the photos beside the names (PCORE-763)
-    assert_equal({ unreads: 10, sidebar: 7, channel: 15, members: 11, mention_suggestions: 13,
+    assert_equal({ unreads: 10, sidebar: 7, channel: 16, members: 11, mention_suggestions: 13,
                    member_page: 11, dm_picker: 10, org_members: 14 }, many)
   end
 

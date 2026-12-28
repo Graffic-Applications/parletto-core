@@ -19,6 +19,10 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme" } }),
 }));
 
+jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
+  useNotificationSubscription: jest.fn(),
+}));
+
 jest.mock("../../../app/javascript/react/components/forms/AddPeopleToChannelDialog", () => ({
   __esModule: true,
   default: () => null,

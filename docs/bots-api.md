@@ -250,10 +250,23 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 ```
 
 - An empty `description` clears it. Over 250 characters is a `422`.
-- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post`, `join_leave_messages_enabled` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
+- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post`, `join_leave_messages_enabled`, `private` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
 - A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Setting the description counts as a [write](#rate-limits).
+
+#### Change to a private channel (people only)
+
+The same `PATCH /api/v1/channels/:id` with `"private": true` (top level or under `channel`) is channel details' "Change to a private channel". Only an organization owner who is in the channel can do it, so a bot always gets the `403` above. It is one way, as in Slack: a private channel can't be made public again.
+
+```json
+{ "private": true }
+```
+
+- The answer is the channel with `"kind": "private_channel"`. Its members keep it and its history, and a `"system_private"` line is posted. Everyone else loses it from browse, search and links, as for any private channel, and a pending guest invitation adds the guest to it only if whoever invited them is still in it.
+- Everyone who could see it before gets the `channel_updated` event with `channel_kind` `private_channel`. A bot that is in it sees the new `kind` in [the channel list](#list-the-bots-channels). Outgoing webhooks stop sending its messages, as they only send public channels'.
+- Anyone else, a guest or a bot is a `403` with `{"error":"Permission denied"}`.
+- General, a default channel, an archived channel, a DM, a channel that is already private, and `"private": false` are a `422` with the reason in `errors`, for example `["The General channel can't be made private"]` or `["A channel can't be made public"]`.
 
 ### List a channel's members
 
@@ -353,7 +366,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
-- `kind` is `"message"` for a message someone wrote and `"system_join"` for the line Parletto posts when someone joins a channel ("Bo joined #General"). `user` is the person who joined. The other channel events have their own system kinds, with `user` the person who acted: `"system_leave"` ("Ada left #general"), `"system_remove"` ("Ada removed Bo from #general"), `"system_rename"` ("Ada renamed the channel from #old to #new"), `"system_description"` ("Ada set the channel description: …" or "Ada removed the channel description"), `"system_archive"` and `"system_unarchive"` ("Ada archived this channel"). Treat any `kind` other than `"message"` as a system line. A system line takes no replies, reactions, pins or edits (those answer 422 or 404). Search never finds it. The event feed includes it, so check `kind` before answering. Bots can't post one: `kind` in a request is ignored.
+- `kind` is `"message"` for a message someone wrote and `"system_join"` for the line Parletto posts when someone joins a channel ("Bo joined #General"). `user` is the person who joined. The other channel events have their own system kinds, with `user` the person who acted: `"system_leave"` ("Ada left #general"), `"system_remove"` ("Ada removed Bo from #general"), `"system_rename"` ("Ada renamed the channel from #old to #new"), `"system_description"` ("Ada set the channel description: …" or "Ada removed the channel description"), `"system_archive"` and `"system_unarchive"` ("Ada archived this channel"), and `"system_private"` ("Ada made this channel private"). Treat any `kind` other than `"message"` as a system line. A system line takes no replies, reactions, pins or edits (those answer 422 or 404). Search never finds it. The event feed includes it, so check `kind` before answering. Bots can't post one: `kind` in a request is ignored.
 - `reply_count` is how many replies a top-level message has, not counting deleted ones. `last_reply_id` is the id of the newest of them, or `null` when there are none. When every reply is deleted, they are `0` and `null`. A reply has `0` and `null`. Keep the `last_reply_id` you last saw and [read the thread](#read-a-thread) only when it changes. Every message a bot reads has both fields: here, in [the event feed](#polling-all-of-the-bots-channels-at-once), in [one message](#read-one-message) and in a thread's `root_message`. People's reads have no `last_reply_id`, and their `reply_count` still counts deleted replies.
 - `attachments` lists the files in the message, with a `download_path` for the bot's token (see [Attaching files](#attaching-files)).
 - The bot's own messages are included. To skip them, leave out those whose `user_id` is the bot's [`user_id`](#who-the-bot-is).

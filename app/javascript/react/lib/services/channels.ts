@@ -55,6 +55,8 @@ export const channelsService = {
       member_ids?: number[];
       only_owners_can_post?: boolean;
       join_leave_messages_enabled?: boolean;
+      // "Change to a private channel", one way: owners only
+      private?: true;
     }
   ) =>
     api.patch<{ success: true; channel: Channel }>(

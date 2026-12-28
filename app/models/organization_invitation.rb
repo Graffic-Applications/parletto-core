@@ -37,11 +37,14 @@ class OrganizationInvitation < ApplicationRecord
     role == "guest"
   end
 
-  # The chosen channels that can still be joined
+  # The chosen channels that can still be joined: the ones whoever invited
+  # them could still pick, so a channel made private since (PCORE-828) only
+  # if they are in it
   def guest_channels
     return Channel.none unless guest?
+    return organization.channels.non_direct.active.public_channels.where(id: channel_ids) unless invited_by
 
-    organization.channels.non_direct.active.where(id: channel_ids)
+    self.class.guest_channel_choices(organization, invited_by).where(id: channel_ids)
   end
 
   def accepted?
