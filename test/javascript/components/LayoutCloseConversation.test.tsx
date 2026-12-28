@@ -97,12 +97,17 @@ describe("Close conversation in a sidebar row's menu", () => {
     service.list.mockResolvedValue({
       channels: [{ id: 11, name: "general", kind: "public_channel" }],
     } as Awaited<ReturnType<typeof channelsService.list>>);
-    service.directMessages.mockImplementation(async () => ({
+    // A real request takes a while: the list lands some ticks later, as on a
+    // slow CI runner, so the tests wait for it rather than count ticks
+    service.directMessages.mockClear().mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return {
       channels: [
         { id: 21, name: "Grace", kind: "direct_message", dm_user_ids: [2] },
         { id: 22, name: "Alan, Edsger", kind: "direct_message", dm_user_ids: [3, 4] },
       ].filter((dm) => !closed.has(dm.id)),
-    }) as Awaited<ReturnType<typeof channelsService.directMessages>>);
+    } as Awaited<ReturnType<typeof channelsService.directMessages>>;
+    });
     service.close.mockReset().mockImplementation(async (id) => {
       closed.add(id);
       return { success: true, closed: true };
@@ -140,12 +145,29 @@ describe("Close conversation in a sidebar row's menu", () => {
       );
     });
     act(() => notificationsCallbacks().connected());
+    await waitFor(() => expect(dmRows()).toEqual(["Grace", "Alan, Edsger"]));
   };
 
   const notificationsCallbacks = () =>
     create.mock.calls.find(([params]) => params.channel === "NotificationsChannel")[1];
 
   const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+  // Polls until +check+ passes: a refetch reaches the sidebar through the
+  // request and React Query's setTimeout-batched notify, so no fixed number
+  // of ticks is enough on every machine
+  const waitFor = async (check: () => void, timeout = 5000) => {
+    const start = Date.now();
+    for (;;) {
+      try {
+        check();
+        return;
+      } catch (error) {
+        if (Date.now() - start > timeout) throw error;
+      }
+      await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+    }
+  };
 
   const dmRows = () =>
     Array.from(container.querySelectorAll<HTMLAnchorElement>("nav a"))
@@ -213,14 +235,17 @@ describe("Close conversation in a sidebar row's menu", () => {
     service.close.mockRejectedValueOnce(new Error("nope"));
 
     await choose("Grace", "Close conversation");
-    await settle();
 
-    expect(dmRows()).toEqual(["Grace", "Alan, Edsger"]);
+    await waitFor(() => expect(dmRows()).toEqual(["Grace", "Alan, Edsger"]));
   });
 
   it("comes back when the server says a message reopened it", async () => {
     await render();
     await choose("Grace", "Close conversation");
+    expect(dmRows()).toEqual(["Alan, Edsger"]);
+    // The refetch after closing has landed, still without it
+    await waitFor(() => expect(service.directMessages).toHaveBeenCalledTimes(2));
+    await settle();
     expect(dmRows()).toEqual(["Alan, Edsger"]);
 
     closed.delete(21);
@@ -232,8 +257,9 @@ describe("Close conversation in a sidebar row's menu", () => {
         closed: false,
       })
     );
-    await settle();
 
-    expect(dmRows()).toEqual(["Grace", "Alan, Edsger"]);
+    // The push reaches the sidebar's own query client and refetches its list
+    expect(service.directMessages).toHaveBeenCalledTimes(3);
+    await waitFor(() => expect(dmRows()).toEqual(["Grace", "Alan, Edsger"]));
   });
 });
