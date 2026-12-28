@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Composer: you can now leave a quote started with "> ", as in Slack. Enter or Shift+Enter on an empty quoted line takes that line out of the quote, and typing continues as normal text. On a computer, Enter there doesn't send. On a non-empty quoted line, Enter still sends and Shift+Enter still adds a quoted line. Backspace on an empty quoted line removes the quote from that line only, where before it jumped back to the line above. The text quoted above stays quoted, and one undo brings the quoted line back. This works in channels, DMs and threads, on a computer and with a phone's keyboard. Lists already behaved this way; code blocks keep their blank lines and still turn off with the code button. No migration, and the apps need no new build. (PCORE-832)
+
 ## [0.1.33] - 2026-12-27
 
 Jump to date comes to channels and DMs: every day in the message list gets a date divider whose menu jumps to Today, Yesterday, Last week, Last month or any date you pick. Search understands `has:file` and `has:image`. Each channel gets Slack's "Show when people join or leave" switch, and on a phone you can edit a channel's topic straight from the channel header. Upgrading from v0.1.32 runs 1 migration, which adds `channels.join_leave_messages_enabled` (boolean, default true, not null), so every existing channel keeps posting join and leave lines. Back up first. The API changes are additive: `has_file` and `has_image` in search filters, `?around_date=` on channel messages, and `join_leave_messages_enabled` on channels and `PATCH /api/v1/channels/:id`. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0132--v0133).

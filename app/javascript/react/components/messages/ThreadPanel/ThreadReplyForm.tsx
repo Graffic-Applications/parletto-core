@@ -18,6 +18,8 @@ import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
 import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
 import { useSendLater } from "../../../lib/hooks/useSendLater";
 import { SendLaterMenu } from "../SendLaterMenu";
+import { shouldLeaveQuote } from "../../../lib/utils/trixQuoteExit";
+import type { TrixEditorElement } from "../../../lib/types/trix";
 import { ScheduledCountBar, ScheduledForChip } from "../ScheduledNotices";
 import { ScheduledMessagesDialog } from "../../dialogs/ScheduledMessagesDialog";
 
@@ -92,8 +94,16 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     if (!editorEl) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
-      // Submit on Enter (without Shift)
-      if (e.key === "Enter" && !e.shiftKey) {
+      // Submit on Enter (without Shift). Not on an empty quoted line: there
+      // the editor's own handler (useTrixShortcuts) leaves the quote, and it
+      // may run before or after this one.
+      const editor = (editorEl as TrixEditorElement).editor;
+      if (
+        e.key === "Enter" &&
+        !e.shiftKey &&
+        !e.defaultPrevented &&
+        !(editor && shouldLeaveQuote(editor, "enter"))
+      ) {
         // Don't submit if mention autocomplete dropdown is open
         const mentionDropdown = document.querySelector(
           '[data-mention-autocomplete-target="dropdown"]'
