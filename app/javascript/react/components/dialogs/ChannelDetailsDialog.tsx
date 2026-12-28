@@ -75,6 +75,9 @@ interface ChannelDetailsDialogProps {
   onToggleOnlyOwnersCanPost?: () => void;
   // "Show when people join or leave": owners and the channel's creator
   onToggleJoinLeaveMessages?: () => void;
+  // "Change to a private channel": owners, public channels only. Opens
+  // the confirm dialog.
+  onMakePrivate?: () => void;
   onLeave?: () => void;
   onDelete?: () => void;
   onAddPeople?: () => void;
@@ -295,6 +298,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onAddBookmark,
   onToggleOnlyOwnersCanPost,
   onToggleJoinLeaveMessages,
+  onMakePrivate,
   onLeave,
   onDelete,
   onAddPeople,
@@ -498,6 +502,12 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
             {channel.join_leave_messages_enabled !== false && (
               <Check className="w-4 h-4 text-parletto-plum" aria-hidden="true" />
             )}
+          </button>
+        )}
+        {!isDM && !isPrivate && onMakePrivate && (
+          <button type="button" onClick={closeThen(onMakePrivate)} className={actionClass}>
+            <Lock className="w-4 h-4" aria-hidden="true" />
+            Change to a private channel
           </button>
         )}
       </div>

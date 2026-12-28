@@ -178,8 +178,14 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // refresh the sidebar and patch them into an open channel (patched
         // rather than refetched, so its messages aren't reloaded)
         queryClient.invalidateQueries({ queryKey: ["channels"] });
+        // Made private: search drops it for everyone outside it
+        if (data.channel_kind === "private_channel") {
+          queryClient.invalidateQueries({ queryKey: ["messageSearch"] });
+          queryClient.invalidateQueries({ queryKey: ["topSearchPlaces"] });
+        }
         queryClient.setQueryData<{
           channel: {
+            kind?: string;
             name: string;
             description?: string | null;
             only_owners_can_post?: boolean;
@@ -192,6 +198,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
                 channel: {
                   ...current.channel,
                   name: data.channel_name,
+                  // A member's lock icon once it is made private
+                  ...(typeof data.channel_kind === "string" &&
+                    data.channel_kind !== "dm" && {
+                      kind: data.channel_kind,
+                    }),
                   ...("channel_description" in data && {
                     description: data.channel_description ?? null,
                   }),

@@ -13,7 +13,9 @@ class ChannelFanoutJob < ApplicationJob
 
   limits_concurrency to: 1, key: ->(channel, *) { channel.id }, group: MessageFanoutJob.name, duration: 5.minutes
 
-  def perform(channel, payload)
-    channel.broadcast_to_recipients_now(payload)
+  # +as_public+: to the public channel's audience, a channel just made
+  # private included (Channel#broadcast_recipients)
+  def perform(channel, payload, as_public: nil)
+    channel.broadcast_to_recipients_now(payload, as_public: as_public)
   end
 end

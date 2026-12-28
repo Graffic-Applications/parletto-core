@@ -177,7 +177,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
       return `renamed the organization from "${event.metadata.from ?? ""}" to "${event.metadata.to ?? ""}"`;
     case "organization_icon_changed":
       return event.metadata.removed ? "removed the organization icon" : "changed the organization icon";
-    // A rename, the posting restriction, join and leave lines, or several on one row
+    // A rename, the posting restriction, join and leave lines, making it
+    // private, or several on one row
     case "channel_updated": {
       const changes = event.metadata.changes ?? {};
       const prefix = event.metadata.private ? "🔒" : "#";
@@ -197,6 +198,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
             : `hid join and leave messages in ${channelLabel(event)}`
         );
       }
+      // Named as it was: public until this change
+      if (changes.kind) parts.push(`made #${event.metadata.name ?? event.target?.name ?? "a channel"} private`);
       return parts.length ? parts.join(" and ") : `changed ${channelLabel(event)}`;
     }
     default:
