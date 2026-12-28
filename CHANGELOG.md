@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Search: the rest of Slack's common modifiers. `on:2026-12-01` finds that day only and `during:2026-12` that month (`during:2026` that year), with days starting at your own midnight like `before:` and `after:`, DST days included. `is:thread` finds thread replies only, `has:pin` pinned messages and `has:reaction` messages with at least one reaction. Each shows as its own removable chip, and all are listed (and tappable) under the empty search box. A value they don't take (`on:soon`, `during:2026-13`, `is:pinned`) is still searched as text. API, additive only: no new parameter; `GET /api/v1/messages/search` understands them in `q`, and its `filters` gains `on`, `during` (null without them), `is_thread`, `has_pin` and `has_reaction` (false without them) ([docs](docs/bots-api.md#search-all-of-the-bots-channels)). No migration: pins and reactions are an EXISTS on their existing `message_id` indexes. The apps need no new build. (PCORE-826)
+
 ### Fixed
 
 - Composer: you can now leave a quote started with "> ", as in Slack. Enter or Shift+Enter on an empty quoted line takes that line out of the quote, and typing continues as normal text. On a computer, Enter there doesn't send. On a non-empty quoted line, Enter still sends and Shift+Enter still adds a quoted line. Backspace on an empty quoted line removes the quote from that line only, where before it jumped back to the line above. The text quoted above stays quoted, and one undo brings the quoted line back. This works in channels, DMs and threads, on a computer and with a phone's keyboard. Lists already behaved this way; code blocks keep their blank lines and still turn off with the code button. No migration, and the apps need no new build. (PCORE-832)

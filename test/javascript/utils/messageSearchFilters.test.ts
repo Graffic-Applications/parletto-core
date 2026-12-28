@@ -71,6 +71,25 @@ describe("removeSearchFilter, date, has: and in:@ filters", () => {
     expect(removeSearchFilter(query, "has", "image")).toBe("has:file deploy has:link has:file");
     expect(removeSearchFilter(query, "has", "link")).toBe("has:file deploy has:IMAGE has:file");
   });
+
+  it("takes out on:, during:, is:thread, has:pin and has:reaction", () => {
+    const query = 'on:2026-12-01 during:2026-12 IS:thread is:pinned has:pin has:"reaction" has:pins deploy';
+    expect(removeSearchFilter(query, "on")).toBe(
+      'during:2026-12 IS:thread is:pinned has:pin has:"reaction" has:pins deploy'
+    );
+    expect(removeSearchFilter(query, "during")).toBe(
+      'on:2026-12-01 IS:thread is:pinned has:pin has:"reaction" has:pins deploy'
+    );
+    expect(removeSearchFilter(query, "is")).toBe(
+      'on:2026-12-01 during:2026-12 is:pinned has:pin has:"reaction" has:pins deploy'
+    );
+    expect(removeSearchFilter(query, "has", "pin")).toBe(
+      'on:2026-12-01 during:2026-12 IS:thread is:pinned has:"reaction" has:pins deploy'
+    );
+    expect(removeSearchFilter(query, "has", "reaction")).toBe(
+      "on:2026-12-01 during:2026-12 IS:thread is:pinned has:pin has:pins deploy"
+    );
+  });
 });
 
 describe("openMessageSearch", () => {
