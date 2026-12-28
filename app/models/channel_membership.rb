@@ -18,6 +18,8 @@ class ChannelMembership < ApplicationRecord
   validate :sidebar_section_is_own
 
   scope :unmuted, -> { where.not(notification_level: "muted") }
+  # Not closed with "Close conversation": listed in the sidebar
+  scope :open_conversations, -> { where(closed_at: nil) }
 
   def muted
     notification_level == "muted"
@@ -50,6 +52,50 @@ class ChannelMembership < ApplicationRecord
     return if sidebar_section.user_id == user_id && sidebar_section.organization_id == channel&.organization_id
 
     errors.add(:sidebar_section, "is not one of yours")
+  end
+
+  # "Close conversation" on a DM, as in Slack (PCORE-827): it leaves this
+  # member's sidebar only. They stay in it, and its history and unread
+  # count are untouched. A message in it or opening it again reopens it.
+  def close!
+    return if closed_at
+
+    update!(closed_at: Time.current)
+    self.class.broadcast_conversation_closed(user, channel, closed: true)
+  end
+
+  # Opened again (the channel page's visit): back in the sidebar
+  def reopen!
+    return unless closed_at
+
+    update!(closed_at: nil)
+    self.class.broadcast_conversation_closed(user, channel, closed: false)
+  end
+
+  # A message in +channel+ brings it back to the sidebar of each member who
+  # closed it, except the user ids the block returns (those who blocked its
+  # author, only looked up when someone closed it). One query when nobody did.
+  def self.reopen_closed!(channel)
+    user_ids = where(channel: channel).where.not(closed_at: nil).pluck(:user_id)
+    user_ids -= yield.to_a if user_ids.any? && block_given?
+    return if user_ids.empty?
+
+    where(channel: channel, user_id: user_ids).update_all(closed_at: nil)
+    User.where(id: user_ids, bot: false).find_each do |user|
+      broadcast_conversation_closed(user, channel, closed: false)
+    end
+  end
+
+  # The user's other tabs and devices drop or list it at once
+  def self.broadcast_conversation_closed(user, channel, closed:)
+    return if user.bot?
+
+    NotificationBroadcaster.deliver(user: user, payload: {
+      type: "conversation_closed",
+      channel_id: channel.id,
+      organization_id: channel.organization_id,
+      closed: closed
+    })
   end
 
   def mark_as_read!

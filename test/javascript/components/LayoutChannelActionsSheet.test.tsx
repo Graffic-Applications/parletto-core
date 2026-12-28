@@ -1,6 +1,7 @@
 /**
  * On a phone a long press on a sidebar channel or DM opens a bottom sheet:
- * Mark as read, Star, Mute, Notifications and Leave channel (PCORE-787).
+ * Mark as read, Star, Mute, Notifications and Leave channel (PCORE-787),
+ * or Close conversation on a DM (PCORE-827).
  * A scroll or a moving finger is no long press, and a long press is no pull
  * to refresh.
  */
@@ -28,6 +29,8 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
     star: jest.fn().mockResolvedValue({}),
     setNotificationLevel: jest.fn(),
     leave: jest.fn().mockResolvedValue({ success: true }),
+    close: jest.fn().mockResolvedValue({ success: true, closed: true }),
+    directMessages: jest.fn(),
   },
 }));
 
@@ -127,6 +130,7 @@ describe("Phone long-press sheet on a sidebar row", () => {
       );
     (channelsService.star as jest.Mock).mockClear();
     (channelsService.leave as jest.Mock).mockClear();
+    (channelsService.close as jest.Mock).mockClear();
     // A phone: every max-width query matches
     window.matchMedia = jest.fn().mockImplementation((query: string) => ({
       matches: query.includes("max-width"),
@@ -322,12 +326,35 @@ describe("Phone long-press sheet on a sidebar row", () => {
     expect(pathname).toBe("/organizations/7");
   });
 
-  it("a DM has Mute conversation and no Leave", async () => {
+  it("a DM has Mute conversation and Close conversation, no Leave", async () => {
     await render();
     await longPress("Grace");
     expect(sheet()?.querySelector("h3")?.textContent).toBe("Grace");
     expect(labels()).toContain("Mute conversation");
     expect(labels()).not.toContain("Leave channel");
+    expect(labels()[labels().length - 1]).toBe("Close conversation");
+    // A 44px tap at least
+    expect(button("Close conversation")?.className).toContain("min-h-12");
+  });
+
+  it("Close conversation closes the DM, and goes home from the DM it was in", async () => {
+    await render("/organizations/7/channels/21");
+    await longPress("Grace");
+    await tap("Close conversation");
+    await settle();
+
+    expect(channelsService.close).toHaveBeenCalledWith(21);
+    expect(pathname).toBe("/organizations/7");
+  });
+
+  it("Close conversation from elsewhere stays on the page", async () => {
+    await render("/organizations/7/channels/11");
+    await longPress("Grace");
+    await tap("Close conversation");
+    await settle();
+
+    expect(channelsService.close).toHaveBeenCalledWith(21);
+    expect(pathname).toBe("/organizations/7/channels/11");
   });
 
   it("a scroll during the press cancels it", async () => {

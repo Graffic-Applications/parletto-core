@@ -68,6 +68,13 @@ class LastChannelPerOrganizationTest < ActionDispatch::IntegrationTest
     assert_nil switch_to(@org_b)
   end
 
+  test "a DM the user closed falls back, so switching doesn't reopen it (PCORE-827)" do
+    remember @org_a, @dm
+    ChannelMembership.find_by!(user: @user, channel: @dm).update!(closed_at: Time.current)
+    log_in
+    assert_nil switch_to(@org_a)
+  end
+
   test "a channel row deleted outright empties the column" do
     remember @org_b, @x
     @x.destroy!

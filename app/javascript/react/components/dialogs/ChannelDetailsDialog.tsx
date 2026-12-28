@@ -19,6 +19,7 @@ import {
   Star,
   Trash2,
   UserPlus,
+  XCircle,
 } from "lucide-react";
 import {
   Dialog,
@@ -76,6 +77,8 @@ interface ChannelDetailsDialogProps {
   // "Show when people join or leave": owners and the channel's creator
   onToggleJoinLeaveMessages?: () => void;
   onLeave?: () => void;
+  // A DM's "Close conversation": off the sidebar until a message comes
+  onCloseConversation?: () => void;
   onDelete?: () => void;
   onAddPeople?: () => void;
   // Opens the sidebar message search with in:<channel> filled in; a
@@ -296,6 +299,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onToggleOnlyOwnersCanPost,
   onToggleJoinLeaveMessages,
   onLeave,
+  onCloseConversation,
   onDelete,
   onAddPeople,
   onSearchInChannel,
@@ -510,12 +514,18 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
         />
       )}
 
-      {((!isDM && onLeave) || onDelete) && (
+      {((!isDM && onLeave) || (isDM && onCloseConversation) || onDelete) && (
         <div className="py-1">
           {!isDM && onLeave && (
             <button type="button" onClick={closeThen(onLeave)} className={actionClass}>
               <LogOut className="w-4 h-4" aria-hidden="true" />
               Leave channel
+            </button>
+          )}
+          {isDM && onCloseConversation && (
+            <button type="button" onClick={closeThen(onCloseConversation)} className={actionClass}>
+              <XCircle className="w-4 h-4" aria-hidden="true" />
+              Close conversation
             </button>
           )}
           {onDelete && (

@@ -10,8 +10,8 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :members, :remove_member, :visit, :mark_read ]
-      before_action :require_channel_membership, only: [ :update, :members, :visit, :mark_read ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :close, :members, :remove_member, :visit, :mark_read ]
+      before_action :require_channel_membership, only: [ :update, :close, :members, :visit, :mark_read ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
@@ -55,6 +55,10 @@ module Api
         recent_ids = dms.where.not(id: kept_channel_ids).where.not(id: blocked_dm_ids(member_channel_ids))
           .limit(5).pluck(:id)
         direct_messages = dms.where(id: kept_channel_ids).or(dms.where(id: recent_ids))
+        # Closed ones are left out, starred or filed ones too, until a
+        # message or opening it reopens it (PCORE-827). The 5 recent are
+        # picked first, so closing one doesn't bring up an older one.
+        direct_messages = direct_messages.where.not(id: current_user.channel_memberships.where.not(closed_at: nil).select(:channel_id))
 
         render json: {
           channels: direct_messages.map { |c| channel_json(c, include_dm_display_name: true) }
@@ -469,7 +473,23 @@ module Api
       # show is also a prefetch (the channel browser) and a preview.
       def visit
         current_user.organization_membership_for(current_organization)&.remember_channel(@channel)
+        # Opening a closed DM (the DM picker, search, a link, a profile's
+        # Message) puts it back in the sidebar (PCORE-827)
+        current_user.channel_memberships.find_by(channel: @channel)&.reopen!
         head :no_content
+      end
+
+      # "Close conversation" on a DM or group DM, as in Slack (PCORE-827):
+      # it leaves the current user's sidebar until a message arrives in it
+      # or they open it again. They stay in it; history and unread count
+      # are untouched. A channel has Leave instead (422).
+      def close
+        unless @channel.dm?
+          return render json: { error: "Only a direct message can be closed" }, status: :unprocessable_entity
+        end
+
+        current_user.channel_memberships.find_by!(channel: @channel).close!
+        render json: { success: true, closed: true }
       end
 
       # "Mark as read" on a notification of the Android app (PCORE-693): the

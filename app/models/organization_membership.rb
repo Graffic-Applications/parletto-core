@@ -58,13 +58,14 @@ class OrganizationMembership < ApplicationRecord
   end
 
   # The remembered channel while it can still be opened: in this
-  # organization, not deleted or archived, and the user still in it.
+  # organization, not deleted or archived, and the user still in it, and
+  # not a DM they closed since (PCORE-827): opening it would reopen it.
   # Otherwise nil, and switching opens the organization's home.
   def remembered_channel
     return unless last_channel_id
 
     organization.channels.active
-      .where(id: ChannelMembership.where(user_id: user_id).select(:channel_id))
+      .where(id: ChannelMembership.where(user_id: user_id).open_conversations.select(:channel_id))
       .find_by(id: last_channel_id)
   end
 

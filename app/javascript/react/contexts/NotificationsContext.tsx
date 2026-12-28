@@ -208,6 +208,11 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             : current
         );
         notifySubscribers(data);
+      } else if (data.type === "conversation_closed") {
+        // A DM was closed, or reopened by a message or by opening it, in
+        // this tab or another (PCORE-827): the sidebar's DM list follows
+        queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+        notifySubscribers(data);
       } else if (data.type === "channel_removed") {
         // Someone took the user out of a channel: the sidebar drops it, and
         // an open copy of it closes (ChannelShowPage subscribes)
