@@ -217,7 +217,7 @@ module Api
                  can_remove_members: member && @channel.members_removable_by?(current_user),
                  can_set_join_leave_messages: member && @channel.join_leave_messages_editable_by?(current_user),
                  # "Change to a private channel"
-                 can_make_private: member && @channel.privacy_editable_by?(current_user) && @channel.make_private_error.nil?,
+                 can_make_private: member && @channel.make_private_error.nil? && @channel.privacy_editable_by?(current_user),
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
                  general: @channel.general?,
