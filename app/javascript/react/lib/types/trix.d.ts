@@ -49,6 +49,9 @@ export interface TrixDocument {
   getAttachmentById?(id: number): TrixAttachment | undefined;
   getRangeOfAttachment?(attachment: TrixAttachment): [number, number] | undefined;
   getCommonAttributesAtRange?(range: [number, number]): Record<string, unknown>;
+  /** Block index and offset inside the block of a document position. */
+  locationFromPosition?(position: number): { index: number; offset: number };
+  getBlockAtIndex?(index: number): { isEmpty(): boolean } | undefined;
 }
 
 export interface TrixEditor {
