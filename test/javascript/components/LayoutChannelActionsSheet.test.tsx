@@ -73,6 +73,7 @@ jest.mock("../../../app/javascript/react/lib/hooks/useChannels", () => ({
     data: [
       { id: 11, name: "general", kind: "public_channel" },
       { id: 12, name: "random", kind: "public_channel" },
+      { id: 13, name: "plans", kind: "private_channel" },
     ],
     isLoading: false,
   }),
@@ -316,7 +317,7 @@ describe("Phone long-press sheet on a sidebar row", () => {
     expect(setLevelMock).toHaveBeenCalledWith(11, "all");
   });
 
-  it("Leave channel leaves it, and goes home from the channel it was in", async () => {
+  it("Leave channel on a public channel leaves it at once, and goes home from it", async () => {
     await render("/organizations/7/channels/11");
     await longPress("general");
     await tap("Leave channel");
@@ -324,6 +325,59 @@ describe("Phone long-press sheet on a sidebar row", () => {
 
     expect(channelsService.leave).toHaveBeenCalledWith(11);
     expect(pathname).toBe("/organizations/7");
+    // No "Leave #general?"
+    expect(
+      Array.from(document.querySelectorAll("[role='dialog']")).filter(
+        (dialog) => !dialog.hasAttribute("data-channel-actions")
+      )
+    ).toHaveLength(0);
+  });
+
+  // PCORE-834: no way back in without an invite, so it asks first
+  const leaveDialog = () =>
+    Array.from(document.querySelectorAll<HTMLElement>("[role='dialog']")).find(
+      (dialog) => !dialog.hasAttribute("data-channel-actions")
+    );
+  const dialogButton = (label: string) =>
+    Array.from(leaveDialog()?.querySelectorAll<HTMLButtonElement>("button") ?? []).find(
+      (b) => b.textContent?.trim() === label
+    )!;
+
+  it("Leave on a private channel closes the sheet and asks first; Cancel leaves nothing", async () => {
+    await render("/organizations/7/channels/13");
+    await longPress("plans");
+    await tap("Leave channel");
+    await settle();
+    act(() => jest.advanceTimersByTime(400));
+
+    expect(sheet()).toBeNull();
+    expect(channelsService.leave).not.toHaveBeenCalled();
+    expect(leaveDialog()?.textContent).toContain("Leave #plans?");
+    expect(leaveDialog()?.textContent).toContain(
+      "You won't be able to rejoin unless a member invites you."
+    );
+    expect(leaveDialog()?.textContent).toContain("Your messages will stay in the channel.");
+
+    await act(async () => dialogButton("Cancel").click());
+    await settle();
+    expect(leaveDialog()).toBeUndefined();
+    expect(channelsService.leave).not.toHaveBeenCalled();
+    expect(pathname).toBe("/organizations/7/channels/13");
+  });
+
+  it("Leave channel in the private channel's dialog leaves it and goes home", async () => {
+    await render("/organizations/7/channels/13");
+    await longPress("plans");
+    await tap("Leave channel");
+    await settle();
+    act(() => jest.advanceTimersByTime(400));
+
+    await act(async () => dialogButton("Leave channel").click());
+    await settle();
+
+    expect(channelsService.leave).toHaveBeenCalledWith(13);
+    expect(pathname).toBe("/organizations/7");
+    expect(leaveDialog()).toBeUndefined();
   });
 
   it("a DM has Mute conversation and Close conversation, no Leave", async () => {

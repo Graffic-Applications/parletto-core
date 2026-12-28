@@ -38,6 +38,10 @@ import {
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
+import {
+  LeaveChannelDialog,
+  leaveNeedsConfirmation,
+} from "../dialogs/LeaveChannelDialog";
 import { MakeChannelPrivateDialog } from "../dialogs/MakeChannelPrivateDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
@@ -131,6 +135,8 @@ const ChannelShowPageContent: React.FC = () => {
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
+  // "Leave #name?", for a private channel
+  const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   // The channel details, open on this tab
   const [detailsTab, setDetailsTab] = useState<ChannelDetailsTab | null>(
     null
@@ -617,7 +623,11 @@ const ChannelShowPageContent: React.FC = () => {
       notificationLevelMutation.mutate(level)
     ),
     notificationLevel,
-    onLeave: memberOnly(() => leaveMutation.mutate()),
+    onLeave: memberOnly(() =>
+      leaveNeedsConfirmation(channel)
+        ? setShowLeaveDialog(true)
+        : leaveMutation.mutate()
+    ),
     onCloseConversation: isDirectMessage
       ? memberOnly(() => closeConversationMutation.mutate(channelId))
       : undefined,
@@ -823,6 +833,17 @@ const ChannelShowPageContent: React.FC = () => {
             }}
             channelName={channel.name}
             isDeleting={deleteMutation.isPending}
+          />
+          <LeaveChannelDialog
+            channel={showLeaveDialog ? channel : null}
+            onClose={() => setShowLeaveDialog(false)}
+            // Open until the page goes home; closed again if it failed
+            onConfirm={() =>
+              leaveMutation.mutate(undefined, {
+                onError: () => setShowLeaveDialog(false),
+              })
+            }
+            isLeaving={leaveMutation.isPending}
           />
           <MakeChannelPrivateDialog
             isOpen={showMakePrivateDialog}

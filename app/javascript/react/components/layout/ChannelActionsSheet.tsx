@@ -22,6 +22,10 @@ import {
 } from "../../lib/hooks/useChannelMembershipMutations";
 import { BACKDROP_CLICK_GUARD_MS } from "../messages/MessageBottomSheet";
 import {
+  LeaveChannelDialog,
+  leaveNeedsConfirmation,
+} from "../dialogs/LeaveChannelDialog";
+import {
   NOTIFICATION_LEVEL_OPTIONS,
   NOTIFICATION_SHEET_LEVELS,
 } from "./channelHeaderParts";
@@ -53,7 +57,9 @@ interface ChannelActionsSheetProps {
 /**
  * A long press on a channel or DM in the sidebar, on a phone, as in Slack:
  * Mark as read, Star, Mute, Notifications (All / Mentions / Nothing), the
- * user's sections and Leave channel (Close conversation on a DM), under the conversation's name. The same
+ * user's sections and Leave channel (Close conversation on a DM), under the
+ * conversation's name. Leaving a private channel asks first, after the sheet
+ * has closed, as Slack does. The same
  * actions as the row's menu and the channel details, through the same
  * services, so the sidebar updates as it does from there.
  */
@@ -76,6 +82,9 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
   const sheetRef = useRef<HTMLDivElement>(null);
   const openedAtRef = useRef(0);
   const titleId = useId();
+  // The private channel "Leave #name?" asks about, kept after the sheet is gone
+  const [confirmingLeave, setConfirmingLeave] = useState<Channel | null>(null);
+  const leaving = confirmingLeave ?? shown;
   const channelId = shown?.id ?? 0;
 
   // The sidebar's list has no notification level: the channel's own JSON
@@ -90,8 +99,8 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     ? membership.notification_level ?? (membership.muted ? "muted" : "all")
     : undefined;
   const setLevel = useSetNotificationLevel(channelId);
-  const leave = useLeaveChannel(channelId, {
-    onLeft: () => shown && onLeft(shown),
+  const leave = useLeaveChannel(leaving?.id ?? 0, {
+    onLeft: () => leaving && onLeft(leaving),
   });
 
   useCloseOnBack(isOpen, onClose);
@@ -126,7 +135,18 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [isOpen, onClose]);
 
-  if (!shown) return null;
+  const leaveDialog = (
+    <LeaveChannelDialog
+      channel={confirmingLeave}
+      onClose={() => setConfirmingLeave(null)}
+      onConfirm={() =>
+        leave.mutate(undefined, { onSettled: () => setConfirmingLeave(null) })
+      }
+      isLeaving={leave.isPending}
+    />
+  );
+
+  if (!shown) return leaveDialog;
 
   const slidIn = isAnimating && isOpen;
   const isDM = shown.kind === "direct_message";
@@ -162,11 +182,18 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
           },
         ]
       : []),
-    // As in the channel details: no confirmation. A DM is closed instead:
-    // it leaves the sidebar until a message arrives in it.
+    // As in the channel details: a private channel asks first, a public one
+    // doesn't. A DM is closed instead: it leaves the sidebar until a message
+    // arrives in it.
     isDM
       ? { icon: XCircle, label: "Close conversation", onClick: act(() => onCloseConversation(shown)) }
-      : { icon: LogOut, label: "Leave channel", onClick: act(() => leave.mutate()) },
+      : {
+          icon: LogOut,
+          label: "Leave channel",
+          onClick: act(() =>
+            leaveNeedsConfirmation(shown) ? setConfirmingLeave(shown) : leave.mutate()
+          ),
+        },
   ];
 
   const renderAction = ({
@@ -186,7 +213,7 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     </button>
   );
 
-  return createPortal(
+  const sheet = createPortal(
     <>
       <div
         className="fixed inset-0 bg-black/50 z-50 transition-opacity duration-300"
@@ -273,5 +300,12 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
       </div>
     </>,
     document.body
+  );
+
+  return (
+    <>
+      {sheet}
+      {leaveDialog}
+    </>
   );
 };
