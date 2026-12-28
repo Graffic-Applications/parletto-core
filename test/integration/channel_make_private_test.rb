@@ -147,6 +147,7 @@ class ChannelMakePrivateTest < ActionDispatch::IntegrationTest
     patch "/api/v1/channels/#{@design.id}", params: { private: true },
       headers: { "Authorization" => "Bearer #{bot.token}" }, as: :json
     assert_response :forbidden
+    assert_equal [ "A bot can only change a channel's description" ], response.parsed_body["errors"]
 
     assert @design.reload.public_channel?
     assert_equal 0, @design.messages.where(kind: Message::SYSTEM_PRIVATE_KIND).count

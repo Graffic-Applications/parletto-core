@@ -266,7 +266,7 @@ module Api
       def update
         # A bot sets the description and nothing else: renaming,
         # members and the posting restriction stay with people
-        if current_bot && (params.key?(:member_ids) || bot_channel_fields.any? { |field| field != "description" })
+        if current_bot && (params.key?(:member_ids) || params.key?(:private) || bot_channel_fields.any? { |field| field != "description" })
           return render json: { success: false, errors: [ "A bot can only change a channel's description" ] }, status: :forbidden
         end
 
