@@ -6,6 +6,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  PHONE_DIALOG_BODY,
 } from "./dialog";
 import { Button } from "./Button";
 import { cn } from "../../lib/utils/cn";
@@ -23,6 +24,8 @@ export interface ConfirmDialogProps {
   isLoading?: boolean;
   disabled?: boolean;
   children?: React.ReactNode;
+  /** Fill the screen on a phone, buttons at the bottom (see DialogContent) */
+  fullScreenOnPhone?: boolean;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -38,6 +41,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isLoading = false,
   disabled = false,
   children,
+  fullScreenOnPhone = false,
 }) => {
   const handleConfirm = () => {
     if (!isLoading && !disabled) {
@@ -50,37 +54,45 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            {icon && (
-              <div
-                className={cn(
-                  "shrink-0 w-10 h-10 rounded-full flex items-center justify-center",
-                  iconBgColor
-                )}
-              >
-                <div className={iconTextColor}>{icon}</div>
-              </div>
+      <DialogContent className="sm:max-w-md" fullScreenOnPhone={fullScreenOnPhone}>
+        {/* On a phone this part scrolls and the buttons stay at the bottom */}
+        <div
+          className={
+            fullScreenOnPhone ? `grid content-start gap-4 ${PHONE_DIALOG_BODY}` : "contents"
+          }
+        >
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              {icon && (
+                <div
+                  className={cn(
+                    "shrink-0 w-10 h-10 rounded-full flex items-center justify-center",
+                    iconBgColor
+                  )}
+                >
+                  <div className={iconTextColor}>{icon}</div>
+                </div>
+              )}
+              <DialogTitle className="text-xl font-semibold text-gray-900">
+                {title}
+              </DialogTitle>
+            </div>
+            {description && (
+              <DialogDescription className="text-gray-600 pt-2">
+                {description}
+              </DialogDescription>
             )}
-            <DialogTitle className="text-xl font-semibold text-gray-900">
-              {title}
-            </DialogTitle>
-          </div>
-          {description && (
-            <DialogDescription className="text-gray-600 pt-2">
-              {description}
-            </DialogDescription>
-          )}
-        </DialogHeader>
+          </DialogHeader>
 
-        {children && <div className="py-4">{children}</div>}
+          {children && <div className="py-4">{children}</div>}
+        </div>
 
         <DialogFooter className="flex justify-end gap-3 sm:justify-end">
           <Button
             variant="outline"
             onClick={onClose}
             disabled={isLoading || disabled}
+            className={fullScreenOnPhone ? "max-md:h-11" : undefined}
           >
             {cancelText}
           </Button>
@@ -88,6 +100,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             variant={variant === "danger" ? "danger" : "default"}
             onClick={handleConfirm}
             disabled={isLoading || disabled}
+            className={fullScreenOnPhone ? "max-md:h-11" : undefined}
           >
             {isLoading ? (
               <>
