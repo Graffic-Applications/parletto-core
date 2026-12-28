@@ -17,6 +17,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Fixed
 
 - Composer: you can now leave a quote started with "> ", as in Slack. Shift+Enter on a quoted line with text adds a quoted line, as before; a second Shift+Enter on the empty quoted line leaves the quote, and you type on in plain text. Backspace at the start of an empty quoted line removes the quote from that line only (it used to jump back to the line above). Either way, the text quoted above stays quoted, and one undo brings the quoted line back. Enter still sends on a computer, even on an empty quoted line, and the empty line is trimmed from the message. On a phone, where Enter starts a new line, a second Enter on an empty quoted line leaves the quote, like Shift+Enter. Code blocks started with "```" end the same way, and lists already did. This works in channels, DMs and threads. No migration, and the apps need no new build. (PCORE-832)
+- `bin/ci`'s gem audit now runs `bin/bundler-audit check --update`, so it fetches the latest ruby-advisory-db first and a stale local copy can no longer pass the gate. (PCORE-836)
 
 ### Security
 
