@@ -186,6 +186,7 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         queryClient.setQueryData<{
           channel: {
             kind?: string;
+            can_make_private?: boolean;
             name: string;
             description?: string | null;
             only_owners_can_post?: boolean;
@@ -199,10 +200,10 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
                   ...current.channel,
                   name: data.channel_name,
                   // A member's lock icon once it is made private
-                  ...(typeof data.channel_kind === "string" &&
-                    data.channel_kind !== "dm" && {
-                      kind: data.channel_kind,
-                    }),
+                  ...(data.channel_kind === "private_channel" && {
+                    kind: "private_channel",
+                    can_make_private: false,
+                  }),
                   ...("channel_description" in data && {
                     description: data.channel_description ?? null,
                   }),

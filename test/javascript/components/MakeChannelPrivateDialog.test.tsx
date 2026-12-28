@@ -2,8 +2,7 @@
  * "Change to a private channel"'s confirm (PCORE-828): it says what changes
  * and that it is one way, and only the confirm button converts.
  */
-import React from "react";
-import { act } from "react";
+import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MakeChannelPrivateDialog } from "../../../app/javascript/react/components/dialogs/MakeChannelPrivateDialog";
 

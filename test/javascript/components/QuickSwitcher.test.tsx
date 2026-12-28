@@ -18,6 +18,14 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Acme", user_role: mockUserRole } }),
 }));
 
+// The live events the list listens to: a channel made private leaves it
+let mockNotificationHandler: ((data: Record<string, unknown>) => void) | null = null;
+jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
+  useNotificationSubscription: (handler: (data: Record<string, unknown>) => void) => {
+    mockNotificationHandler = handler;
+  },
+}));
+
 jest.mock("../../../app/javascript/react/components/forms/AddPeopleToChannelDialog", () => ({
   __esModule: true,
   default: () => null,
@@ -127,6 +135,22 @@ describe("quick switcher results", () => {
     expect(input().getAttribute("aria-controls")).toBe(
       document.querySelector('[role="listbox"]')!.id
     );
+  });
+
+  it("drops a channel made private that the user isn't in, and keeps one they are in (PCORE-828)", async () => {
+    search.mockResolvedValue({
+      channels: [channel(2, "all-hands", 80), { ...channel(3, "alpha", 60), is_member: false }],
+      direct_messages: [],
+    });
+    typeInto(input(), "al");
+    await settleSearch();
+    expect(optionNames()).toEqual(["all-hands", "alpha"]);
+
+    act(() => {
+      mockNotificationHandler!({ type: "channel_updated", channel_id: 3, channel_kind: "private_channel" });
+      mockNotificationHandler!({ type: "channel_updated", channel_id: 2, channel_kind: "private_channel" });
+    });
+    expect(optionNames()).toEqual(["all-hands"]);
   });
 
   it("highlights the first match, moves with the arrow keys and opens the highlighted one on Enter", async () => {

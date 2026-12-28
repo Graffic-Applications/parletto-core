@@ -300,6 +300,44 @@ describe("NotificationsProvider", () => {
       });
     });
 
+    it("made private: the open channel gets its lock and search refetches (PCORE-828)", () => {
+      const client = new QueryClient();
+      client.setQueryData(["channel", 7], {
+        channel: { id: 7, name: "design", kind: "public_channel", can_make_private: true },
+        messages: [{ id: 1 }],
+      });
+      client.setQueryData(["messageSearch", 1, "plans"], { pages: [] });
+      client.setQueryData(["topSearchPlaces", 1, "des"], { channels: [] });
+      mockUser = { id: 1 };
+      act(() => {
+        root.render(
+          <QueryClientProvider client={client}>
+            <NotificationsProvider>
+              <div />
+            </NotificationsProvider>
+          </QueryClientProvider>
+        );
+      });
+
+      const { received } = create.mock.calls[0][1];
+      act(() =>
+        received({
+          type: "channel_updated",
+          channel_id: 7,
+          channel_name: "design",
+          channel_kind: "private_channel",
+          organization_id: 1,
+        })
+      );
+
+      expect(client.getQueryData(["channel", 7])).toEqual({
+        channel: { id: 7, name: "design", kind: "private_channel", can_make_private: false },
+        messages: [{ id: 1 }],
+      });
+      expect(client.getQueryState(["messageSearch", 1, "plans"])?.isInvalidated).toBe(true);
+      expect(client.getQueryState(["topSearchPlaces", 1, "des"])?.isInvalidated).toBe(true);
+    });
+
     it("patches a new or cleared topic into an open channel header", () => {
       const client = new QueryClient();
       client.setQueryData(["channel", 7], {
