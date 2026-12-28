@@ -34,6 +34,7 @@ class ChannelMakePrivateSystemTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }
 
     open_channel_details
+    save_screenshot_if_requested("channel-make-private-details-desktop")
     find("#{DETAILS} button", text: LABEL).click
 
     within("[role='dialog']", text: "Change #design to a private channel?") do
