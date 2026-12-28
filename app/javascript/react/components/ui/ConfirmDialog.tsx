@@ -61,7 +61,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             fullScreenOnPhone ? `grid content-start gap-4 ${PHONE_DIALOG_BODY}` : "contents"
           }
         >
-          <DialogHeader>
+          <DialogHeader className={fullScreenOnPhone ? "text-left" : undefined}>
             <div className="flex items-center gap-3">
               {icon && (
                 <div
