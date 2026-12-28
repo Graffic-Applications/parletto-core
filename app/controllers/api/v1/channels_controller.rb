@@ -279,9 +279,9 @@ module Api
         attributes.delete(:only_owners_can_post)
         join_leave = channel_params[:join_leave_messages_enabled]
         attributes.delete(:join_leave_messages_enabled)
-        # Not a column, so JSON params wrapping leaves a top-level "private" out of "channel"
-        make_private = channel_params.key?(:private) ? channel_params[:private] : params[:private]
-        attributes.delete(:private)
+        # Not a column, so it isn't in channel_params, and JSON params wrapping
+        # leaves a top-level "private" out of "channel"
+        make_private = bot_channel_fields.include?("private") ? params[:channel][:private] : params[:private]
 
         if (params[:member_ids].present? || attributes.present?) && !@channel.can_be_edited_by?(current_user)
           return render json: { error: "Permission denied" }, status: :forbidden
@@ -807,7 +807,8 @@ module Api
       end
 
       # Every field a bot's PATCH sends under "channel", permitted or not, so
-      # one it may not change is refused rather than ignored
+      # one it may not change is refused rather than ignored. Also where update
+      # finds "private", which isn't a permitted column.
       def bot_channel_fields
         fields = params[:channel]
         fields.is_a?(ActionController::Parameters) ? fields.keys : []
@@ -817,7 +818,7 @@ module Api
       # so a member-only update has the key but nothing in it. Fetch instead
       # of require so that case is just "no channel attributes to change".
       def channel_params
-        params.fetch(:channel, {}).permit(:name, :description, :only_owners_can_post, :join_leave_messages_enabled, :private)
+        params.fetch(:channel, {}).permit(:name, :description, :only_owners_can_post, :join_leave_messages_enabled)
       end
 
       def channel_json(channel, membership: nil, include_dm_display_name: false, include_members: false)
