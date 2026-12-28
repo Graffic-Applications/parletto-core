@@ -110,6 +110,11 @@ export const channelsService = {
       sidebar_section_id: number | null;
     }>(`/api/v1/channels/${id}/star`, { starred }),
 
+  // "Close conversation" on a DM: off the user's sidebar until a message
+  // arrives in it or they open it again (PCORE-827). A channel is a 422.
+  close: (id: number) =>
+    api.post<{ success: true; closed: true }>(`/api/v1/channels/${id}/close`),
+
   // The channel page opened it: switching back to its organization opens it
   // again (PCORE-619). 204 No Content.
   visit: (id: number) => api.post<Response>(`/api/v1/channels/${id}/visit`),

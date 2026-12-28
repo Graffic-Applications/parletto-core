@@ -32,6 +32,7 @@ import { useReadMarker } from "../../lib/hooks/useReadMarker";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import {
   useLeaveChannel,
+  useCloseConversation,
   useSetNotificationLevel,
 } from "../../lib/hooks/useChannelMembershipMutations";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
@@ -504,6 +505,13 @@ const ChannelShowPageContent: React.FC = () => {
     onError: handleMutationError,
   });
 
+  // "Close conversation" on this DM: it leaves the sidebar and the page
+  // goes home, as Leave does
+  const closeConversationMutation = useCloseConversation({
+    onClosed: () => navigate(organizationId ? `/organizations/${organizationId}` : "/"),
+    onError: handleMutationError,
+  });
+
   // Joining from the preview: the refetched channel has the membership, so
   // the composer and the member actions replace the Join bar in place
   const joinMutation = useMutation({
@@ -610,6 +618,9 @@ const ChannelShowPageContent: React.FC = () => {
     ),
     notificationLevel,
     onLeave: memberOnly(() => leaveMutation.mutate()),
+    onCloseConversation: isDirectMessage
+      ? memberOnly(() => closeConversationMutation.mutate(channelId))
+      : undefined,
     onRename: canRename ? () => setShowRenameDialog(true) : undefined,
     onEditTopic: canEditTopic ? () => setShowTopicDialog(true) : undefined,
     onAddBookmark:

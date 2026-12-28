@@ -534,6 +534,9 @@ class Message < ApplicationRecord
 
   # A system line doesn't move the channel up the sidebar
   after_create_commit :update_channel_last_message_at, unless: -> { imported || system? }
+  # A message or reply in a DM someone closed brings it back to their
+  # sidebar, except for one who blocked its author (PCORE-827)
+  after_create_commit :reopen_closed_conversation, if: -> { channel.dm? }, unless: -> { imported || system? }
   # Unread counts are automatically handled by UnreadTracker concern via after_create callbacks
 
   def root?
@@ -770,5 +773,9 @@ class Message < ApplicationRecord
 
   def update_channel_last_message_at
     channel.update_column(:last_message_at, created_at)
+  end
+
+  def reopen_closed_conversation
+    ChannelMembership.reopen_closed!(channel) { blocked_recipient_ids }
   end
 end

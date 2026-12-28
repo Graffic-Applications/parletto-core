@@ -136,8 +136,8 @@ class UserDataExport
   # they haven't joined still hold their messages, so they are listed too
   def channels_data(channels, labels)
     settings = @user.channel_memberships.where(channel_id: channels.select(:id))
-      .pluck(:channel_id, :notification_level, :starred_at, :created_at)
-      .to_h { |channel_id, level, starred_at, joined_at| [ channel_id, { level: level, starred_at: starred_at, joined_at: joined_at } ] }
+      .pluck(:channel_id, :notification_level, :starred_at, :closed_at, :created_at)
+      .to_h { |channel_id, level, starred_at, closed_at, joined_at| [ channel_id, { level: level, starred_at: starred_at, closed_at: closed_at, joined_at: joined_at } ] }
 
     channels.order(:id).pluck(:id, :kind, :archived_at).map do |id, kind, archived_at|
       setting = settings[id]
@@ -149,7 +149,9 @@ class UserDataExport
         member: !setting.nil?,
         joined_at: setting&.dig(:joined_at),
         notification_level: setting&.dig(:level),
-        starred_at: setting&.dig(:starred_at)
+        starred_at: setting&.dig(:starred_at),
+        # A DM they closed (PCORE-827)
+        closed_at: setting&.dig(:closed_at)
       }
     end
   end

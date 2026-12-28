@@ -175,14 +175,14 @@ class ChannelMakePrivateTest < ActionDispatch::IntegrationTest
     @design.update!(archived_at: nil)
     assert @design.reload.public_channel?
 
-    secret = Channel.create!(name: "secret", organization: @organization, created_by: @user, kind: :private_channel)
-    @created_objects << secret
-    ChannelMembership.create!(user: @user, channel: secret)
-    make_private(secret)
+    hidden_channel = Channel.create!(name: "hidden", organization: @organization, created_by: @user, kind: :private_channel)
+    @created_objects << hidden_channel
+    ChannelMembership.create!(user: @user, channel: hidden_channel)
+    make_private(hidden_channel)
     assert_response :unprocessable_entity
-    make_private(secret, value: false)
+    make_private(hidden_channel, value: false)
     assert_response :unprocessable_entity
-    assert secret.reload.private_channel?
+    assert hidden_channel.reload.private_channel?
 
     dm = Channel.find_or_create_dm([ @user.id, @bo.id ], @organization)
     make_private(dm)

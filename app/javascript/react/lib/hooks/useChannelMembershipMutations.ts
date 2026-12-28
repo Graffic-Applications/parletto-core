@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { channelsService } from "../services/channels";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { extractErrorMessage } from "../utils/errorHandling";
-import type { NotificationLevel } from "../../types";
+import type { Channel, NotificationLevel } from "../../types";
 
 // Confirms the notification level picked in the channel details or the
 // sidebar's long-press sheet
@@ -73,5 +73,36 @@ export const useLeaveChannel = (
       onLeft?.();
     },
     onError: onError("Failed to leave channel"),
+  });
+};
+
+/**
+ * "Close conversation" on a DM or group DM (PCORE-827): mutate(channelId)
+ * takes it off the sidebar at once, then +onClosed+ runs (an open copy
+ * goes home). It comes back when a message arrives in it or the user opens
+ * it again.
+ */
+export const useCloseConversation = ({
+  onClosed,
+  onError = toastError,
+}: { onClosed?: (channelId: number) => void; onError?: ErrorHandler } = {}) => {
+  const queryClient = useQueryClient();
+  const { currentOrganization } = useOrganization();
+  const queryKey = ["directMessages", currentOrganization?.id];
+
+  return useMutation({
+    mutationFn: (channelId: number) => channelsService.close(channelId),
+    onMutate: (channelId) => {
+      // A refetch on its way would bring it back
+      void queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<Channel[]>(queryKey, (list) =>
+        list?.filter((channel) => channel.id !== channelId)
+      );
+      onClosed?.(channelId);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey });
+    },
+    onError: onError("Couldn't close the conversation. Try again."),
   });
 };

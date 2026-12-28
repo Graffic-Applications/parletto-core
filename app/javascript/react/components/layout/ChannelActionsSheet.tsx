@@ -12,6 +12,7 @@ import {
   Star,
   StarOff,
   X,
+  XCircle,
 } from "lucide-react";
 import { channelsService } from "../../lib/services/channels";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
@@ -45,12 +46,14 @@ interface ChannelActionsSheetProps {
   onRemoveFromSection: (channel: Channel) => void;
   /** After leaving it, e.g. go home when it was open */
   onLeft: (channel: Channel) => void;
+  /** "Close conversation" on a DM: off the sidebar until a message comes */
+  onCloseConversation: (channel: Channel) => void;
 }
 
 /**
  * A long press on a channel or DM in the sidebar, on a phone, as in Slack:
  * Mark as read, Star, Mute, Notifications (All / Mentions / Nothing), the
- * user's sections and Leave channel, under the conversation's name. The same
+ * user's sections and Leave channel (Close conversation on a DM), under the conversation's name. The same
  * actions as the row's menu and the channel details, through the same
  * services, so the sidebar updates as it does from there.
  */
@@ -64,6 +67,7 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
   onMoveToSection,
   onRemoveFromSection,
   onLeft,
+  onCloseConversation,
 }) => {
   const isOpen = channel !== null;
   // The channel shown, kept while the sheet slides away
@@ -158,8 +162,11 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
           },
         ]
       : []),
-    // As in the channel details: no confirmation, and not for a DM
-    ...(isDM ? [] : [{ icon: LogOut, label: "Leave channel", onClick: act(() => leave.mutate()) }]),
+    // As in the channel details: no confirmation. A DM is closed instead:
+    // it leaves the sidebar until a message arrives in it.
+    isDM
+      ? { icon: XCircle, label: "Close conversation", onClick: act(() => onCloseConversation(shown)) }
+      : { icon: LogOut, label: "Leave channel", onClick: act(() => leave.mutate()) },
   ];
 
   const renderAction = ({
