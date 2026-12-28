@@ -100,9 +100,14 @@ const FILTER_HELP: { syntax: string; meaning: string; insert: string }[] = [
   { syntax: "from:name", meaning: "sent by someone", insert: "from:" },
   { syntax: "after:YYYY-MM-DD", meaning: "sent after that day", insert: "after:" },
   { syntax: "before:YYYY-MM-DD", meaning: "sent before that day", insert: "before:" },
+  { syntax: "on:YYYY-MM-DD", meaning: "sent that day", insert: "on:" },
+  { syntax: "during:YYYY-MM", meaning: "sent that month (or YYYY, year)", insert: "during:" },
+  { syntax: "is:thread", meaning: "replies in threads", insert: "is:thread " },
   { syntax: "has:link", meaning: "messages with a link", insert: "has:link " },
   { syntax: "has:file", meaning: "messages with a file", insert: "has:file " },
   { syntax: "has:image", meaning: "messages with an image", insert: "has:image " },
+  { syntax: "has:pin", meaning: "pinned messages", insert: "has:pin " },
+  { syntax: "has:reaction", meaning: "messages with a reaction", insert: "has:reaction " },
 ];
 
 // Buttons next to the box keep its focus, so a phone keeps its keyboard up
@@ -287,9 +292,14 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   if (filters?.from) chips.push({ key: "from", label: `from ${filters.from}` });
   if (filters?.after) chips.push({ key: "after", label: `after ${filters.after}` });
   if (filters?.before) chips.push({ key: "before", label: `before ${filters.before}` });
+  if (filters?.on) chips.push({ key: "on", label: `on ${filters.on}` });
+  if (filters?.during) chips.push({ key: "during", label: `during ${filters.during}` });
+  if (filters?.is_thread) chips.push({ key: "is", label: "in threads" });
   if (filters?.has_link) chips.push({ key: "has", hasValue: "link", label: "has link" });
   if (filters?.has_file) chips.push({ key: "has", hasValue: "file", label: "has file" });
   if (filters?.has_image) chips.push({ key: "has", hasValue: "image", label: "has image" });
+  if (filters?.has_pin) chips.push({ key: "has", hasValue: "pin", label: "has pin" });
+  if (filters?.has_reaction) chips.push({ key: "has", hasValue: "reaction", label: "has reaction" });
 
   // Only for the text in the box, not one still debouncing
   const directoryCurrent = directoryEnabled && query === normalize(input);

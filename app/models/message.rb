@@ -390,8 +390,12 @@ class Message < ApplicationRecord
   # `author_prefix` to authors whose name starts with it, all
   # case-insensitive. `sent_before` and `sent_after` (dates) leave out that day
   # and everything after or before it, with days in `time_zone` (UTC when
-  # nil). `has_link` keeps messages with a link, `has_file` those with a file
-  # and `has_image` those with an image file (with_files). `before` ({ created_at:, id: })
+  # nil). `sent_on` (a date) keeps that day only and `sent_during` (a range of
+  # dates) those days, in the same zone. `is_thread` keeps thread replies.
+  # `has_link` keeps messages with a link, `has_file` those with a file
+  # and `has_image` those with an image file (with_files), `has_pin` pinned
+  # ones and `has_reaction` those with a reaction (an EXISTS on each's
+  # message_id index). `before` ({ created_at:, id: })
   # continues after that message, for paging. `archived: false` leaves out
   # archived channels (see searchable_channels). `limit` is the page size
   # (SEARCH_LIMIT + 1 to see if there is more); without it every match comes
@@ -399,14 +403,15 @@ class Message < ApplicationRecord
   #
   # A narrowed search for a common term (common_term?) skips the text index
   # and walks its channels newest first. So does any search with a `limit`
-  # and no `author_prefix` or has_ filter (with those, a walk could read whole
+  # and no `author_prefix`, `is_thread` or has_ filter (with those, a walk could read whole
   # channels to fill a page). Over several channels, the walk takes the
   # newest `limit` messages of each channel through the (channel_id,
   # created_at, id) index (newest_per_channel), so its cost follows the page
   # size and the number of channels, not the term's matches (PCORE-441).
   def self.search(text, user:, organization:, channel_name: nil, channel_id: nil, dm_member_prefix: nil,
-                  author_prefix: nil, sent_before: nil, sent_after: nil, has_link: false, has_file: false,
-                  has_image: false, time_zone: nil, before: nil, archived: true, limit: nil)
+                  author_prefix: nil, sent_before: nil, sent_after: nil, sent_on: nil, sent_during: nil,
+                  is_thread: false, has_link: false, has_file: false, has_image: false, has_pin: false,
+                  has_reaction: false, time_zone: nil, before: nil, archived: true, limit: nil)
     channels = searchable_channels(user: user, organization: organization, archived: archived)
     channels = channels.where(id: channel_id) if channel_id
     if channel_name.present?
@@ -426,7 +431,8 @@ class Message < ApplicationRecord
     # pg_prepared_statements (PCORE-521).
     channel_ids = channels.ids
     narrowed = channel_id.present? || channel_name.present? || dm_member_prefix.present?
-    per_channel = limit.present? && author_prefix.blank? && !has_link && !has_file && !has_image
+    per_channel = limit.present? && author_prefix.blank? &&
+      !(is_thread || has_link || has_file || has_image || has_pin || has_reaction)
     indexed = text.length >= 3 && !((narrowed || per_channel) && common_term?(text))
     merged = per_channel && !indexed && channel_ids.size > 1
     results = not_deleted.written.order(created_at: :desc, id: :desc)
@@ -448,9 +454,15 @@ class Message < ApplicationRecord
     zone = time_zone || ActiveSupport::TimeZone["UTC"]
     results = results.where(messages: { created_at: ...sent_before.in_time_zone(zone) }) if sent_before
     results = results.where(messages: { created_at: sent_after.next_day.in_time_zone(zone).. }) if sent_after
+    [ sent_on && (sent_on..sent_on), sent_during ].compact.each do |days|
+      results = results.where(messages: { created_at: days.first.in_time_zone(zone)...days.last.next_day.in_time_zone(zone) })
+    end
+    results = results.where.not(thread_root_id: nil) if is_thread
     results = results.where(has_link: true) if has_link
     results = results.with_files(organization) if has_file
     results = results.with_files(organization, images: true) if has_image
+    results = results.where("EXISTS (SELECT 1 FROM pins WHERE pins.message_id = messages.id)") if has_pin
+    results = results.where("EXISTS (SELECT 1 FROM reactions WHERE reactions.message_id = messages.id)") if has_reaction
     if before
       # The first condition is implied by the second; it lets an index on
       # created_at start the walk at the cursor

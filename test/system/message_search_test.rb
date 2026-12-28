@@ -360,4 +360,32 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
   ensure
     clear_phone_emulation
   end
+
+  test "is:thread has:reaction finds only the reply with a reaction, and each shows as a chip" do
+    other_root = Message.create!(user: @user, channel: @channel, content: "<div>offsite catering</div>")
+    Reaction.create!(message: other_root, user: @user, emoji: "👍")
+    Message.create!(user: @user, channel: @channel, thread_root: other_root, content: "<div>offsite catering is booked</div>")
+    Reaction.create!(message: @reply, user: @user, emoji: "🎉")
+    visit organization_organization_root_path(@organization)
+    assert_selector "main", style: { transform: "none" }
+
+    fill_in "Search (in:, from:)", with: "is:thread has:reaction offsite"
+
+    within("[aria-label='Search results']") do
+      within("[aria-label='Search filters']") do
+        assert_text "in threads"
+        assert_text "has reaction"
+      end
+      assert_text "Offsite moved to Thursday"
+      assert_no_text "Kickoff agenda for the offsite"
+      assert_no_text "offsite catering"
+
+      find("button[aria-label='Remove filter in threads']").click
+
+      assert_text "offsite catering"
+      assert_text "Offsite moved to Thursday"
+      assert_no_text "offsite catering is booked"
+    end
+    assert_field "Search (in:, from:)", with: "has:reaction offsite"
+  end
 end

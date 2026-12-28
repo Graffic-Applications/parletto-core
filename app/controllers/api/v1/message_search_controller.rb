@@ -31,7 +31,9 @@ module Api
         page = Message.search(search.text, user: current_user, organization: current_organization,
           channel_name: search.channel_name, dm_member_prefix: search.dm_member_prefix,
           author_prefix: search.author_prefix, sent_before: search.before, sent_after: search.after,
+          sent_on: search.on, sent_during: search.during_dates, is_thread: search.is_thread,
           has_link: search.has_link, has_file: search.has_file, has_image: search.has_image,
+          has_pin: search.has_pin, has_reaction: search.has_reaction,
           time_zone: search_time_zone, before: before, archived: search_archived?,
           limit: Message::SEARCH_LIMIT + 1)
           .includes(:channel, user: { photo_attachment: :blob }, rich_text_content: { embeds_attachments: :blob })
@@ -76,7 +78,7 @@ module Api
         current_bot.nil?
       end
 
-      # The browser's IANA time zone (`tz`), so before:/after: dates start at
+      # The browser's IANA time zone (`tz`), so before:/after:/on:/during: dates start at
       # the user's midnight. Unknown or missing means UTC.
       def search_time_zone
         ActiveSupport::TimeZone[params[:tz].to_s] if params[:tz].present?
@@ -84,7 +86,8 @@ module Api
 
       # The parsed filters, so the client can show them without parsing again.
       # A channel name that matches none of the user's channels comes back with
-      # a null id (and the search finds nothing). Dates are YYYY-MM-DD.
+      # a null id (and the search finds nothing). Dates are YYYY-MM-DD, and
+      # during is YYYY-MM or YYYY as typed.
       def filters_json(search)
         channel = nil
         if search.channel_name
@@ -98,9 +101,14 @@ module Api
           from: search.author_prefix,
           before: search.before&.iso8601,
           after: search.after&.iso8601,
+          on: search.on&.iso8601,
+          during: search.during,
+          is_thread: search.is_thread,
           has_link: search.has_link,
           has_file: search.has_file,
-          has_image: search.has_image
+          has_image: search.has_image,
+          has_pin: search.has_pin,
+          has_reaction: search.has_reaction
         }
       end
 
