@@ -395,6 +395,30 @@ describe("MessageSearch", () => {
     expect(input().value).toBe("deploy has:image has:link");
   });
 
+  it("shows chips for on:, during:, is:thread, has:pin and has:reaction, and removes only the one tapped", async () => {
+    const query = "on:2026-12-01 during:2026-12 is:thread has:pin has:reaction deploy";
+    searchMock
+      .mockResolvedValueOnce(
+        filtered(query, {
+          channel: null,
+          from: null,
+          on: "2026-12-01",
+          during: "2026-12",
+          is_thread: true,
+          has_pin: true,
+          has_reaction: true,
+        })
+      )
+      .mockResolvedValue(filtered("on:2026-12-01 during:2026-12 has:pin has:reaction deploy", { channel: null, from: null }));
+    await render();
+    await type(query);
+
+    expect(chips()).toEqual(["on 2026-12-01", "during 2026-12", "in threads", "has pin", "has reaction"]);
+
+    await act(async () => removeButton("in threads").click());
+    expect(input().value).toBe("on:2026-12-01 during:2026-12 has:pin has:reaction deploy");
+  });
+
   const help = () => container.querySelector('[aria-label="Search filters help"]');
 
   it("lists the filters while the box is focused and nearly empty", async () => {
@@ -408,6 +432,11 @@ describe("MessageSearch", () => {
     expect(help()!.textContent).toContain("has:linkmessages with a link");
     expect(help()!.textContent).toContain("has:filemessages with a file");
     expect(help()!.textContent).toContain("has:imagemessages with an image");
+    expect(help()!.textContent).toContain("on:YYYY-MM-DDsent that day");
+    expect(help()!.textContent).toContain("during:YYYY-MMsent that month (or YYYY, year)");
+    expect(help()!.textContent).toContain("is:threadreplies in threads");
+    expect(help()!.textContent).toContain("has:pinpinned messages");
+    expect(help()!.textContent).toContain("has:reactionmessages with a reaction");
 
     await type("l");
     expect(help()).not.toBeNull();

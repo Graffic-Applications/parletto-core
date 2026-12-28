@@ -18,16 +18,21 @@ export interface MessageSearchResult {
 
 // The filters the server found in the query. A channel
 // that matches none of the user's channels has a null id. `dm` is the name
-// from `in:@name`; dates are YYYY-MM-DD.
+// from `in:@name`; dates are YYYY-MM-DD, `during` YYYY-MM or YYYY.
 export interface MessageSearchFilters {
   channel: { id: number | null; name: string } | null;
   dm?: string | null;
   from: string | null;
   before?: string | null;
   after?: string | null;
+  on?: string | null;
+  during?: string | null;
+  is_thread?: boolean;
   has_link?: boolean;
   has_file?: boolean;
   has_image?: boolean;
+  has_pin?: boolean;
+  has_reaction?: boolean;
 }
 
 export interface MessageSearchResponse {
