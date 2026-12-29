@@ -1,6 +1,7 @@
 import React, { ReactNode, useState, useEffect, useCallback } from "react";
 import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
 import { SidebarLayout, SidebarConfig, SidebarSection } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
@@ -1029,6 +1030,13 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           }
         }}
         onCloseConversation={(channel) => closeConversation.mutate(channel.id)}
+        // Opens the new channel, as Slack does; the channel_converted push
+        // moves it in the sidebar
+        onConverted={(channel) => {
+          queryClient.invalidateQueries({ queryKey: ["channel", channel.id] });
+          toast.success(`Converted to #${channel.name}`);
+          navigate(`/organizations/${organizationId ?? currentOrganization?.id}/channels/${channel.id}`);
+        }}
       />
       <MoveToSectionDialog
         channel={movingChannel}

@@ -168,7 +168,8 @@ export type MessageKind =
   | "system_unarchive"
   | "system_remove"
   | "system_pin"
-  | "system_private";
+  | "system_private"
+  | "system_converted";
 
 export interface Message {
   id: number;
@@ -452,6 +453,10 @@ export interface ChannelWithMembership extends Channel {
   // Whether the current user may change it to a private channel: owners,
   // for an active public channel other than General or a default one
   can_make_private?: boolean;
+  // Whether the current user may convert this group DM to a private
+  // channel: anyone in it but a guest, with three or more people in it
+  // and no bot (Channel#convert_to_channel_error)
+  can_convert_to_channel?: boolean;
   // Whether the current user may remove others from it: organization
   // owners and its creator, never in General or a DM
   // (Channel#members_removable_by?)
@@ -620,7 +625,8 @@ export type AuditEventAction =
   | "member_invitation_declined"
   | "organization_renamed"
   | "organization_icon_changed"
-  | "channel_updated";
+  | "channel_updated"
+  | "channel_converted";
 
 export interface AuditEvent {
   id: number;

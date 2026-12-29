@@ -117,6 +117,14 @@ export const channelsService = {
 
   // The channel page opened it: switching back to its organization opens it
   // again (PCORE-619). 204 No Content.
+  // A group DM's "Convert to a private channel" (PCORE-842): the same id,
+  // now a private channel named +name+
+  convertToChannel: (id: number, name: string) =>
+    api.post<{ success: true; channel: Channel }>(
+      `/api/v1/channels/${id}/convert_to_channel`,
+      { name }
+    ),
+
   visit: (id: number) => api.post<Response>(`/api/v1/channels/${id}/visit`),
 
   // Marks it read up to the message, never back: anything newer stays

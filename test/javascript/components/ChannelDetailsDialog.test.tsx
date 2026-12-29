@@ -147,6 +147,7 @@ describe("ChannelDetailsDialog", () => {
           onSearchInChannel={actions.onSearchInChannel}
           onToggleJoinLeaveMessages={actions.onToggleJoinLeaveMessages}
           onMakePrivate={actions.onMakePrivate}
+          onConvertToChannel={actions.onConvertToChannel}
         />
       </>
     );
@@ -439,6 +440,43 @@ describe("ChannelDetailsDialog", () => {
     await render(channel({ kind: "private_channel" }));
     await openDetails();
     expect(makePrivate()).toBeUndefined();
+  });
+
+  it("Convert to a private channel shows in a DM that may be converted, and closes the details for the name (PCORE-842)", async () => {
+    const convert = () =>
+      Array.from(dialog()!.querySelectorAll("button")).find((b) =>
+        b.textContent?.includes("Convert to a private channel")
+      ) as HTMLElement | undefined;
+    const groupDM = channel({
+      kind: "direct_message",
+      members: [
+        { id: 1, name: "Ada" },
+        { id: 2, name: "Bea" },
+        { id: 4, name: "Cy" },
+      ],
+    });
+
+    // Not offered (a 1:1, a guest, a bot in it): the page leaves it out
+    await render(groupDM);
+    await openDetails();
+    expect(convert()).toBeUndefined();
+    act(() => root.unmount());
+
+    // Never on a channel
+    actions.onConvertToChannel = jest.fn();
+    root = createRoot(container);
+    await render();
+    await openDetails();
+    expect(convert()).toBeUndefined();
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    await render(groupDM);
+    await openDetails();
+    expect(convert()!.className).toContain("min-h-11");
+    await click(convert()!);
+    expect(actions.onConvertToChannel).toHaveBeenCalledTimes(1);
+    expect(dialog()).toBeNull();
   });
 
   it("a DM's switch is Mute conversation", async () => {

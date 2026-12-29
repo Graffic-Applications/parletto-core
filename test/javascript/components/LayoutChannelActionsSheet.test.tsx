@@ -30,6 +30,7 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
     setNotificationLevel: jest.fn(),
     leave: jest.fn().mockResolvedValue({ success: true }),
     close: jest.fn().mockResolvedValue({ success: true, closed: true }),
+    convertToChannel: jest.fn(),
     directMessages: jest.fn(),
   },
 }));
@@ -409,6 +410,44 @@ describe("Phone long-press sheet on a sidebar row", () => {
 
     expect(channelsService.close).toHaveBeenCalledWith(21);
     expect(pathname).toBe("/organizations/7/channels/11");
+  });
+
+  it("a group DM that may be converted has Convert to a private channel, which asks for a name and opens the channel (PCORE-842)", async () => {
+    (channelsService.convertToChannel as jest.Mock).mockResolvedValue({
+      success: true,
+      channel: { id: 21, name: "Grace, Ada, Bo", kind: "private_channel" },
+    });
+    showMock.mockResolvedValue({
+      channel: {
+        id: 21,
+        kind: "direct_message",
+        can_convert_to_channel: true,
+        members: [{ id: 2, name: "Grace Hopper" }, { id: 1, name: "Ada" }, { id: 3, name: "Bo" }],
+        membership: { id: 1, muted: false, notification_level: "all" },
+      },
+    });
+    await render("/organizations/7/channels/11");
+    await longPress("Grace");
+    expect(button("Convert to a private channel")?.className).toContain("min-h-12");
+
+    await tap("Convert to a private channel");
+    await settle();
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]:not([data-channel-actions])')!;
+    const input = dialog.querySelector<HTMLInputElement>("#convert-channel-name")!;
+    expect(input.value).toBe("Grace, Ada, Bo");
+
+    const convert = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Convert")!;
+    await act(async () => convert.click());
+    await settle();
+
+    expect(channelsService.convertToChannel).toHaveBeenCalledWith(21, "Grace, Ada, Bo");
+    expect(pathname).toBe("/organizations/7/channels/21");
+  });
+
+  it("a DM that can't be converted (a 1:1) has no Convert", async () => {
+    await render();
+    await longPress("Grace");
+    expect(labels()).not.toContain("Convert to a private channel");
   });
 
   it("a scroll during the press cancels it", async () => {
