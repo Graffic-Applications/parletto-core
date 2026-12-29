@@ -156,7 +156,7 @@ if defined?(ChannelBookmark) && has_table.call("channel_bookmarks")
   ChannelBookmark.create!(channel: town_square, created_by: olive, title: "Upgrade notes", url: "https://example.com/upgrade")
   features << "bookmarks"
 end
-# The town square's canvas, two saves: from v0.1.35 on (PCORE-849) it is the
+# The town square's canvas, two saves: after v0.1.35 (v0.1.36, PCORE-849) it is the
 # channel's first document, titled "Canvas"
 canvas = nil
 if defined?(ChannelCanvas) && has_table.call("channel_canvases")
