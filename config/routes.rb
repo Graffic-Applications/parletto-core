@@ -245,6 +245,9 @@ Rails.application.routes.draw do
             post :mark_read
             post :mark_unread
             patch "thread/mute", to: "messages#toggle_thread_mute"
+            # Following the thread without replying, and unfollowing it (PCORE-858)
+            post :follow, to: "messages#follow_thread"
+            delete :follow, to: "messages#unfollow_thread"
             post :reactions
             # Who reacted, with photos: the long press on a reaction (PCORE-719)
             get :reactions, to: "messages#reaction_users"

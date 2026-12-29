@@ -143,6 +143,7 @@ describe("message hover bar", () => {
       expect(barButton("More actions").getAttribute("aria-expanded")).toBe("true");
       expect(menuLabels()).toEqual([
         "Thread notifications",
+        "Unfollow thread",
         "Copy link",
         "Copy text",
         "Forward",
@@ -160,7 +161,13 @@ describe("message hover bar", () => {
 
       await openMoreMenu();
 
-      expect(menuLabels()).toEqual(["Thread notifications", "Copy link", "Copy text", "Forward"]);
+      expect(menuLabels()).toEqual([
+        "Thread notifications",
+        "Follow thread",
+        "Copy link",
+        "Copy text",
+        "Forward",
+      ]);
     });
 
     it("offers no Edit on your own poll", async () => {

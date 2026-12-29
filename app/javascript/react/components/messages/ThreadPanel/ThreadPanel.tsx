@@ -678,6 +678,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         onOpenChannel={handleOpenChannel}
         isMobile={isMobile}
         onSearch={onSearch}
+        root={rootDeleted ? undefined : root}
+        currentUserId={currentUserId}
       />
 
       <ThreadRepliesList

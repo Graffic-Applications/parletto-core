@@ -72,14 +72,16 @@ class ThreadBellStateApiTest < ActionDispatch::IntegrationTest
     assert_not body["replies"].first.key?("thread_participation_muted")
   end
 
-  test "a page reads every root's state in one query" do
+  # One for the bell and the counts, one for whether they follow each
+  # thread (following, PCORE-858)
+  test "a page reads every root's state in two queries" do
     queries = []
     callback = ->(*, payload) { queries << payload[:sql] if payload[:sql].include?("thread_participations") }
     ActiveSupport::Notifications.subscribed(callback, "sql.active_record") do
       get "/api/v1/channels/#{@channel.id}/messages", as: :json
     end
 
-    assert_equal 1, queries.size
+    assert_equal 2, queries.size
   end
 
   test "a new root reaches each member with their own thread state" do

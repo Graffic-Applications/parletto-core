@@ -174,6 +174,17 @@ export const messagesService = {
       muted === undefined ? undefined : { muted }
     ),
 
+  // Follows the thread without replying, or unfollows it (PCORE-858)
+  followThread: (channelId: number, messageId: number) =>
+    api.post<{ success: true; following: boolean; muted: boolean }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/follow`
+    ),
+
+  unfollowThread: (channelId: number, messageId: number) =>
+    api.delete<{ success: true; following: boolean; muted: boolean }>(
+      `/api/v1/channels/${channelId}/messages/${messageId}/follow`
+    ),
+
   editHistory: (channelId: number, messageId: number) =>
     api.get<{
       success: true;

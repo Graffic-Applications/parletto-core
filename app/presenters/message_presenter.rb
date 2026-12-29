@@ -26,6 +26,8 @@ class MessagePresenter
   # @option options [Hash] :thread_mutes root id => muted for the viewer
   #   (ThreadParticipation.state_by_root); with it, a root message has
   #   thread_participation_muted
+  # @option options [Set] :thread_following the roots whose thread the viewer
+  #   follows (Message.followed_root_ids); with it, a root message has following
   # @option options [Hash] :thread_unread_counts root id => the viewer's new
   #   replies, with :last_reply_times (Message.last_reply_times); with them a
   #   root message has thread_unread_count and last_reply_at
@@ -67,6 +69,11 @@ class MessagePresenter
     # aren't in the thread, which the server counts as muted
     if options.key?(:thread_mutes) && message.thread_root_id.nil?
       result[:thread_participation_muted] = options[:thread_mutes][message.id]
+    end
+    # Whether the viewer follows the thread (Message.involving), for the
+    # menus' Follow/Unfollow thread; people only
+    if options.key?(:thread_following) && message.thread_root_id.nil?
+      result[:following] = options[:thread_following].include?(message.id)
     end
     # The viewer's new replies in the thread and when its newest reply
     # was posted, for the parent's "N replies · M new" row

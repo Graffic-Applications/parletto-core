@@ -5,6 +5,22 @@ class ThreadParticipation < ApplicationRecord
   validates :user_id, presence: true
   validates :root_message_id, presence: true
 
+  # Who follows the thread of +root_id+ by hand (following true) and who
+  # unfollowed it (false), PCORE-858; the others follow it by writing or
+  # being mentioned in it (Message.involving)
+  def self.following_by_hand(root_id)
+    by_hand = where(root_message_id: root_id).where.not(following: nil).pluck(:user_id, :following)
+    { true => Set.new, false => Set.new }.tap do |sets|
+      by_hand.each { |user_id, following| sets[following] << user_id }
+    end
+  end
+
+  # Replying to the thread, or being mentioned in it, follows it again
+  # after an unfollow
+  def self.follow_again(root_id, user_ids)
+    where(root_message_id: root_id, user_id: user_ids.to_a, following: false).update_all(following: nil)
+  end
+
   # The user's state in each root message's thread, in one query:
   # root id => [muted, unread_count]. A root the user isn't in is left out.
   def self.state_by_root(user:, messages:)

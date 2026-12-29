@@ -8,7 +8,8 @@
 # creator) follows the thread by it, but isn't notified for it. A
 # ThreadParticipation alone doesn't make someone a follower:
 # ThreadReplyService gives every channel member one for the unread badge,
-# and opening or unmuting a thread creates one too.
+# and opening or unmuting a thread creates one too. Its `following` does:
+# true follows the thread by hand, false unfollowed it (PCORE-858).
 #
 # WebPushJob pushes to `ids` and ThreadReplyService sends "thread_reply" to
 # the same people (`followers(reply).audience` less the muted ones), so the
@@ -21,16 +22,18 @@ module ThreadParticipants
   # message that isn't a reply.
   Followers = Data.define(:ids, :audience)
 
-  # Two queries
+  # Three queries
   def followers(message)
     return Followers.new(ids: Set.new, audience: Set.new) unless message.thread_root_id
 
     thread = Message.following_thread(message.thread_root_id, through: message.id)
     authors = thread.distinct.pluck(:user_id, :app_name)
     mentioned = Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id).to_set
+    by_hand = ThreadParticipation.following_by_hand(message.thread_root_id)
     Followers.new(
-      ids: authors.filter_map(&:first).to_set | mentioned,
-      audience: authors.filter_map { |user_id, app_name| user_id if app_name.blank? }.to_set | mentioned
+      ids: ((authors.filter_map(&:first).to_set | mentioned | by_hand[true]) - by_hand[false]),
+      audience: ((authors.filter_map { |user_id, app_name| user_id if app_name.blank? }.to_set | mentioned |
+        by_hand[true]) - by_hand[false])
     )
   end
 

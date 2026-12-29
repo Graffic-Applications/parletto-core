@@ -8,6 +8,8 @@ import {
   MessageSquareReply,
   BellOff,
   Bell,
+  MessageSquarePlus,
+  MessageSquareOff,
   Pencil,
   Trash2,
   Clock,
@@ -54,6 +56,7 @@ import { useMessageReminders } from "../../contexts/MessageRemindersContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { REMINDER_PRESETS } from "../../lib/utils/reminderPresets";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
+import { useThreadFollow } from "../../lib/hooks/useThreadFollow";
 import { useQuickReactions } from "../../lib/hooks/useQuickReactions";
 import { TOOLBAR_QUICK_REACTIONS } from "../../lib/utils/recentEmoji";
 import {
@@ -106,10 +109,15 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerPlacement, setPickerPlacement] =
     useState<PickerPlacement | null>(null);
-  const { isMuted, toggleThreadMute } = useThreadMute(
+  const { isMuted, toggleThreadMute, syncMuted } = useThreadMute(
     message,
     threadParticipationMuted,
     onThreadMuteChange
+  );
+  const { following, toggleFollow } = useThreadFollow(
+    message,
+    currentUserId,
+    syncMuted
   );
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -289,6 +297,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       icon: isMuted === true ? BellOff : Bell,
       onSelect: () => void handleToggleThreadMute(),
     });
+    // Follow a thread without replying, or leave one (PCORE-858)
+    if (currentUserId !== undefined && !message.deleted) {
+      moreItems.push({
+        label: following ? "Unfollow thread" : "Follow thread",
+        icon: following ? MessageSquareOff : MessageSquarePlus,
+        onSelect: () => void toggleFollow(),
+      });
+    }
   }
   if (copyLink) {
     moreItems.push({ label: "Copy link", icon: Link, onSelect: copyLink });

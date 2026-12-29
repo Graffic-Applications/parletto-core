@@ -286,7 +286,10 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
   end
 
   # A finger tap, as a mouse click right after a long press is swallowed
+  # Scrolled into view first, as a person scrolls the sheet to an item
+  # below its fold (Edit and Delete, since Follow thread, PCORE-858)
   def tap(element)
+    execute_script("arguments[0].scrollIntoView({ block: 'nearest' })", element)
     tap_at(*evaluate_script("(() => { const r = arguments[0].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()", element))
   end
 
