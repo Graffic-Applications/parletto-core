@@ -10,10 +10,12 @@ import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Message } from "../../../app/javascript/react/components/messages/Message";
+import {
+  Message,
+  PHONE_LAYOUT_QUERY,
+} from "../../../app/javascript/react/components/messages/Message";
 import type { Message as MessageType } from "../../../app/javascript/react/types";
 import { hapticTick } from "../../../app/javascript/react/lib/utils/haptics";
-import { PHONE_LAYOUT_QUERY } from "../../../app/javascript/react/components/messages/Message";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
