@@ -1,4 +1,5 @@
 import { RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { hapticTick } from "../utils/haptics";
 
 // How far the content follows the finger before a release refreshes: half
 // the finger's travel, so 120 px of pull
@@ -123,7 +124,10 @@ export const usePullToRefresh = (
     const onTouchEnd = () => {
       const refreshes = pulling && pulled >= PULL_THRESHOLD_PX;
       release();
-      if (refreshes) refresh();
+      if (refreshes) {
+        hapticTick("impact");
+        refresh();
+      }
     };
 
     element.addEventListener("touchstart", onTouchStart, { passive: true });

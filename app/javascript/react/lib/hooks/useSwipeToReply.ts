@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { hapticTick } from "../utils/haptics";
 
 // The reply icon shows from here on
 export const SWIPE_SHOW_PX = 40;
@@ -54,6 +55,8 @@ export const useSwipeToReply = ({ enabled, onReply }: Options) => {
   const swipingRef = useRef(false);
   const offsetRef = useRef(0);
   const swipedAtRef = useRef(0);
+  // This swipe has ticked at the threshold already
+  const tickedRef = useRef(false);
   const onReplyRef = useRef(onReply);
   onReplyRef.current = onReply;
 
@@ -130,11 +133,18 @@ export const useSwipeToReply = ({ enabled, onReply }: Options) => {
         return;
       }
       swipingRef.current = true;
+      tickedRef.current = false;
       // Only now, so a tap's click still lands where the finger was
       (event.currentTarget as Element).setPointerCapture?.(event.pointerId);
     }
 
-    place(Math.max(0, Math.min(SWIPE_MAX_PX, dx)), false);
+    const offset = Math.max(0, Math.min(SWIPE_MAX_PX, dx));
+    place(offset, false);
+    // Once per swipe, not again when the finger comes back over it
+    if (offset >= SWIPE_OPEN_PX && !tickedRef.current) {
+      tickedRef.current = true;
+      hapticTick("select");
+    }
   };
 
   // The swipe's finger may still make a click on what it started on

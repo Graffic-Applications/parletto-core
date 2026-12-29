@@ -95,6 +95,17 @@ cross-origin cookies, CORS and token auth, which is a rewrite.
   Try again starts the new bridge at that path (`server.appStartPath`). On
   iOS `DownloadHandler` loads it with `?status=&url=` and the page asks the
   bridge for the server; Try again loads the URL in the web view.
+- Both: a short haptic tick when a long press opens a message's sheet, a
+  swipe to reply passes its threshold and a pull to refresh is let go
+  past its own (PCORE-859), through `@capacitor/haptics`, which the page
+  calls over the bridge (`lib/utils/haptics.ts`; Settings → Appearance →
+  Haptic feedback turns it off on that device, and Reduce motion does
+  too). iOS needs no entitlement; the plugin's own manifest adds Android's
+  `VIBRATE` permission. After pulling a version that adds a plugin, run
+  `npm install && npx cap sync` in `mobile/` before building, so the
+  Android Gradle files and iOS `CapApp-SPM/Package.swift` include it. A
+  build without the plugin falls back to `navigator.vibrate`, which
+  Android's web view may ignore and iOS doesn't have.
 - Both: camera, microphone, photo library and photo-save usage strings; iOS allows plain http to
   local addresses (`NSAllowsLocalNetworking`); Android allows cleartext in
   debug builds only.

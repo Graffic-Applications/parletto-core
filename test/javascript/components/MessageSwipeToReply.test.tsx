@@ -3,7 +3,8 @@
  * dragged to the right past SWIPE_OPEN_PX opens its thread to reply in it.
  * A short drag, a vertical one, a mouse drag or one in the thread panel
  * does nothing, and with Reduce motion the row stays put while the icon
- * still shows.
+ * still shows. A haptic tick (PCORE-859) marks the threshold, once per
+ * swipe, and the long press's sheet opening.
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -11,11 +12,17 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Message } from "../../../app/javascript/react/components/messages/Message";
 import type { Message as MessageType } from "../../../app/javascript/react/types";
+import { hapticTick } from "../../../app/javascript/react/lib/utils/haptics";
+import { PHONE_LAYOUT_QUERY } from "../../../app/javascript/react/components/messages/Message";
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: null }),
+}));
+
+jest.mock("../../../app/javascript/react/lib/utils/haptics", () => ({
+  hapticTick: jest.fn(),
 }));
 
 jest.mock("../../../app/javascript/react/components/ui/UserPopover", () => ({
@@ -51,6 +58,7 @@ describe("Swipe a message to reply in its thread", () => {
     act(() => root.unmount());
     container.remove();
     delete document.documentElement.dataset.reducedMotion;
+    jest.mocked(hapticTick).mockClear();
   });
 
   const render = (
@@ -239,5 +247,63 @@ describe("Swipe a message to reply in its thread", () => {
       }
     });
     expect(onViewThread).not.toHaveBeenCalled();
+  });
+
+  it("ticks once as the swipe passes the threshold, not again while held", () => {
+    render();
+    drag(48);
+    expect(hapticTick).not.toHaveBeenCalled();
+
+    act(() => pointer("pointermove", 170));
+    expect(hapticTick).toHaveBeenCalledWith("select");
+    // Back under it and over again in the same swipe
+    act(() => pointer("pointermove", 130));
+    act(() => pointer("pointermove", 172));
+    release(72);
+    expect(hapticTick).toHaveBeenCalledTimes(1);
+
+    // The next swipe ticks again; a tap never does
+    drag(70);
+    release(70);
+    act(() => {
+      pointer("pointerdown", 100);
+      pointer("pointerup", 100);
+    });
+    expect(hapticTick).toHaveBeenCalledTimes(2);
+  });
+
+  it("ticks when a long press opens the sheet, not on a tap", () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = jest.fn((query: string) => ({
+      matches: query === PHONE_LAYOUT_QUERY,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    jest.useFakeTimers();
+    const press = (ms: number) => {
+      const target = text();
+      const at = [{ clientX: 100, clientY: 100, target }];
+      for (const [type, touches] of [["touchstart", at], ["touchend", []]] as const) {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.defineProperty(event, "touches", { value: touches });
+        Object.defineProperty(event, "changedTouches", { value: at });
+        act(() => {
+          target.dispatchEvent(event);
+        });
+        if (type === "touchstart") act(() => jest.advanceTimersByTime(ms));
+      }
+    };
+    try {
+      render();
+      press(100);
+      expect(hapticTick).not.toHaveBeenCalled();
+
+      press(600);
+      expect(hapticTick).toHaveBeenCalledTimes(1);
+      expect(hapticTick).toHaveBeenCalledWith("impact");
+    } finally {
+      jest.useRealTimers();
+      window.matchMedia = originalMatchMedia;
+    }
   });
 });

@@ -19,6 +19,7 @@ import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { MessageUnfurlCard } from "./MessageUnfurlCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
+import { hapticTick } from "../../lib/utils/haptics";
 import { useSwipeToReply } from "../../lib/hooks/useSwipeToReply";
 import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import {
@@ -206,6 +207,7 @@ export const Message: React.FC<MessageProps> = ({
       // Text selected while the finger was down: the press was for that
       if (readOnly || !longPressOpensSheet(e)) return;
       e.preventDefault();
+      hapticTick("impact");
       setShowBottomSheet(true);
     },
   });
