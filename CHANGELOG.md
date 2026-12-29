@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.35] - 2026-12-29
+
+A group DM can become a private channel, keeping everyone in it and its whole history, and on a phone a swipe to the right on a message replies in its thread, both as in Slack. Muted channels and DMs are dimmed in the sidebar and listed last in their section. Bots can create channels with their members in one call and read and save a channel's Canvas. You no longer get a desktop notification for your own message. Upgrading from v0.1.34 runs no migrations and needs no configuration changes, so the first boot takes no longer than usual; back up first anyway, as always. The API changes are additive: `POST /api/v1/channels` for bots with `member_ids`, `GET` and `PUT /api/v1/channels/:channel_id/canvas` and its revisions for bots, `POST /api/v1/channels/:id/convert_to_channel` (people only) with `can_convert_to_channel`, the `channel_converted` audit kind and push and the `system_converted` message kind, and `muted` in the channel lists' JSON. Neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0134--v0135).
+
 ### Added
 
 - Bots API: a bot token can create a channel with `POST /api/v1/channels`, public or private (`channel[private]` "1" or `true`), with `member_ids` in the same call, for example a channel per new project. The bot is its creator and a member; the people added get it in their sidebar live and a "joined" line, as when a person creates one, and the audit log records `channel_created` with the bot as the actor. A taken name is a `422`, it counts as a write for the rate limit, and DMs stay out of reach (`create_dm` is still a `403`). See [Create a channel](docs/bots-api.md#create-a-channel) (PCORE-840).
@@ -1065,7 +1069,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.34...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.35...HEAD
+[0.1.35]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.32...v0.1.33
 [0.1.32]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.31...v0.1.32
