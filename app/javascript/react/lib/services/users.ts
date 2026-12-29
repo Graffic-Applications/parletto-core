@@ -1,6 +1,7 @@
 import type { ThemePreference } from '../utils/theme';
 import type { TimeFormatPreference } from '../utils/timeFormat';
 import type { SkinTone } from '../utils/skinTone';
+import type { MessageDisplay } from '../utils/messageDisplay';
 import api from '../api';
 import { announceRecentEmoji } from '../utils/recentEmoji';
 import type { NotificationScheduleHours } from '../utils/notificationSchedule';
@@ -43,6 +44,8 @@ export interface User {
   skin_tone?: SkinTone;
   // A desktop/web tab plays a sound for a message that notifies; on unless false
   notification_sound?: boolean;
+  // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
+  message_display?: MessageDisplay;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -68,6 +71,7 @@ export const usersService = {
   time_format?: TimeFormatPreference | null;
   skin_tone?: SkinTone;
   notification_sound?: boolean;
+  message_display?: MessageDisplay;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears

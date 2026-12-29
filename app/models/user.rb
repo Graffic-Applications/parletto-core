@@ -126,6 +126,14 @@ class User < ApplicationRecord
   normalizes :skin_tone, with: ->(value) { value.strip.downcase.presence&.then { |v| v == SKIN_TONE_NEUTRAL ? nil : v } }
   validates :skin_tone, inclusion: { in: SKIN_TONES, message: "is not a skin tone" }, allow_nil: true
 
+  # Messages in Clean (avatars, the name above the text, as before) or
+  # Compact (no avatars, the name inline before the text), as Slack offers.
+  # Nil is Clean.
+  MESSAGE_DISPLAYS = %w[clean compact].freeze
+  MESSAGE_DISPLAY_DEFAULT = "clean".freeze
+  normalizes :message_display, with: ->(value) { value.strip.downcase.presence }
+  validates :message_display, inclusion: { in: MESSAGE_DISPLAYS, message: "must be clean or compact" }, allow_nil: true
+
   # Local time in the user popover: an IANA name, as the
   # browser's Intl reports it ("Europe/Berlin", "Asia/Calcutta"). Null until
   # the browser saves one; the popover then shows nothing.
@@ -382,6 +390,7 @@ class User < ApplicationRecord
         recent_emoji: [],
         skin_tone: nil,
         notification_sound: nil,
+        message_display: nil,
         deleted_at: Time.current
       )
     end

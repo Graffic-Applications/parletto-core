@@ -397,6 +397,39 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal true, response.parsed_body.dig("user", "notification_sound")
   end
 
+  test "the message display defaults to clean, saves compact, and clears back to clean" do
+    assert_nil @user.message_display
+    get "/api/v1/users/current", as: :json
+    assert_equal "clean", response.parsed_body.dig("user", "message_display")
+
+    patch "/api/v1/users/current", params: { message_display: "compact" }, as: :json
+
+    assert_response :success
+    assert_equal "compact", @user.reload.message_display
+    assert_equal "compact", response.parsed_body.dig("user", "message_display")
+
+    get "/api/v1/users/current", as: :json
+    assert_equal "compact", response.parsed_body.dig("user", "message_display")
+
+    patch "/api/v1/users/current", params: { user: { message_display: "clean" } }, as: :json
+    assert_response :success
+    assert_equal "clean", @user.reload.message_display
+
+    patch "/api/v1/users/current", params: { message_display: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.message_display
+    assert_equal "clean", response.parsed_body.dig("user", "message_display")
+  end
+
+  test "an unknown message display is refused" do
+    @user.update!(message_display: "compact")
+
+    patch "/api/v1/users/current", params: { message_display: "cozy" }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_equal "compact", @user.reload.message_display
+  end
+
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")
