@@ -2,7 +2,7 @@ require "application_system_test_case"
 
 # With a thread open, the channel column shrinks next to the thread
 # panel, so the header's name (which opens the details) and the Messages /
-# Canvas tabs stay clickable.
+# Docs tabs stay clickable.
 class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -43,7 +43,7 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
   end
 
   def assert_header_controls_clickable
-    assert_topmost "[role='tab'][aria-controls='channel-view-canvas']"
+    assert_topmost "[role='tab'][aria-controls='channel-view-docs']"
     assert_topmost "button[data-channel-details]"
 
     # Pinned messages are in the details (PCORE-733, PCORE-780)

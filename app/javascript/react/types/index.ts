@@ -272,18 +272,24 @@ export interface ChannelBookmark {
   created_by: { id: number; name: string };
 }
 
-// The channel's Canvas tab document. version 0 is a channel with none yet.
-export interface ChannelCanvas {
+// A document under the channel's Docs tab. body only when one is opened.
+export interface ChannelDocument {
+  id: number;
   channel_id: number;
+  title: string;
   version: number;
-  // Rendered HTML, sanitized by the server
-  body: string;
+  created_by: { id: number; name: string } | null;
   last_edited_by: { id: number; name: string } | null;
-  updated_at: string | null;
+  created_at: string;
+  updated_at: string;
+  // Whoever made it, the channel's creator and owners
+  can_delete: boolean;
+  // Rendered HTML, sanitized by the server; "" when empty
+  body?: string;
 }
 
-// One save in the canvas history; body only when one is opened
-export interface ChannelCanvasRevision {
+// One save in a document's history; body only when one is opened
+export interface ChannelDocumentRevision {
   id: number;
   version: number;
   created_at: string;
