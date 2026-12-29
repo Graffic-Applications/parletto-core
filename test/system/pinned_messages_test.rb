@@ -39,6 +39,9 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
     latest = find("#messages [data-message-id='#{@messages.last.id}']")
     choose_message_action(latest, "Pin to channel")
 
+    # The pin POST is async; the marker only shows once it has saved and the
+    # pins have been refetched (PCORE-860)
+    assert_selector "#messages [data-message-id='#{@messages.last.id}'][data-pinned]", text: "Pinned by Pinned System"
     assert Pin.exists?(message: @messages.last, pinned_by: @user)
     assert_pinned_item(2)
 
