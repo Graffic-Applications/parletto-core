@@ -1046,7 +1046,7 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.36 → v0.1.37
 
-It has 3 new migrations, applied on the first boot. An upgrade from v0.1.36 to `main` also runs these, then the ones in [v0.1.37 → main](#v0137--main). `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). `db/migrate/20261229160000_add_message_display_to_users.rb` adds a nullable `users.message_display` column for the Clean/Compact message display (no backfill; empty is Clean). `db/migrate/20261229163712_add_following_to_thread_participations.rb` adds a nullable `thread_participations.following` column for following a thread without replying (no backfill; empty follows a thread by writing or mentions, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
+It has 3 new migrations, applied on the first boot. An upgrade from v0.1.36 to v0.1.38 or `main` also runs these, then the ones in [v0.1.37 → v0.1.38](#v0137--v0138). `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). `db/migrate/20261229160000_add_message_display_to_users.rb` adds a nullable `users.message_display` column for the Clean/Compact message display (no backfill; empty is Clean). `db/migrate/20261229163712_add_following_to_thread_participations.rb` adds a nullable `thread_participations.following` column for following a thread without replying (no backfill; empty follows a thread by writing or mentions, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
@@ -1077,15 +1077,23 @@ Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
 
-### v0.1.37 → main
+### v0.1.37 → v0.1.38
 
-Until the next release, this applies to an upgrade from v0.1.37 to `main`. It has 2 new migrations, applied on the first boot. `db/migrate/20261229171742_add_convert_emoticons_to_users.rb` adds a nullable `users.convert_emoticons` column for turning typed emoticons into emoji in the composer (no backfill; empty is on). `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
+It has 2 new migrations, applied on the first boot. This also applies to an upgrade to `main` from v0.1.37. `db/migrate/20261229171742_add_convert_emoticons_to_users.rb` adds a nullable `users.convert_emoticons` column for turning typed emoticons into emoji in the composer (no backfill; empty is on). `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
-docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.38 in .env if you pinned
 docker compose up -d       # runs the migrations, then starts the server
 docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.38
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
 The API changes:
