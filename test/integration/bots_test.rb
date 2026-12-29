@@ -433,7 +433,7 @@ class BotsTest < ActionDispatch::IntegrationTest
       [ :get, "/api/v1/users/current" ],
       [ :patch, "/api/v1/channels/#{@channel.id}/archive" ],
       [ :delete, "/api/v1/channels/#{@channel.id}" ],
-      [ :post, "/api/v1/channels" ],
+      [ :post, "/api/v1/channels/create_dm" ],
       [ :get, "/api/v1/channels/direct_messages" ],
       [ :get, "/api/v1/organizations/#{@organization.id}" ],
       [ :get, "/api/v1/organizations/#{@organization.id}/members" ],

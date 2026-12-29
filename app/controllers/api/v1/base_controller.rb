@@ -37,8 +37,10 @@ module Api
         # toggle_mute and notification_level quiet one it is in;
         # star marks one it is in for itself;
         # sidebar_section files one it is in under its own section;
-        # search browses the public ones to join, no archived ones
-        "api/v1/channels" => %w[index show members join leave update toggle_mute notification_level star sidebar_section search],
+        # search browses the public ones to join, no archived ones;
+        # create makes a public or private channel with the bot as its
+        # creator and a member, as a person's does (not a DM)
+        "api/v1/channels" => %w[index show members create join leave update toggle_mute notification_level star sidebar_section search],
         # show and thread let a bot catch up one thread;
         # destroy_reaction removes only the bot's own reaction;
         # search finds messages by text in one channel;
@@ -166,7 +168,7 @@ module Api
       # the database. People with a session aren't limited here.
       BOT_WRITE_ACTIONS = {
         "api/v1/bot_commands" => %w[update destroy],
-        "api/v1/channels" => %w[join leave update toggle_mute notification_level star sidebar_section],
+        "api/v1/channels" => %w[create join leave update toggle_mute notification_level star sidebar_section],
         "api/v1/blocks" => %w[create destroy],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/content_reports" => %w[create],

@@ -242,7 +242,8 @@ module Api
       def create
         channel = current_organization.channels.build(channel_params)
         channel.created_by = current_user
-        channel.kind = params[:channel][:private] == "1" ? :private_channel : :public_channel
+        # "1" from the form; a bot's JSON may send true
+        channel.kind = ActiveModel::Type::Boolean.new.cast(params.dig(:channel, :private)) ? :private_channel : :public_channel
 
         if channel.save
           current_user.ensure_membership_in(channel)

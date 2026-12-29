@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Bots API: a bot token can create a channel with `POST /api/v1/channels`, public or private (`channel[private]` "1" or `true`), with `member_ids` in the same call, for example a channel per new project. The bot is its creator and a member; the people added get it in their sidebar live and a "joined" line, as when a person creates one, and the audit log records `channel_created` with the bot as the actor. A taken name is a `422`, it counts as a write for the rate limit, and DMs stay out of reach (`create_dm` is still a `403`). See [Create a channel](docs/bots-api.md#create-a-channel) (PCORE-840).
+
 ## [0.1.34] - 2026-12-29
 
 Slack's "Close conversation" comes to DMs and group DMs: close one to take it off your sidebar, and it comes back when a message arrives or you open it again, on every tab and device. Organization owners can change a public channel to a private one, and leaving a private channel now asks first. Search learns the rest of Slack's common modifiers: `on:`, `during:`, `is:thread`, `has:pin` and `has:reaction`. In the composer, Shift+Enter or Backspace on an empty quoted line leaves the quote, and Enter always sends. Upgrading from v0.1.33 runs 1 migration, which adds a nullable `channel_memberships.closed_at` with no backfill, so it is quick and every existing DM stays open. Back up first. The API changes are additive: `POST /api/v1/channels/:id/close` and the `conversation_closed` push, `private: true` on `PATCH /api/v1/channels/:id` with `can_make_private` and the `system_private` message kind, and `on`, `during`, `is_thread`, `has_pin` and `has_reaction` in search filters. No configuration changes, and neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0133--v0134).
