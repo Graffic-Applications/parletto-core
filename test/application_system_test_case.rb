@@ -163,6 +163,44 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     JS
   end
 
+  # Finds the button of the date divider labelled `label` ("Today",
+  # "Yesterday", ...) once it is in the middle of a still message list, so
+  # its menu can be opened with a click. The first divider sits at the top
+  # of the loaded history: a click scrolls it into view itself, and that
+  # scroll can land after the click and close the menu again (SidebarRowMenu
+  # closes on any scroll). Reaching the top also loads the older page, which
+  # moves the list once more and renders the divider anew (PCORE-831).
+  def find_date_divider(label)
+    list = find("#messages")
+    5.times do
+      divider = list.find("[data-date-divider] button", text: label, exact_text: true)
+      before = evaluate_script("arguments[0].scrollTop", list)
+      execute_script("arguments[0].scrollIntoView({ block: 'center' })", divider)
+      wait_until_list_still(list)
+      # Nothing loaded and the divider was already centered: done
+      break if evaluate_script("arguments[0].scrollTop", list) == before
+    end
+    list.find("[data-date-divider] button", text: label, exact_text: true)
+  end
+
+  # Waits until a scrolling list isn't loading an older page and its scroll
+  # position and height are the same three frames in a row
+  def wait_until_list_still(list)
+    evaluate_async_script(<<~JS, list)
+      const [list, done] = arguments;
+      let last = "", still = 0;
+      const tick = () => {
+        const loading = /Loading older messages/.test(list.textContent);
+        const state = [list.scrollTop, list.scrollHeight].join();
+        still = !loading && state === last ? still + 1 : 0;
+        last = state;
+        if (still >= 3) done();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    JS
+  end
+
   # Types into a Trix editor and clicks a button in the same task, before
   # the next frame. Trix applies typing to its document at once but copies
   # it to the form's hidden input when it renders a frame later, so a form
