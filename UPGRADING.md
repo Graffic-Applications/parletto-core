@@ -1092,6 +1092,7 @@ The API changes:
 
 - **Emoticons:** `PATCH /api/v1/users/current` takes `convert_emoticons` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset.
 - **Quick reactions:** `PATCH /api/v1/users/current` takes `quick_reactions`, a list of up to 8 emoji (`"👍"`, or `":name:"` for a custom one), or `null` for the most recent; anything else is a `422`. `GET /api/v1/users/current` returns it, `null` when unset.
+- **Link previews:** `DELETE /api/v1/channels/:channel_id/messages/:id/link_preview` now also succeeds for an organization owner on anyone's message and for a bot's token on the bot's own message (still `403` for anyone else, `404` without a preview), and message JSON for people has `link_preview_removed: true` once the preview was removed (the key is absent otherwise).
 
 Rolling back to v0.1.37 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version. The first step drops `users.quick_reactions` (people who chose their own quick reactions get the most recent ones again), and the second drops `users.convert_emoticons` (people who turned the conversion off get it back on).
 

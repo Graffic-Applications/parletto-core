@@ -48,8 +48,9 @@ module Api
         # edit_history shows what an edited message said before;
         # mark_read resets the bot's new replies in a thread;
         # toggle_thread_mute stops or resumes counting them;
-        # mark_unread moves the bot's own read point back
-        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute],
+        # mark_unread moves the bot's own read point back;
+        # destroy_link_preview removes the preview from its own message
+        "api/v1/messages" => %w[index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute destroy_link_preview],
         # Pins in a channel the bot is in, as for any member
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks in a channel the bot is in, as for any member
@@ -186,7 +187,7 @@ module Api
         "api/v1/channel_documents" => %w[create update destroy],
         "api/v1/document_comments" => %w[create replies update],
         "api/v1/content_reports" => %w[create],
-        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
+        "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute destroy_link_preview],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create destroy],
         "api/v1/notification_keywords" => %w[create destroy],

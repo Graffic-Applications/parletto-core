@@ -250,12 +250,13 @@ export const Message: React.FC<MessageProps> = ({
     linkPreviewsOn && message.message_unfurl_url !== removedPreviewUrl
       ? message.message_unfurl_url
       : null;
-  // Only the author removes it, as in Slack; not an app's message
+  // The author removes it, as in Slack, and so does an organization owner,
+  // from anyone's message, an app's too
+  const viewerId = currentUserId ?? contextUser?.id;
   const canRemoveLinkPreview =
     !readOnly &&
-    !message.app &&
-    (currentUserId ?? contextUser?.id) !== undefined &&
-    (currentUserId ?? contextUser?.id) === message.user_id;
+    (isOrganizationOwner ||
+      (!message.app && viewerId !== undefined && viewerId === message.user_id));
 
   const removeLinkPreview = async () => {
     const url = message.link_preview?.url ?? message.message_unfurl_url;
@@ -268,6 +269,12 @@ export const Message: React.FC<MessageProps> = ({
       toast.error(extractErrorMessage(err, "Could not remove the link preview."));
     }
   };
+
+  // "Remove preview" in the menus, while a card shows
+  const menuRemoveLinkPreview =
+    canRemoveLinkPreview && (showLinkPreview || !!messageUnfurlUrl)
+      ? () => void removeLinkPreview()
+      : undefined;
 
   // The thread bell: the prop if given, else what the server
   // sent with the message; not being in the thread counts as muted
@@ -409,6 +416,7 @@ export const Message: React.FC<MessageProps> = ({
       onViewThread={onViewThread}
       onThreadMuteChange={onThreadMuteChange}
       onMarkUnread={onMarkUnread}
+      onRemoveLinkPreview={menuRemoveLinkPreview}
     />
   );
 
@@ -775,6 +783,7 @@ export const Message: React.FC<MessageProps> = ({
           onViewThread={onViewThread}
           onThreadMuteChange={onThreadMuteChange}
           onMarkUnread={onMarkUnread}
+          onRemoveLinkPreview={menuRemoveLinkPreview}
         />
       )}
     </>
