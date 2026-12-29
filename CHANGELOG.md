@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.37] - 2026-12-29
+
+A message that notifies you now plays a short chime on the desktop and web, with an on/off setting and a Preview in Settings → Notifications. Settings → Appearance has a Compact message display, as in Slack: no avatars, the name inline and tighter rows, about twice as many messages on a screen. Follow thread / Unfollow thread, in the message menu and the thread panel's header, follows a thread without replying, or stops one you replied to from notifying you. Bots can work with a channel's documents and their comment threads, and hear about people's comments through bot events and outgoing webhooks. Organization exports and imports now carry documents' comment threads. Upgrading from v0.1.36 runs 3 migrations, each adding one nullable column (`users.notification_sound`, `users.message_display`, `thread_participations.following`), with no data change, so the usual `bin/backup` is enough. The API changes are additive: `notification_sound` and `message_display` on `/api/v1/users/current`, the documents and document comment routes for bots, the bot events cursor `document_comments_after`, `comments` in organization exports, and the follow routes with `following` in a root message's JSON. Neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0136--v0137).
+
 ### Added
 
 - Notification sound on the desktop and web, as in Slack: a message that notifies you (a mention, a DM, a followed thread's reply, or a message in a channel set to All messages) plays a short chime in the browser. It plays even without the browser's notification permission and in a visible tab on another conversation, but not for your own messages, for a muted channel's or an "Only mentions" channel's plain messages, for the conversation you're looking at in a visible tab, or while notifications are paused (Pause notifications or the schedule). Settings → Notifications → Sound has "Play a sound for notifications" (on by default) and a Preview button. The phone apps keep the system sound of their push. A browser that blocks sound until you first click the page stays silent until then. `PATCH /api/v1/users/current` takes `notification_sound` (`true`/`false`) and the current user returns it, `true` when unset. The chime is `public/sounds/notification.mp3`, an original CC0 clip (see `public/sounds/README.md`). The upgrade runs 1 migration, `db/migrate/20261229150000_add_notification_sound_to_users.rb`, which adds a nullable `users.notification_sound` column (no backfill; empty is on). (PCORE-846)
@@ -1096,7 +1100,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.36...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.37...HEAD
+[0.1.37]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.36...v0.1.37
 [0.1.36]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.35...v0.1.36
 [0.1.35]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.33...v0.1.34
