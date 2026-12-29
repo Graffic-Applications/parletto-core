@@ -167,6 +167,8 @@ export const describeAuditEvent = (event: AuditEvent): string => {
         ? `deleted an app message ${where}`
         : `deleted a message by ${target} ${where}`;
     }
+    case "channel_converted":
+      return `converted a group message to ${channelLabel(event)}`;
     case "channel_unarchived":
       return `unarchived ${channelLabel(event)}`;
     case "member_invitation_rescinded":

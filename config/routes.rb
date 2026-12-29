@@ -229,6 +229,8 @@ Rails.application.routes.draw do
           # "Close conversation" on a DM (PCORE-827)
           post :close
           post :visit
+          # "Convert to a private channel" on a group DM (PCORE-842)
+          post :convert_to_channel
           # Mark as read from a notification, up to its message (PCORE-693)
           post :mark_read
           get :members

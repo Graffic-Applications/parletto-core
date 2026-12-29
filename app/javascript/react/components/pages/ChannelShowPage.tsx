@@ -43,6 +43,7 @@ import {
   leaveNeedsConfirmation,
 } from "../dialogs/LeaveChannelDialog";
 import { MakeChannelPrivateDialog } from "../dialogs/MakeChannelPrivateDialog";
+import { ConvertToChannelDialog } from "../dialogs/ConvertToChannelDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
@@ -131,6 +132,7 @@ const ChannelShowPageContent: React.FC = () => {
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
   const [showMakePrivateDialog, setShowMakePrivateDialog] = useState(false);
+  const [showConvertDialog, setShowConvertDialog] = useState(false);
   const [showMembersDialog, setShowMembersDialog] = useState(false);
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
@@ -652,6 +654,9 @@ const ChannelShowPageContent: React.FC = () => {
       channel.can_make_private && !previewing
         ? () => setShowMakePrivateDialog(true)
         : undefined,
+    onConvertToChannel: channel.can_convert_to_channel
+      ? () => setShowConvertDialog(true)
+      : undefined,
     onToggleStar: memberOnly(() => starChannel(channelId, !isStarred)),
     isStarred,
   };
@@ -845,6 +850,29 @@ const ChannelShowPageContent: React.FC = () => {
             }
             isLeaving={leaveMutation.isPending}
           />
+          {channel.can_convert_to_channel && (
+            <ConvertToChannelDialog
+              isOpen={showConvertDialog}
+              onClose={() => setShowConvertDialog(false)}
+              channelId={channelId}
+              members={channel.members ?? []}
+              onNotFound={(error) => reportChannelNotFound(error, channelId)}
+              // The same page, now a channel: the channel_converted push
+              // refetches it and moves it in the sidebar, here as for
+              // everyone in it
+              onConverted={(converted) => {
+                setShowConvertDialog(false);
+                queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
+                queryClient.invalidateQueries({
+                  queryKey: ["channels", currentOrganization?.id],
+                });
+                queryClient.invalidateQueries({
+                  queryKey: ["directMessages", currentOrganization?.id],
+                });
+                toast.success(`Converted to #${converted.name}`);
+              }}
+            />
+          )}
           <MakeChannelPrivateDialog
             isOpen={showMakePrivateDialog}
             onClose={() => setShowMakePrivateDialog(false)}

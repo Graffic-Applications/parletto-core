@@ -39,8 +39,8 @@ class Message < ApplicationRecord
 
   # "message" is one someone wrote. "system_join" is the line posted when
   # someone joins a channel (JoinMessages), and the other system_ kinds
-  # narrate leaving, being removed, renaming, the description, archiving and
-  # pinning (ChannelEventMessages). A system line counts as no unread, mention or
+  # narrate leaving, being removed, renaming, the description, archiving,
+  # pinning, going private and a group DM becoming a channel (ChannelEventMessages). A system line counts as no unread, mention or
   # notification, isn't searched, and takes no replies, reactions, pins,
   # saves or forwards. Not to be confused with the channel's kind (dm and so on).
   MESSAGE_KIND = "message".freeze
@@ -53,9 +53,10 @@ class Message < ApplicationRecord
   SYSTEM_REMOVE_KIND = "system_remove".freeze
   SYSTEM_PIN_KIND = "system_pin".freeze
   SYSTEM_PRIVATE_KIND = "system_private".freeze
+  SYSTEM_CONVERTED_KIND = "system_converted".freeze
   KINDS = [ MESSAGE_KIND, SYSTEM_JOIN_KIND, SYSTEM_LEAVE_KIND, SYSTEM_RENAME_KIND,
     SYSTEM_DESCRIPTION_KIND, SYSTEM_ARCHIVE_KIND, SYSTEM_UNARCHIVE_KIND, SYSTEM_REMOVE_KIND,
-    SYSTEM_PIN_KIND, SYSTEM_PRIVATE_KIND ].freeze
+    SYSTEM_PIN_KIND, SYSTEM_PRIVATE_KIND, SYSTEM_CONVERTED_KIND ].freeze
   validates :kind, inclusion: { in: KINDS }
 
   validate :content_presence_and_length

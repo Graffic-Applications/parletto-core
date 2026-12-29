@@ -242,6 +242,19 @@ describe("NotificationsProvider", () => {
       invalidate.mockRestore();
     });
 
+    it("channel_converted: the sidebar moves it from DMs to Channels and an open copy refetches (PCORE-842)", () => {
+      const invalidate = jest.spyOn(queryClient, "invalidateQueries");
+      mockUser = { id: 1 };
+      render();
+
+      receive({ type: "channel_converted", channel_id: 9, channel_name: "launch", channel_kind: "private_channel", organization_id: 1 });
+
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["channels"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["directMessages"] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ["channel", 9] });
+      invalidate.mockRestore();
+    });
+
     it("matches the sidebar's organization-scoped query keys", async () => {
       const client = new QueryClient();
       const fetchDMs = jest.fn().mockResolvedValue([]);

@@ -220,6 +220,15 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
             : current
         );
         notifySubscribers(data);
+      } else if (data.type === "channel_converted") {
+        // A group DM became a private channel (PCORE-842): the sidebar moves
+        // it from Direct messages to Channels, and an open copy refetches in
+        // place, as its URL is the same
+        queryClient.invalidateQueries({ queryKey: ["channels"] });
+        queryClient.invalidateQueries({ queryKey: ["directMessages"] });
+        queryClient.invalidateQueries({ queryKey: ["channel", data.channel_id] });
+        queryClient.invalidateQueries({ queryKey: ["topSearchPlaces"] });
+        notifySubscribers(data);
       } else if (data.type === "conversation_closed") {
         // A DM was closed, or reopened by a message or by opening it, in
         // this tab or another (PCORE-827): the sidebar's DM list follows
