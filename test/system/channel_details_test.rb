@@ -3,7 +3,7 @@ require "application_system_test_case"
 # The channel details (PCORE-725): the channel's name in the header opens
 # About, Members, Pinned and Files tabs, and everything done to the channel.
 # On a phone the header has only the name and Search, and the details fill
-# the screen; a computer's header has the Messages / Canvas tabs too.
+# the screen; a computer's header has the Messages / Docs tabs too.
 class ChannelDetailsSystemTest < ApplicationSystemTestCase
   IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 " \
               "(KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1".freeze
@@ -48,7 +48,7 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     assert_selector "button[data-testid='channel-topic']", exact_text: "Where the details live"
     assert_no_selector "button[data-channel-details] [data-testid='channel-topic']"
     assert_no_selector "button[data-channel-details]", text: "member"
-    # Messages / Canvas keep their own row under the header (PCORE-780 is a
+    # Messages / Docs keep their own row under the header (PCORE-780 is a
     # computer's only)
     tablist = find("[role='tablist'][aria-label='Channel views']")
     name = find("button[data-channel-details]")
@@ -148,7 +148,7 @@ class ChannelDetailsSystemTest < ApplicationSystemTestCase
     assert_no_selector "button[aria-label='Channel actions']"
     assert_no_selector "[data-testid='channel-star']"
     assert_no_selector "button[aria-label^='Pinned messages']"
-    # Messages / Canvas in the header row, on the same line as the name
+    # Messages / Docs in the header row, on the same line as the name
     tablist = find("[role='tablist'][aria-label='Channel views']")
     name = find("button[data-channel-details]")
     assert_operator (tablist.rect.y + tablist.rect.height / 2 - (name.rect.y + name.rect.height / 2)).abs, :<, 4

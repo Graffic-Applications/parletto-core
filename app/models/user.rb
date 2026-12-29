@@ -38,9 +38,10 @@ class User < ApplicationRecord
   has_many :mentions, dependent: :destroy
   has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
   has_many :created_channel_bookmarks, class_name: "ChannelBookmark", foreign_key: :created_by_id, dependent: :destroy
-  # Canvases and canvas revisions they saved keep their text
-  has_many :edited_channel_canvases, class_name: "ChannelCanvas", foreign_key: :last_edited_by_id, dependent: :nullify
-  has_many :channel_canvas_revisions, foreign_key: :editor_id, dependent: :nullify
+  # Documents they made or saved, and their revisions, keep their text
+  has_many :created_channel_documents, class_name: "ChannelDocument", foreign_key: :created_by_id, dependent: :nullify
+  has_many :edited_channel_documents, class_name: "ChannelDocument", foreign_key: :last_edited_by_id, dependent: :nullify
+  has_many :channel_document_revisions, foreign_key: :editor_id, dependent: :nullify
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy
@@ -112,6 +113,14 @@ class User < ApplicationRecord
   TIME_FORMATS = %w[12h 24h].freeze
   normalizes :time_format, with: ->(value) { value.strip.presence }
   validates :time_format, inclusion: { in: TIME_FORMATS, message: "must be 12-hour or 24-hour" }, allow_nil: true
+
+  # The skin tone every emoji picker and the quick reactions use, as
+  # emoji-picker-react names them: light to dark. Nil is the default yellow,
+  # which the API calls "neutral".
+  SKIN_TONE_NEUTRAL = "neutral".freeze
+  SKIN_TONES = %w[1f3fb 1f3fc 1f3fd 1f3fe 1f3ff].freeze
+  normalizes :skin_tone, with: ->(value) { value.strip.downcase.presence&.then { |v| v == SKIN_TONE_NEUTRAL ? nil : v } }
+  validates :skin_tone, inclusion: { in: SKIN_TONES, message: "is not a skin tone" }, allow_nil: true
 
   # Local time in the user popover: an IANA name, as the
   # browser's Intl reports it ("Europe/Berlin", "Asia/Calcutta"). Null until
@@ -367,6 +376,7 @@ class User < ApplicationRecord
         otp_last_used_at: nil,
         otp_recovery_code_digests: [],
         recent_emoji: [],
+        skin_tone: nil,
         deleted_at: Time.current
       )
     end

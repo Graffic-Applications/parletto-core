@@ -1,14 +1,11 @@
 import React, { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { History, Pencil } from "lucide-react";
+import { ArrowLeft, History, Pencil, Trash2 } from "lucide-react";
 import { ApiError } from "../../lib/api";
-import { channelCanvasService } from "../../lib/services/channelCanvas";
+import { channelDocumentsService } from "../../lib/services/channelDocuments";
 import { useNotificationSubscription } from "../../contexts/NotificationsContext";
-import {
-  isNotFoundError,
-  reportChannelNotFound,
-} from "../../lib/utils/channelAccess";
+import { isNotFoundError } from "../../lib/utils/channelAccess";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
 import { trixEditableHtml } from "../../lib/utils/trixEditableHtml";
@@ -26,20 +23,28 @@ import {
   unmarkSending,
 } from "../../lib/utils/trixAttachmentDelete";
 import type { TrixEditorElement } from "../../lib/types/trix";
-import type { ChannelCanvas } from "../../types";
+import type { ChannelDocument } from "../../types";
 import { TrixEditor } from "../editor";
-import { Button, LoadingSpinner } from "../ui";
+import { Button, ConfirmDialog, Input, LoadingSpinner } from "../ui";
 import { copyToClipboard } from "../../lib/utils/clipboard";
-import { ChannelCanvasHistoryDialog } from "./ChannelCanvasHistoryDialog";
+import { ChannelDocumentHistoryDialog } from "./ChannelDocumentHistoryDialog";
+import { channelDocumentsQueryKey } from "./queryKeys";
 
-export const channelCanvasQueryKey = (channelId: number) => [
-  "channelCanvas",
-  channelId,
-];
+export const channelDocumentQueryKey = (
+  channelId: number,
+  documentId: number
+) => ["channelDocument", channelId, documentId];
 
-interface ChannelCanvasPanelProps {
+const TITLE_MAX_LENGTH = 120;
+
+interface ChannelDocumentPanelProps {
   channelId: number;
+  documentId: number;
   organizationId: number;
+  // Back to the Docs list
+  onBack: () => void;
+  // Just made with New document: straight into editing it
+  startInEditor?: boolean;
   // Archived, or previewed by someone who hasn't joined: shown, not edited
   readOnly?: boolean;
   readOnlyNote?: string;
@@ -53,60 +58,86 @@ interface UnsavedEdit {
 }
 
 /**
- * The channel's Canvas tab: one shared document any member can edit, one
- * save at a time. A save names the version the edit started from; if
- * someone saved since, the server answers 409 and the user reloads the new
- * version, keeping their own text to copy. Other members' saves arrive as
- * canvas_update events with only the version, which offer a reload.
+ * One of the channel's documents, opened from the Docs tab: a title and a
+ * shared body any member can edit, one save at a time. A save names the
+ * version the edit started from; if someone saved since, the server answers
+ * 409 and the user reloads the new version, keeping their own text to copy.
+ * Other members' saves arrive as document_update events with only the
+ * version, which offer a reload.
  */
-export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
+export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
   channelId,
+  documentId,
   organizationId,
+  onBack,
+  startInEditor = false,
   readOnly = false,
   readOnlyNote,
 }) => {
   const queryClient = useQueryClient();
-  const queryKey = channelCanvasQueryKey(channelId);
+  const queryKey = channelDocumentQueryKey(channelId, documentId);
   const formRef = useRef<HTMLFormElement | null>(null);
   const editButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const {
-    data: canvas,
+    data: document,
     isLoading,
     isError,
+    error,
     refetch,
   } = useQuery({
     queryKey,
-    queryFn: async () => (await channelCanvasService.get(channelId)).canvas,
-    enabled: !!channelId,
+    queryFn: async () =>
+      (await channelDocumentsService.get(channelId, documentId)).document,
+    enabled: !!channelId && !!documentId,
     retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 1,
   });
 
-  // The version being edited, null while just reading
-  const [editingVersion, setEditingVersion] = useState<number | null>(null);
+  // The version being edited, null while just reading. A new document opens
+  // in the editor at version 1, the one it was made at.
+  const [editingVersion, setEditingVersion] = useState<number | null>(
+    startInEditor && !readOnly ? 1 : null
+  );
+  // The title field's text while editing; a new one's from the answer that
+  // made it, which ChannelDocsPanel puts in the cache
+  const [title, setTitle] = useState<string | null>(() =>
+    startInEditor
+      ? (queryClient.getQueryData<ChannelDocument>(queryKey)?.title ?? null)
+      : null
+  );
   const [saving, setSaving] = useState(false);
   // The newer version someone saved, from the server's 409
   const [conflict, setConflict] = useState<{
-    latest: ChannelCanvas;
+    latest: ChannelDocument;
     mine: UnsavedEdit;
   } | null>(null);
   const [unsaved, setUnsaved] = useState<UnsavedEdit | null>(null);
   // The newest version announced over the cable
   const [announcedVersion, setAnnouncedVersion] = useState(0);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  // Someone else deleted it while it was open
+  const [deletedElsewhere, setDeletedElsewhere] = useState(false);
 
   useNotificationSubscription((data) => {
     if (
-      data.type === "canvas_update" &&
-      data.channel_id === channelId &&
-      typeof data.version === "number"
+      data.type !== "document_update" ||
+      data.channel_id !== channelId ||
+      data.document_id !== documentId
     )
+      return;
+    if (data.deleted === true) setDeletedElsewhere(true);
+    else if (typeof data.version === "number")
       setAnnouncedVersion((current) => Math.max(current, data.version as number));
   });
 
   const editing = editingVersion !== null;
-  const shownVersion = editing ? editingVersion : (canvas?.version ?? 0);
-  const newerVersionSaved = !conflict && announcedVersion > shownVersion;
+  const shownVersion = editing ? editingVersion : (document?.version ?? 0);
+  const newerVersionSaved =
+    !conflict && !deletedElsewhere && announcedVersion > shownVersion;
+  // The title field starts from the document's, once it has loaded
+  const titleText = title ?? document?.title ?? "";
 
   const reload = async () => {
     await refetch();
@@ -117,11 +148,13 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
     const { data: latest } = await refetch();
     if (!latest) return;
     setUnsaved(null);
+    setTitle(latest.title);
     setEditingVersion(latest.version);
   };
 
   const stopEditing = () => {
     setEditingVersion(null);
+    setTitle(null);
     setConflict(null);
     // Back on the button that opened the editor
     requestAnimationFrame(() => editButtonRef.current?.focus());
@@ -149,19 +182,25 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
 
     markSending(editorElement);
     try {
-      const response = await channelCanvasService.save(
+      const response = await channelDocumentsService.save(
         channelId,
-        trimmedHtml,
+        documentId,
+        // An emptied title keeps the one it had
+        { title: titleText.trim() || document?.title || "Untitled", body: trimmedHtml },
         editingVersion
       );
-      queryClient.setQueryData(queryKey, response.canvas);
-      toast.success("Canvas saved");
+      queryClient.setQueryData(queryKey, response.document);
+      queryClient.invalidateQueries({
+        queryKey: channelDocumentsQueryKey(channelId),
+      });
+      toast.success("Document saved");
       stopEditing();
     } catch (error) {
       unmarkSending(editorElement);
       if (error instanceof ApiError && error.status === 409) {
-        const latest = (error.data as { canvas?: ChannelCanvas } | undefined)
-          ?.canvas;
+        const latest = (
+          error.data as { document?: ChannelDocument } | undefined
+        )?.document;
         if (latest) {
           // Trix's own text keeps the line breaks
           const text = editorElement
@@ -171,9 +210,7 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
           return;
         }
       }
-      if (!reportChannelNotFound(error, channelId)) {
-        toast.error(extractErrorMessage(error, "Couldn't save the canvas"));
-      }
+      toast.error(extractErrorMessage(error, "Couldn't save the document"));
     } finally {
       setSaving(false);
     }
@@ -187,59 +224,127 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
     stopEditing();
   };
 
+  const remove = async () => {
+    setDeleting(true);
+    try {
+      await channelDocumentsService.delete(channelId, documentId);
+      queryClient.invalidateQueries({
+        queryKey: channelDocumentsQueryKey(channelId),
+      });
+      toast.success("Document deleted");
+      setConfirmingDelete(false);
+      onBack();
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Couldn't delete the document"));
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   if (isLoading) {
-    return <LoadingSpinner text="Loading canvas..." />;
+    return <LoadingSpinner text="Loading document..." />;
   }
 
-  if (isError || !canvas) {
+  if (isError || !document) {
+    const gone = isNotFoundError(error);
     return (
       <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
-        <p className="text-sm text-gray-600">Couldn't load the canvas.</p>
-        <Button variant="outline" size="sm" onClick={() => refetch()}>
-          Try again
-        </Button>
+        <p className="text-sm text-gray-600">
+          {gone ? "This document was deleted." : "Couldn't load the document."}
+        </p>
+        <div className="flex gap-2">
+          {!gone && (
+            <Button variant="outline" size="sm" onClick={() => refetch()}>
+              Try again
+            </Button>
+          )}
+          <Button variant="outline" size="sm" onClick={onBack}>
+            All docs
+          </Button>
+        </div>
       </div>
     );
   }
 
-  const isEmpty = canvas.version === 0;
-  const lastEdited =
-    canvas.updated_at &&
-    `Last edited by ${canvas.last_edited_by?.name ?? "a former member"}, ${formatRelativeTime(canvas.updated_at)}`;
+  const isEmpty = !document.body;
+  const lastEdited = `Last edited by ${document.last_edited_by?.name ?? "a former member"}, ${formatRelativeTime(document.updated_at)}`;
 
   return (
     <section
-      aria-label="Canvas"
-      data-testid="channel-canvas"
+      aria-label={document.title}
+      data-testid="channel-document"
       className="flex-1 min-h-0 overflow-y-auto"
     >
       <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-gray-500" data-testid="canvas-last-edited">
-            {lastEdited ? (
-              <time
-                dateTime={canvas.updated_at ?? undefined}
-                title={formatFullDateTime(canvas.updated_at!)}
+        {!editing && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="self-start -ml-2"
+            onClick={onBack}
+          >
+            <ArrowLeft className="w-4 h-4 mr-1" aria-hidden />
+            All docs
+          </Button>
+        )}
+        {editing ? (
+          <div>
+            <label htmlFor={`document-title-${documentId}`} className="sr-only">
+              Title
+            </label>
+            <Input
+              id={`document-title-${documentId}`}
+              value={titleText}
+              maxLength={TITLE_MAX_LENGTH}
+              placeholder="Title"
+              autoFocus={startInEditor}
+              onFocus={(event) => startInEditor && event.target.select()}
+              onChange={(event) => setTitle(event.target.value)}
+              className="text-lg md:text-lg font-semibold"
+            />
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            {/* A phone has the buttons on a row of their own under it */}
+            <div className="min-w-0 flex-1 basis-full md:basis-0">
+              <h2
+                className="text-lg font-semibold text-gray-900 break-words"
+                data-testid="document-title"
               >
-                {lastEdited}
-              </time>
-            ) : (
-              "No one has written in this canvas yet"
-            )}
-          </p>
-          {!editing && (
-            <div className="flex items-center gap-2">
-              {!isEmpty && (
+                {document.title}
+              </h2>
+              <p
+                className="text-sm text-gray-500"
+                data-testid="document-last-edited"
+              >
+                <time
+                  dateTime={document.updated_at}
+                  title={formatFullDateTime(document.updated_at)}
+                >
+                  {lastEdited}
+                </time>
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setHistoryOpen(true)}
+              >
+                <History className="w-4 h-4 mr-1" aria-hidden />
+                History
+              </Button>
+              {!readOnly && document.can_delete && (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setHistoryOpen(true)}
+                  onClick={() => setConfirmingDelete(true)}
                 >
-                  <History className="w-4 h-4 mr-1" aria-hidden />
-                  History
+                  <Trash2 className="w-4 h-4 mr-1" aria-hidden />
+                  Delete
                 </Button>
               )}
-              {!readOnly && (
+              {!readOnly && !deletedElsewhere && (
                 <Button
                   ref={editButtonRef}
                   variant="outline"
@@ -247,12 +352,23 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
                   onClick={startEditing}
                 >
                   <Pencil className="w-4 h-4 mr-1" aria-hidden />
-                  Edit canvas
+                  Edit
                 </Button>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {deletedElsewhere && (
+          <div
+            role="alert"
+            data-testid="document-deleted"
+            className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
+          >
+            Someone deleted this document.
+            {editing && " Your text stays here to copy, but it can't be saved."}
+          </div>
+        )}
 
         {readOnly && readOnlyNote && (
           <p role="status" className="text-sm text-gray-600">
@@ -263,13 +379,13 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
         {newerVersionSaved && (
           <div
             role="status"
-            data-testid="canvas-update-hint"
+            data-testid="document-update-hint"
             className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900"
           >
             <span>
               {editing
                 ? "Someone else saved a newer version. Saving yours will ask you to reload."
-                : "Someone saved a newer version of this canvas."}
+                : "Someone saved a newer version of this document."}
             </span>
             {!editing && (
               <Button variant="outline" size="sm" onClick={reload}>
@@ -282,12 +398,12 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
         {conflict && (
           <div
             role="alert"
-            data-testid="canvas-conflict"
+            data-testid="document-conflict"
             className="flex flex-col gap-2 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
           >
             <span>
               {conflict.latest.last_edited_by?.name ?? "Someone"} saved this
-              canvas while you were editing, so yours wasn't saved. Reload to
+              document while you were editing, so yours wasn't saved. Reload to
               see their version; your text stays here to copy.
             </span>
             <div className="flex flex-wrap gap-2">
@@ -301,17 +417,17 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
 
         {unsaved && !editing && (
           <div
-            data-testid="canvas-unsaved-copy"
+            data-testid="document-unsaved-copy"
             className="flex flex-col gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2"
           >
             <label
-              htmlFor={`canvas-unsaved-${channelId}`}
+              htmlFor={`document-unsaved-${documentId}`}
               className="text-sm font-medium text-gray-700"
             >
               Your unsaved text
             </label>
             <textarea
-              id={`canvas-unsaved-${channelId}`}
+              id={`document-unsaved-${documentId}`}
               readOnly
               value={unsaved.text}
               rows={Math.min(8, Math.max(3, unsaved.text.split("\n").length))}
@@ -336,13 +452,14 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
             }}
           >
             <TrixEditor
-              inputId={`channel_canvas_${channelId}`}
+              inputId={`channel_document_${documentId}`}
               // The name buildTrimmedSubmission reads the HTML from
               inputName="message[content]"
               placeholder="Write notes, plans or links for this channel…"
-              ariaLabel="Canvas"
-              initialContent={trixEditableHtml(canvas.body)}
-              autoFocus
+              ariaLabel="Document"
+              initialContent={trixEditableHtml(document.body ?? "")}
+              // A new document's title takes the focus first
+              autoFocus={!startInEditor}
               uploadUrl={`/organizations/${organizationId}/files`}
               deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
               showSendButton={false}
@@ -358,7 +475,11 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
               >
                 Cancel
               </Button>
-              <Button type="submit" size="sm" disabled={saving || !!conflict}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={saving || !!conflict || deletedElsewhere}
+              >
                 {saving ? "Saving..." : "Save"}
               </Button>
             </div>
@@ -366,22 +487,33 @@ export const ChannelCanvasPanel: React.FC<ChannelCanvasPanelProps> = ({
         ) : isEmpty ? (
           <div className="rounded-md border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-600">
             {readOnly
-              ? "This channel has no canvas."
-              : "Keep notes, plans and links for everyone in this channel here."}
+              ? "This document is empty."
+              : "Nothing here yet. Edit it to write notes, plans or links for the channel."}
           </div>
         ) : (
           <div
-            data-testid="canvas-body"
+            data-testid="document-body"
             className="prose prose-sm max-w-none"
-            dangerouslySetInnerHTML={{ __html: canvas.body }}
+            dangerouslySetInnerHTML={{ __html: document.body ?? "" }}
           />
         )}
       </div>
 
-      <ChannelCanvasHistoryDialog
+      <ChannelDocumentHistoryDialog
         channelId={channelId}
+        documentId={documentId}
         isOpen={historyOpen}
         onClose={() => setHistoryOpen(false)}
+      />
+      <ConfirmDialog
+        isOpen={confirmingDelete}
+        onClose={() => setConfirmingDelete(false)}
+        variant="danger"
+        title="Delete this document?"
+        description={`"${document.title}" and its history will be deleted for everyone in the channel.`}
+        confirmText="Delete"
+        onConfirm={remove}
+        isLoading={deleting}
       />
     </section>
   );

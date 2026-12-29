@@ -1,13 +1,15 @@
 import React, { useRef } from "react";
 import { FileText, MessageSquare } from "lucide-react";
 
-export type ChannelView = "messages" | "canvas";
+export type ChannelView = "messages" | "docs";
 
-export const CANVAS_TAB_PARAM = "tab";
+export const CHANNEL_VIEW_PARAM = "tab";
+// The open document under the Docs tab (?tab=docs&doc=<id>)
+export const DOCUMENT_PARAM = "doc";
 
 const TABS: { view: ChannelView; label: string; Icon: typeof FileText }[] = [
   { view: "messages", label: "Messages", Icon: MessageSquare },
-  { view: "canvas", label: "Canvas", Icon: FileText },
+  { view: "docs", label: "Docs", Icon: FileText },
 ];
 
 export const channelViewPanelId = (view: ChannelView) =>
@@ -24,7 +26,7 @@ interface ChannelViewTabsProps {
 }
 
 /**
- * Messages | Canvas. Tabs in the WAI-ARIA way: one tab stop, the arrow
+ * Messages | Docs. Tabs in the WAI-ARIA way: one tab stop, the arrow
  * keys, Home and End move between them.
  */
 export const ChannelViewTabs: React.FC<ChannelViewTabsProps> = ({

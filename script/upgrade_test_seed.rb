@@ -156,6 +156,14 @@ if defined?(ChannelBookmark) && has_table.call("channel_bookmarks")
   ChannelBookmark.create!(channel: town_square, created_by: olive, title: "Upgrade notes", url: "https://example.com/upgrade")
   features << "bookmarks"
 end
+# The town square's canvas, two saves: after v0.1.35 (v0.1.36, PCORE-849) it is the
+# channel's first document, titled "Canvas"
+canvas = nil
+if defined?(ChannelCanvas) && has_table.call("channel_canvases")
+  ChannelCanvas.save_edit!(channel: town_square, user: olive, body: "<div>Upgrade runbook</div>", base_version: 0)
+  canvas = ChannelCanvas.save_edit!(channel: town_square, user: alice, body: "<div>Upgrade runbook, <strong>step 2</strong></div>", base_version: 1)
+  features << "canvas"
+end
 saved = nil
 if defined?(SavedMessage) && has_table.call("saved_messages")
   saved = SavedMessage.create!(user: alice, message: root)
@@ -214,6 +222,8 @@ manifest = {
       thread_root_id: record.try(:thread_root_id), also_in_channel: record.try(:also_in_channel) || false }
   end,
   saved_message: saved && { id: saved.id, user_id: saved.user_id, message_id: saved.message_id },
+  canvas: canvas && { id: canvas.id, channel_id: canvas.channel_id, version: canvas.lock_version,
+                      revision_ids: canvas.revisions.order(:version).pluck(:id), last_edited_by_id: canvas.last_edited_by_id },
   migrations: connection.select_values("SELECT version FROM schema_migrations").map(&:to_s).sort,
   counts: counts
 }

@@ -1,5 +1,6 @@
 import type { ThemePreference } from '../utils/theme';
 import type { TimeFormatPreference } from '../utils/timeFormat';
+import type { SkinTone } from '../utils/skinTone';
 import api from '../api';
 import { announceRecentEmoji } from '../utils/recentEmoji';
 import type { NotificationScheduleHours } from '../utils/notificationSchedule';
@@ -38,6 +39,8 @@ export interface User {
   notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
+  // The skin tone emoji are picked and reacted in: a tone code or "neutral"
+  skin_tone?: SkinTone;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -61,6 +64,7 @@ export const usersService = {
   theme?: ThemePreference;
   // 12-hour or 24-hour times; null is Auto (the device's locale)
   time_format?: TimeFormatPreference | null;
+  skin_tone?: SkinTone;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears

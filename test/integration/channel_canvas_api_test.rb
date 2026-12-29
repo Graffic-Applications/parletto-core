@@ -1,9 +1,9 @@
 require "test_helper"
 
-# The Canvas tab. GET/PUT /api/v1/channels/:id/canvas and
-# GET /api/v1/channels/:id/canvas/revisions(/:revision_id): readable by anyone
-# who can see the channel, saved by its members against the version the edit
-# started from. Archived channels are read-only.
+# The legacy canvas API, now the channel's first document. GET/PUT
+# /api/v1/channels/:id/canvas and GET /api/v1/channels/:id/canvas/revisions(/:revision_id):
+# readable by anyone who can see the channel, saved by its members against the
+# version the edit started from. Archived channels are read-only.
 class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
   def setup
     @created_objects = []
@@ -56,9 +56,10 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 1, @user ], [ revision.version, revision.editor ]
     assert_includes revision.body.to_s, "<strong>restart</strong>"
 
-    updates = broadcasts.select { |b| b[:payload][:type] == "canvas_update" }
+    updates = broadcasts.select { |b| b[:payload][:type] == "document_update" }
     assert_equal [ @user.id, @other.id, @outsider.id ].sort, updates.map { |b| b[:user].id }.sort
-    assert_equal({ type: "canvas_update", channel_id: @channel.id, version: 1 }, updates.first[:payload])
+    assert_equal({ type: "document_update", channel_id: @channel.id, document_id: canvas.id, version: 1 }, updates.first[:payload])
+    assert_equal "Canvas", canvas.title
   end
 
   test "another member edits on top of the latest version" do
@@ -88,7 +89,7 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a first save from version 0 after someone else created the canvas is a 409" do
-    ChannelCanvas.save_edit!(channel: @channel, user: @other, body: "<div>Theirs</div>", base_version: 0)
+    ChannelDocument.save_canvas_edit!(channel: @channel, user: @other, body: "<div>Theirs</div>", base_version: 0)
 
     save("<div>Mine</div>", version: 0)
 
@@ -110,7 +111,7 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_nil @channel.reload.canvas
-    assert_equal 0, ChannelCanvasRevision.count
+    assert_equal 0, ChannelDocumentRevision.count
   end
 
   test "script in the body is stripped when it is read back" do
@@ -162,7 +163,7 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
     OrganizationMembership.create!(user: @user, organization: elsewhere, role: "member")
     channel = Channel.create!(name: "canvas-elsewhere", organization: elsewhere, created_by: @user)
     ChannelMembership.create!(user: @user, channel: channel)
-    ChannelCanvas.save_edit!(channel: channel, user: @user, body: "<div>Elsewhere</div>", base_version: 0)
+    ChannelDocument.save_canvas_edit!(channel: channel, user: @user, body: "<div>Elsewhere</div>", base_version: 0)
 
     get path(channel), as: :json
     assert_response :not_found
@@ -194,7 +195,7 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
   end
 
   test "the history lists revisions newest first, a page at a time, and shows one" do
-    (ChannelCanvasRevision::PAGE_SIZE + 2).times do |i|
+    (ChannelDocumentRevision::PAGE_SIZE + 2).times do |i|
       save("<div>Version #{i + 1}</div>", version: i)
     end
 
@@ -220,7 +221,7 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
   test "a revision of another channel's canvas is not found through this one" do
     other_channel = create_channel("canvas-api-elsewhere")
     ChannelMembership.create!(user: @user, channel: other_channel)
-    canvas = ChannelCanvas.save_edit!(channel: other_channel, user: @user, body: "<div>Other</div>", base_version: 0)
+    canvas = ChannelDocument.save_canvas_edit!(channel: other_channel, user: @user, body: "<div>Other</div>", base_version: 0)
     save("<div>Here</div>", version: 0)
 
     get "#{path}/revisions/#{canvas.revisions.sole.id}", as: :json
@@ -233,5 +234,22 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal({ "success" => true, "revisions" => [], "has_more" => false }, response.parsed_body)
+  end
+
+  test "it is the channel's first document, whatever documents were made after it" do
+    first = ChannelDocument.create_for!(channel: @channel, user: @other, title: "Runbook", body: "<div>First doc</div>")
+    ChannelDocument.create_for!(channel: @channel, user: @user, title: "Later", body: "<div>Later doc</div>")
+
+    get path, as: :json
+    assert_includes response.parsed_body.dig("canvas", "body"), "First doc"
+
+    save("<div>Edited through the canvas</div>", version: 1)
+    assert_response :success
+    assert_equal 2, first.reload.lock_version
+    assert_includes first.body.to_s, "Edited through the canvas"
+    assert_equal 2, @channel.documents.count
+
+    get "#{path}/revisions", as: :json
+    assert_equal [ 2, 1 ], response.parsed_body["revisions"].map { |r| r["version"] }
   end
 end

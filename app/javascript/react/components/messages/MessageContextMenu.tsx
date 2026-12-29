@@ -37,6 +37,7 @@ import { EditHistoryDialog } from "../dialogs/EditHistoryDialog";
 import { ForwardMessageDialog } from "../dialogs/ForwardMessageDialog";
 import { ReportDialog } from "../dialogs/ReportDialog";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useSkinTonePicker } from "../../lib/hooks/useSkinTone";
 import {
   pickedEmoji,
   useCustomEmojiPicker,
@@ -97,6 +98,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   // The organization's own emoji, in a "Custom" group
   const customEmojiPicker = useCustomEmojiPicker();
+  // Starts on the user's skin tone; a change is saved for every picker
+  const skinTonePicker = useSkinTonePicker();
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const addReactionRef = useRef<HTMLButtonElement>(null);
@@ -468,7 +471,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                   onEmojiClick={handleEmojiClick}
                   {...customEmojiPicker}
                   autoFocusSearch={false}
-                  skinTonesDisabled
+                  {...skinTonePicker}
                   previewConfig={{ showPreview: false }}
                   width={pickerPlacement.width}
                   height={pickerPlacement.height}
