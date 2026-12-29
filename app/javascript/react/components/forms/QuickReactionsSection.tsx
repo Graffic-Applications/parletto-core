@@ -173,7 +173,7 @@ export const QuickReactionsSection: React.FC = () => {
         <div ref={pickerRef} className="relative mt-4">
           <ol
             aria-label="My quick reactions"
-            className="flex flex-wrap gap-2"
+            className="flex flex-wrap gap-3"
           >
             {Array.from({ length: QUICK_REACTION_SLOTS }, (_, slot) => {
               const emoji = chosen[slot];
@@ -210,7 +210,7 @@ export const QuickReactionsSection: React.FC = () => {
                       onClick={() => remove(slot)}
                       aria-label={`Remove quick reaction ${position}`}
                       title="Remove"
-                      className="absolute -top-1.5 -right-1.5 h-5 w-5 flex items-center justify-center rounded-full bg-gray-600 text-white text-xs leading-none hover:bg-gray-800"
+                      className="absolute -top-1.5 -right-1.5 h-5 w-5 flex items-center justify-center rounded-full bg-gray-600 text-white text-xs leading-none hover:bg-gray-800 after:absolute after:-inset-2"
                     >
                       <span aria-hidden="true">×</span>
                     </button>
