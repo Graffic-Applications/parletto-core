@@ -52,6 +52,13 @@ module ChannelEventMessages
       text: "#{user.name} made this channel private")
   end
 
+  # After "Convert to a private channel" on a group DM: the channel's
+  # first line, seen by everyone who was in the conversation
+  def converted(user:, channel:)
+    JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_CONVERTED_KIND,
+      text: "#{user.name} converted this group message to ##{channel.name}")
+  end
+
   def unarchived(user:, channel:)
     JoinMessages.post_line(user: user, channel: channel, kind: Message::SYSTEM_UNARCHIVE_KIND,
       text: "#{user.name} unarchived this channel")

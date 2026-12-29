@@ -10,13 +10,13 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :close, :members, :remove_member, :visit, :mark_read ]
-      before_action :require_channel_membership, only: [ :update, :close, :members, :visit, :mark_read ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :close, :convert_to_channel, :members, :remove_member, :visit, :mark_read ]
+      before_action :require_channel_membership, only: [ :update, :close, :convert_to_channel, :members, :visit, :mark_read ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
       # Guests are added to channels; they don't make them
-      before_action :forbid_guests, only: [ :create ]
+      before_action :forbid_guests, only: [ :create, :convert_to_channel ]
 
       def index
         member_channel_ids = current_user.channel_memberships.select(:channel_id)
@@ -222,6 +222,9 @@ module Api
                  can_set_join_leave_messages: member && @channel.join_leave_messages_editable_by?(current_user),
                  # "Change to a private channel"
                  can_make_private: member && @channel.make_private_error.nil? && @channel.privacy_editable_by?(current_user),
+                 # A group DM's "Convert to a private channel"
+                 can_convert_to_channel: member && @channel.dm? && !current_user_guest? &&
+                   @channel.convert_to_channel_error.nil?,
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
                  general: @channel.general?,
@@ -513,6 +516,42 @@ module Api
 
         current_user.channel_memberships.find_by!(channel: @channel).close!
         render json: { success: true, closed: true }
+      end
+
+      # "Convert to a private channel" on a group DM, as in Slack (PCORE-842):
+      # the conversation becomes a private channel with its name, its
+      # creator the converter, and everyone and everything in it kept. Its
+      # id stays, so links to it and its threads keep working. People who
+      # aren't guests only (a bot can't reach it, a guest can't create
+      # channels); 422 with the reason for a 1:1, self or bot DM, an archived
+      # one, a channel, or a name that is refused.
+      def convert_to_channel
+        if (error = @channel.convert_to_channel_error)
+          return render json: { errors: [ error ] }, status: :unprocessable_entity
+        end
+
+        description = params.key?(:description) ? params[:description].to_s : nil
+        unless @channel.convert_to_private_channel!(user: current_user, name: params[:name].to_s, description: description)
+          return render json: { errors: @channel.errors.full_messages }, status: :unprocessable_entity
+        end
+
+        AuditEvent.record!(organization: current_organization, actor: current_user, action: "channel_converted",
+          target: @channel, metadata: { name: @channel.name, private: true })
+        ChannelEventMessages.converted(user: current_user, channel: @channel)
+        # Each member's sidebar moves it from Direct messages to Channels,
+        # and an open copy refetches in place: its URL is the same
+        @channel.broadcast_to_recipients({
+          type: "channel_converted",
+          channel_id: @channel.id,
+          channel_name: @channel.name,
+          channel_kind: @channel.kind,
+          organization_id: @channel.organization_id,
+          converted_by: current_user.name
+        })
+        # A DM's unread counted as a mention; a channel's doesn't
+        @channel.broadcast_unread_counts
+
+        render json: { success: true, channel: channel_json(@channel), redirect_url: channel_path(@channel) }
       end
 
       # "Mark as read" on a notification of the Android app (PCORE-693): the

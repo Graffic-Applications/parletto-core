@@ -120,6 +120,7 @@ describe("describeAuditEvent", () => {
     [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { join_leave_messages_enabled: [true, false] } } }, "hid join and leave messages in #news"],
     [{ action: "channel_updated", metadata: { name: "news", private: false, changes: { join_leave_messages_enabled: [false, true] } } }, "showed join and leave messages in #news"],
     [{ action: "channel_updated", metadata: { name: "news", private: true, changes: { kind: ["public_channel", "private_channel"] } } }, "made #news private"],
+    [{ action: "channel_converted", metadata: { name: "launch", private: true } }, "converted a group message to 🔒launch"],
   ])("%o reads as %s", (overrides, text) => {
     expect(describeAuditEvent(event(1, overrides))).toBe(text);
   });

@@ -79,6 +79,9 @@ interface ChannelDetailsDialogProps {
   // "Change to a private channel": owners, public channels only. Opens
   // the confirm dialog.
   onMakePrivate?: () => void;
+  // A group DM's "Convert to a private channel": anyone in it but a guest,
+  // three or more people. Opens the name dialog.
+  onConvertToChannel?: () => void;
   onLeave?: () => void;
   // A DM's "Close conversation": off the sidebar until a message comes
   onCloseConversation?: () => void;
@@ -302,6 +305,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onToggleOnlyOwnersCanPost,
   onToggleJoinLeaveMessages,
   onMakePrivate,
+  onConvertToChannel,
   onLeave,
   onCloseConversation,
   onDelete,
@@ -512,6 +516,12 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
           <button type="button" onClick={closeThen(onMakePrivate)} className={actionClass}>
             <Lock className="w-4 h-4" aria-hidden="true" />
             Change to a private channel
+          </button>
+        )}
+        {isDM && onConvertToChannel && (
+          <button type="button" onClick={closeThen(onConvertToChannel)} className={actionClass}>
+            <Lock className="w-4 h-4" aria-hidden="true" />
+            Convert to a private channel
           </button>
         )}
       </div>

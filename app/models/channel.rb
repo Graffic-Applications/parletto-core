@@ -316,6 +316,38 @@ class Channel < ApplicationRecord
     end
   end
 
+  # The fewest people a group DM needs to become a channel, as in Slack
+  CONVERT_MIN_MEMBERS = 3
+
+  # Why the conversation can't be converted to a private channel, or nil if
+  # it can (PCORE-842): only an active group DM of people, three or more,
+  # that isn't a note to self
+  def convert_to_channel_error
+    if !dm? then "Only a group message can be converted to a channel"
+    elsif self_dm? then "A note to yourself can't be converted to a channel"
+    elsif archived? then "An archived conversation can't be converted to a channel"
+    elsif users.exists?(bot: true) then "A conversation with a bot can't be converted to a channel"
+    elsif channel_memberships.count < CONVERT_MIN_MEMBERS then "Convert a group message with at least three people"
+    end
+  end
+
+  # "Convert to a private channel" on a group DM (PCORE-842): the same
+  # record, so its links, messages, threads, files, pins and reactions stay,
+  # becomes a private channel named +name+ with +user+ as its creator. Every
+  # member keeps their read point, unread count and notification level, and
+  # a member who closed the DM (PCORE-827) sees the channel too. False,
+  # with errors, when the name is refused.
+  def convert_to_private_channel!(user:, name:, description: nil)
+    transaction do
+      assign_attributes(kind: :private_channel, name: name, created_by: user)
+      self.description = description unless description.nil?
+      raise ActiveRecord::Rollback unless save
+
+      channel_memberships.where.not(closed_at: nil).update_all(closed_at: nil)
+      true
+    end || false
+  end
+
   # A bot's DM once the bot is revoked: archived, so nobody posts
   # in it any more. Any other archived channel takes no new messages either,
   # but it can be unarchived. A DM with Parletto (system_dm?) is read-only

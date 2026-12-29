@@ -8,6 +8,7 @@ import {
   CheckCheck,
   FolderInput,
   FolderMinus,
+  Lock,
   LogOut,
   Star,
   StarOff,
@@ -25,6 +26,7 @@ import {
   LeaveChannelDialog,
   leaveNeedsConfirmation,
 } from "../dialogs/LeaveChannelDialog";
+import { ConvertToChannelDialog } from "../dialogs/ConvertToChannelDialog";
 import {
   NOTIFICATION_LEVEL_OPTIONS,
   NOTIFICATION_SHEET_LEVELS,
@@ -52,6 +54,8 @@ interface ChannelActionsSheetProps {
   onLeft: (channel: Channel) => void;
   /** "Close conversation" on a DM: off the sidebar until a message comes */
   onCloseConversation: (channel: Channel) => void;
+  /** After a group DM became a private channel, e.g. open it */
+  onConverted: (channel: Channel) => void;
 }
 
 /**
@@ -59,7 +63,8 @@ interface ChannelActionsSheetProps {
  * Mark as read, Star, Mute, Notifications (All / Mentions / Nothing), the
  * user's sections and Leave channel (Close conversation on a DM), under the
  * conversation's name. Leaving a private channel asks first, after the sheet
- * has closed, as Slack does. The same
+ * has closed, as Slack does; so does a group DM's "Convert to a private
+ * channel", for its name. The same
  * actions as the row's menu and the channel details, through the same
  * services, so the sidebar updates as it does from there.
  */
@@ -74,6 +79,7 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
   onRemoveFromSection,
   onLeft,
   onCloseConversation,
+  onConverted,
 }) => {
   const isOpen = channel !== null;
   // The channel shown, kept while the sheet slides away
@@ -85,6 +91,11 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
   // The private channel "Leave #name?" asks about, kept after the sheet is gone
   const [confirmingLeave, setConfirmingLeave] = useState<Channel | null>(null);
   const leaving = confirmingLeave ?? shown;
+  // The group DM being converted and its people, kept after the sheet is gone
+  const [converting, setConverting] = useState<{
+    id: number;
+    members: Array<{ id: number; name: string }>;
+  } | null>(null);
   const channelId = shown?.id ?? 0;
 
   // The sidebar's list has no notification level: the channel's own JSON
@@ -146,7 +157,26 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     />
   );
 
-  if (!shown) return leaveDialog;
+  const convertDialog = converting && (
+    <ConvertToChannelDialog
+      isOpen
+      onClose={() => setConverting(null)}
+      channelId={converting.id}
+      members={converting.members}
+      onConverted={(converted) => {
+        setConverting(null);
+        onConverted(converted);
+      }}
+    />
+  );
+
+  if (!shown)
+    return (
+      <>
+        {leaveDialog}
+        {convertDialog}
+      </>
+    );
 
   const slidIn = isAnimating && isOpen;
   const isDM = shown.kind === "direct_message";
@@ -185,6 +215,18 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     // As in the channel details: a private channel asks first, a public one
     // doesn't. A DM is closed instead: it leaves the sidebar until a message
     // arrives in it.
+    // A group DM of three or more people, for anyone in it but a guest
+    ...(isDM && data?.channel.can_convert_to_channel
+      ? [
+          {
+            icon: Lock,
+            label: "Convert to a private channel",
+            onClick: act(() =>
+              setConverting({ id: shown.id, members: data.channel.members ?? [] })
+            ),
+          },
+        ]
+      : []),
     isDM
       ? { icon: XCircle, label: "Close conversation", onClick: act(() => onCloseConversation(shown)) }
       : {
@@ -306,6 +348,7 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
     <>
       {sheet}
       {leaveDialog}
+      {convertDialog}
     </>
   );
 };
