@@ -207,6 +207,9 @@ export interface Message {
   // The viewer's thread bell on a root message: null when they
   // aren't in the thread, which the server counts as muted
   thread_participation_muted?: boolean | null;
+  // Root messages, for people: whether the viewer follows the thread (wrote
+  // in it, is mentioned in it or followed it by hand), PCORE-858
+  following?: boolean;
   edited?: boolean;
   deleted?: boolean;
   deleted_at?: string;
