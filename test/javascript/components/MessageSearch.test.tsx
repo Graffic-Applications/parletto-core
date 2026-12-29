@@ -777,3 +777,213 @@ describe("MessageSearchOverlay", () => {
     expect(input().value).toBe("in:#general ");
   });
 });
+
+// Slack's search start screen (PCORE-845): with an empty box, the searches
+// run before in this organization, and shortcut chips for common filters
+describe("MessageSearch start screen", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  const render = async (organizationId = 7) => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[`/organizations/${organizationId}`]}>
+            <MessageSearch key={organizationId} organizationId={organizationId} />
+            <Routes>
+              <Route path="*" element={<CurrentPath />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>
+      );
+    });
+  };
+
+  const input = () => container.querySelector<HTMLInputElement>('input[aria-label="Search people, channels and messages"]')!;
+  const recentList = () => container.querySelector('[aria-label="Recent searches"]');
+  const recents = () =>
+    Array.from(recentList()?.querySelectorAll("li") ?? []).map((row) => row.textContent);
+  const recentButton = (text: string) =>
+    Array.from(recentList()!.querySelectorAll<HTMLButtonElement>("button[data-search-option]")).find(
+      (button) => button.textContent === text
+    )!;
+  const shortcuts = () => container.querySelector('[aria-label="Search shortcuts"]');
+  const chip = (label: string) =>
+    Array.from(shortcuts()!.querySelectorAll<HTMLButtonElement>("button")).find(
+      (button) => button.textContent === label
+    )!;
+  const resultButtons = () =>
+    Array.from(
+      container.querySelectorAll<HTMLButtonElement>('[aria-label="Search results"] ul:not([aria-label="Search filters"]) button')
+    );
+
+  const setValue = async (value: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    await act(async () => {
+      setter.call(input(), value);
+      input().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  const type = async (value: string) => {
+    await setValue(value);
+    await act(async () => { await new Promise((r) => setTimeout(r, SEARCH_DEBOUNCE_MS + 20)); });
+    await flush();
+  };
+  const pressEnter = () =>
+    act(async () => {
+      input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+  // Type a search and run it with Enter, then empty the box again
+  const runSearch = async (text: string) => {
+    await type(text);
+    await pressEnter();
+    await setValue("");
+  };
+
+  beforeEach(() => {
+    window.localStorage.clear();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    searchMock.mockReset().mockImplementation((query: string) => Promise.resolve({ ...results, query }));
+    placesMock.mockReset().mockResolvedValue({ channels: [], direct_messages: [] });
+    peopleMock.mockReset().mockResolvedValue({ people: [], page: 1, has_more: false });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+    window.localStorage.clear();
+  });
+
+  it("lists the searches run, newest first, and not the pauses in typing", async () => {
+    await render();
+    await act(async () => input().focus());
+    expect(recentList()).toBeNull();
+
+    // A pause while typing searches but is not remembered
+    await type("lau");
+    await setValue("");
+    expect(recentList()).toBeNull();
+
+    await runSearch("launch plan");
+    await runSearch("standup");
+
+    expect(recents()).toEqual(["standup", "launch plan"]);
+    // Kept on the device, for the next time the search opens
+    expect(JSON.parse(window.localStorage.getItem("recentSearches:1:7")!)).toEqual(["standup", "launch plan"]);
+  });
+
+  it("remembers a search when a result is opened from it", async () => {
+    await render();
+    await type("launch");
+    await act(async () => resultButtons()[0].click());
+    await setValue("");
+
+    await act(async () => input().focus());
+    expect(recents()).toEqual(["launch"]);
+  });
+
+  it("moves a search run again to the top, once, whatever its case and spacing", async () => {
+    await render();
+    await runSearch("launch");
+    await runSearch("standup");
+    await runSearch("  Launch ");
+
+    expect(recents()).toEqual(["Launch", "standup"]);
+  });
+
+  it("keeps the 8 most recent", async () => {
+    await render();
+    for (let i = 1; i <= 9; i++) await runSearch(`search ${i}`);
+
+    expect(recents()).toEqual(
+      ["search 9", "search 8", "search 7", "search 6", "search 5", "search 4", "search 3", "search 2"]
+    );
+  });
+
+  it("runs a recent search when tapped and shows its results", async () => {
+    window.localStorage.setItem("recentSearches:1:7", JSON.stringify(["standup", "launch"]));
+    await render();
+    await act(async () => input().focus());
+
+    await act(async () => recentButton("launch").click());
+    await flush();
+
+    expect(input().value).toBe("launch");
+    expect(document.activeElement).toBe(input());
+    // No typing pause for a search already run
+    expect(searchMock).toHaveBeenCalledWith("launch");
+    expect(recentList()).toBeNull();
+    expect(resultButtons()[0].textContent).toContain("Launch moved to Monday");
+
+    await setValue("");
+    expect(recents()).toEqual(["launch", "standup"]);
+  });
+
+  it("forgets one search with its x, and all of them with Clear", async () => {
+    await render();
+    await runSearch("launch");
+    await runSearch("standup");
+    await runSearch("retro");
+
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Forget search standup"]')!.click()
+    );
+    expect(recents()).toEqual(["retro", "launch"]);
+    expect(document.activeElement).toBe(input());
+
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Clear recent searches"]')!.click()
+    );
+    expect(recentList()).toBeNull();
+    expect(window.localStorage.getItem("recentSearches:1:7")).toBeNull();
+    // The shortcuts stay
+    expect(shortcuts()).not.toBeNull();
+  });
+
+  it("keeps each organization's searches apart", async () => {
+    await render(7);
+    await runSearch("launch");
+
+    await render(8);
+    await act(async () => input().focus());
+    expect(recentList()).toBeNull();
+    await runSearch("budget");
+    expect(recents()).toEqual(["budget"]);
+
+    await render(7);
+    await act(async () => input().focus());
+    expect(recents()).toEqual(["launch"]);
+  });
+
+  it("shows the shortcut chips for an empty box only", async () => {
+    await render();
+    await act(async () => input().focus());
+
+    expect(Array.from(shortcuts()!.querySelectorAll("button")).map((button) => button.textContent)).toEqual(
+      ["from:", "in:", "has:link", "has:file", "is:thread", "before:"]
+    );
+
+    await setValue("l");
+    expect(shortcuts()).toBeNull();
+  });
+
+  it("tapping a chip types its filter into the box, keeping it focused", async () => {
+    await render();
+    await act(async () => input().focus());
+
+    await act(async () => chip("has:link").click());
+    await act(async () => { await new Promise((r) => requestAnimationFrame(r)); });
+    expect(input().value).toBe("has:link ");
+    expect(document.activeElement).toBe(input());
+    expect(input().selectionStart).toBe("has:link ".length);
+
+    // A filter that takes a value gets it typed straight after
+    await setValue("");
+    await act(async () => chip("from:").click());
+    expect(input().value).toBe("from:");
+    expect(document.activeElement).toBe(input());
+  });
+});

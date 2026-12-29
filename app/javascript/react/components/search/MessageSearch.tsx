@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Archive, ArrowLeft, AtSign, File as FileIcon, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
+import { Archive, ArrowLeft, AtSign, Clock, File as FileIcon, Hash, Lock, MessagesSquare, Search, X } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import {
   channelsService,
@@ -18,6 +18,12 @@ import {
 } from "../../lib/services/messageSearch";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { messagePath } from "../../lib/utils/messageLinks";
+import {
+  clearRecentSearches,
+  forgetSearch,
+  readRecentSearches,
+  rememberSearch,
+} from "../../lib/utils/recentSearches";
 import {
   OPEN_MESSAGE_SEARCH_EVENT,
   OpenMessageSearchDetail,
@@ -110,6 +116,18 @@ const FILTER_HELP: { syntax: string; meaning: string; insert: string }[] = [
   { syntax: "has:reaction", meaning: "messages with a reaction", insert: "has:reaction " },
 ];
 
+// Shortcuts under the empty box, as on Slack's search start screen. A filter
+// that takes a value gets no space after it, so the value is typed straight
+// on (`from: ana` would be searched as text)
+export const START_CHIPS: { label: string; insert: string }[] = [
+  { label: "from:", insert: "from:" },
+  { label: "in:", insert: "in:" },
+  { label: "has:link", insert: "has:link " },
+  { label: "has:file", insert: "has:file " },
+  { label: "is:thread", insert: "is:thread " },
+  { label: "before:", insert: "before:" },
+];
+
 // Buttons next to the box keep its focus, so a phone keeps its keyboard up
 const keepBoxFocus = (event: React.MouseEvent) => event.preventDefault();
 
@@ -129,6 +147,28 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   const [open, setOpen] = useState(overlay);
   // Leaving the panel: the overlay closes, the sidebar box only hides it
   const dismiss = () => (onClose ? onClose() : setOpen(false));
+  const { user: currentUser } = useAuth();
+  const userId = currentUser?.id;
+
+  // The searches run in this organization on this device, newest first
+  const [recents, setRecents] = useState<string[]>([]);
+  useEffect(() => {
+    setRecents(userId === undefined ? [] : readRecentSearches(userId, organizationId));
+  }, [userId, organizationId]);
+  // A search counts once it is run (Enter, a result opened, a recent
+  // tapped), not at every pause in typing
+  const remember = (text: string) => {
+    if (userId === undefined || normalize(text).length < MIN_QUERY_LENGTH) return;
+    setRecents(rememberSearch(userId, organizationId, text));
+  };
+  const forget = (text: string) => {
+    if (userId !== undefined) setRecents(forgetSearch(userId, organizationId, text));
+    inputRef.current?.focus({ preventScroll: true });
+  };
+  const forgetAll = () => {
+    if (userId !== undefined) setRecents(clearRecentSearches(userId, organizationId));
+    inputRef.current?.focus({ preventScroll: true });
+  };
 
   // The overlay opens with the keyboard up and the caret after the prefill
   useLayoutEffect(() => {
@@ -200,10 +240,10 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
     enabled: directoryEnabled,
     staleTime: 30_000,
   });
-  const { user: currentUser } = useAuth();
   const { openDm, openingDmWith } = useOpenDirectMessage(organizationId);
 
   const openPlace = (place: PlaceResult) => {
+    remember(input);
     const id = place.kind === "channel" ? place.channel.id : place.dm.id;
     navigate(`/organizations/${organizationId}/channels/${id}`);
     dismiss();
@@ -212,6 +252,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   // A person opens your DM with them; yourself, or a bot you share no
   // channel with, opens on the People page
   const openPerson = async (person: Person) => {
+    remember(input);
     const canMessage = person.id !== currentUser?.id && (!person.bot || !!person.can_message);
     if (canMessage) {
       await openDm(person.id);
@@ -241,6 +282,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
   };
 
   const openResult = (result: MessageSearchResult) => {
+    remember(input);
     navigate(
       messagePath(
         organizationId,
@@ -273,6 +315,18 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
     requestAnimationFrame(() => box.setSelectionRange(next.length, next.length));
   };
 
+  // A recent search runs again at once, without the typing pause
+  const runRecent = (text: string) => {
+    setInput(text);
+    setQuery(text);
+    setOpen(true);
+    remember(text);
+    const box = inputRef.current;
+    if (!box) return;
+    box.focus({ preventScroll: true });
+    requestAnimationFrame(() => box.setSelectionRange(text.length, text.length));
+  };
+
   const removeFilter = (key: SearchFilterKey, hasValue?: SearchHasValue) => {
     setInput((current) => removeSearchFilter(current, key, hasValue));
     inputRef.current?.focus();
@@ -280,6 +334,8 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
 
   const showPanel = open && normalize(input).length >= MIN_QUERY_LENGTH;
   const showHelp = open && !showPanel;
+  // Slack's start screen: recent searches and shortcuts, for an empty box only
+  const showStart = showHelp && normalize(input) === "";
   const results = data?.pages.flatMap((page) => page.messages) ?? [];
   const resultsQuery = data?.pages[0]?.query;
   const resultsText = data?.pages[0]?.text;
@@ -349,6 +405,8 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
               if (event.key === "Escape") {
                 if (onClose) onClose();
                 else clear();
+              } else if (event.key === "Enter") {
+                remember(input);
               } else {
                 moveFocus(event);
               }
@@ -382,10 +440,67 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
           onKeyDown={moveFocus}
           className={
             overlay
-              ? "py-3"
-              : "absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 rounded-lg border border-gray-200 bg-white py-3 shadow-lg"
+              ? "flex-1 min-h-0 overflow-y-auto py-3"
+              : "absolute left-4 right-4 md:right-auto md:w-80 top-full z-30 max-h-[70vh] overflow-y-auto rounded-lg border border-gray-200 bg-white py-3 shadow-lg"
           }
         >
+          {showStart && recents.length > 0 && (
+            <div className="pb-2">
+              <div className="flex items-center justify-between pl-4 pr-1">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">Recent</h3>
+                <button
+                  type="button"
+                  onMouseDown={keepBoxFocus}
+                  onClick={forgetAll}
+                  aria-label="Clear recent searches"
+                  className="px-3 min-h-11 md:min-h-0 md:py-1 text-xs text-gray-500 hover:text-parletto-plum cursor-pointer"
+                >
+                  Clear
+                </button>
+              </div>
+              <ul aria-label="Recent searches">
+                {recents.map((text) => (
+                  <li key={text} className="flex items-center hover:bg-gray-50 focus-within:bg-gray-50">
+                    <button
+                      type="button"
+                      data-search-option
+                      onMouseDown={keepBoxFocus}
+                      onClick={() => runRecent(text)}
+                      className="flex-1 min-w-0 flex items-center gap-2 text-left pl-4 py-1.5 min-h-11 md:min-h-0 text-sm text-gray-900 focus:outline-none cursor-pointer"
+                    >
+                      <Clock className="w-3.5 h-3.5 flex-shrink-0 text-gray-400" aria-hidden="true" />
+                      <span className="truncate">{text}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={keepBoxFocus}
+                      onClick={() => forget(text)}
+                      aria-label={`Forget search ${text}`}
+                      className="flex-shrink-0 inline-flex items-center justify-center w-11 h-11 md:w-8 md:h-7 text-gray-400 hover:text-gray-600 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {showStart && (
+            <ul aria-label="Search shortcuts" className="flex flex-wrap gap-2 px-4 pb-3">
+              {START_CHIPS.map((chip) => (
+                <li key={chip.label}>
+                  <button
+                    type="button"
+                    onMouseDown={keepBoxFocus}
+                    onClick={() => insertFilter(chip.insert)}
+                    className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-3 min-h-11 md:min-h-0 md:py-1 font-mono text-xs text-gray-700 hover:border-parletto-plum hover:text-parletto-plum cursor-pointer"
+                  >
+                    {chip.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <p className="px-4 pb-1.5 text-xs font-medium text-gray-500">Narrow your search</p>
           {FILTER_HELP.map((item) => (
             <button
@@ -623,7 +738,7 @@ export const MessageSearchOverlay: React.FC<MessageSearchOverlayProps> = ({
   return createPortal(
     <div
       data-search-overlay
-      className="fixed inset-0 z-[60] bg-white text-gray-900 p-safe flex flex-col"
+      className="fixed inset-0 bottom-[var(--keyboard-inset,0px)] z-[60] bg-white text-gray-900 p-safe flex flex-col"
     >
       <MessageSearch organizationId={organizationId} initialQuery={initialQuery} onClose={onClose} />
     </div>,
