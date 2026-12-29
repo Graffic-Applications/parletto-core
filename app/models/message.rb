@@ -206,10 +206,8 @@ class Message < ApplicationRecord
     mentioned = pg ? "= ANY(ARRAY(#{mentioned}))" : "IN (#{mentioned})"
     mentioned_roots = unscoped.where("messages.id #{mentioned}", id: user.id).where(live).select(root_of)
     # Those they follow by hand, and not those they unfollowed
-    by_hand = "SELECT thread_participations.root_message_id FROM thread_participations " \
-      "WHERE thread_participations.user_id = :id AND thread_participations.following = %s"
-    followed_roots = unscoped.where("messages.id IN (#{by_hand % "TRUE"})", id: user.id)
-      .where(thread_root_id: nil).where("messages.replies_count > 0").select(:id)
+    by_hand = ->(following) { ThreadParticipation.where(user_id: user.id, following: following).select(:root_message_id) }
+    followed_roots = unscoped.where(id: by_hand.(true), thread_root_id: nil).where("messages.replies_count > 0").select(:id)
     roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql} UNION #{followed_roots.to_sql}"
     roots = pg ? "= ANY(ARRAY(#{roots}))" : "IN (#{roots})"
     last_reply_at = "(SELECT MAX(replies.created_at) FROM messages replies " \
@@ -217,7 +215,7 @@ class Message < ApplicationRecord
 
     unscoped.not_deleted.where(thread_root_id: nil).where("messages.id #{roots}")
       .where(channel_id: channels.select(:id))
-      .where("messages.id NOT IN (#{by_hand % "FALSE"})", id: user.id)
+      .where.not(id: by_hand.(false))
       .pluck(:id, Arel.sql(last_reply_at)).select { |_, at| at }
       .sort_by { |id, at| [ at, id ] }.reverse.map(&:first)
   end
