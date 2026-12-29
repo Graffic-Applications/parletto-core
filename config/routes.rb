@@ -273,6 +273,14 @@ Rails.application.routes.draw do
             get :revisions
             get "revisions/:revision_id", action: :revision, as: :revision
           end
+          # Comment threads anchored to its text, people only for now
+          resources :comments, only: [ :index, :create, :update ], controller: "document_comments",
+            param: :thread_id do
+            member do
+              post :replies
+              delete "comments/:id", action: :destroy_comment, as: :comment
+            end
+          end
         end
         # Legacy: the one canvas a channel had before documents, now its
         # first document

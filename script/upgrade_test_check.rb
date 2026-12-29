@@ -130,6 +130,14 @@ check "row counts kept in every table" do
   "#{before.size} tables, #{before.values.sum} rows#{"; grew: #{changes.map { |t, c, n| "#{t} #{c} -> #{n}" }.join(", ")}" if changes.any?}"
 end
 
+check "the canvas tables are gone, moved into the document tables" do
+  next "not in the old release" unless manifest.fetch("counts").key?("channel_canvases")
+
+  left = MOVED_TABLES.keys.select { |table| connection.table_exists?(table) }
+  expect!(left.empty?, "still there: #{left.join(", ")}")
+  MOVED_TABLES.keys.join(", ")
+end
+
 scheduled = manifest.fetch("scheduled_messages", [])
 check "pending scheduled messages kept" do
   next "not in the old release" if scheduled.empty?
