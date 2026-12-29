@@ -38,9 +38,10 @@ class User < ApplicationRecord
   has_many :mentions, dependent: :destroy
   has_many :pins, foreign_key: :pinned_by_id, dependent: :destroy
   has_many :created_channel_bookmarks, class_name: "ChannelBookmark", foreign_key: :created_by_id, dependent: :destroy
-  # Canvases and canvas revisions they saved keep their text
-  has_many :edited_channel_canvases, class_name: "ChannelCanvas", foreign_key: :last_edited_by_id, dependent: :nullify
-  has_many :channel_canvas_revisions, foreign_key: :editor_id, dependent: :nullify
+  # Documents they made or saved, and their revisions, keep their text
+  has_many :created_channel_documents, class_name: "ChannelDocument", foreign_key: :created_by_id, dependent: :nullify
+  has_many :edited_channel_documents, class_name: "ChannelDocument", foreign_key: :last_edited_by_id, dependent: :nullify
+  has_many :channel_document_revisions, foreign_key: :editor_id, dependent: :nullify
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy
   has_many :scheduled_messages, dependent: :destroy

@@ -236,26 +236,29 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
     assert_not_includes export_json, "png bytes"
   end
 
-  test "a channel's canvas carries its version, last editor and history, mentions as text and files as download urls" do
+  test "a channel's documents carry their title, version, last editor and history, mentions as text and files as download urls" do
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("pdf bytes"), filename: "plan.pdf",
       content_type: "application/pdf", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
     mention = %(<figure data-trix-attachment='{"content":"<span class=\\"mention\\">@Ana</span>","contentType":"text/x-mention"}'></figure>)
-    ChannelCanvas.save_edit!(channel: @public, user: @ana, body: "<div><b>Goals</b></div>", base_version: 0)
-    ChannelCanvas.save_edit!(channel: @public, user: @user, base_version: 1,
+    goals = ChannelDocument.create_for!(channel: @public, user: @ana, title: "Goals", body: "<div><b>Goals</b></div>")
+    goals.save_edit!(user: @user, base_version: 1,
       body: %(<div><b>Goals</b> for #{mention}</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
-    ChannelCanvas.save_edit!(channel: @private_out, user: @ana, body: "<div>Secret canvas</div>", base_version: 0)
+    ChannelDocument.create_for!(channel: @public, user: @user, title: "Notes", body: "<div>Notes</div>")
+    ChannelDocument.create_for!(channel: @private_out, user: @ana, title: "Secret", body: "<div>Secret canvas</div>")
 
     channels = export[:channels].index_by { |channel| channel[:id] }
-    canvas = channels[@public.id][:canvas]
+    documents = channels[@public.id][:documents]
 
-    assert_equal [ 2, @user.id ], canvas.values_at(:version, :last_edited_by_id)
-    assert_equal "<div><b>Goals</b> for @Ana</div>", canvas[:body_html].strip
-    assert_equal [ [ "plan.pdf", "application/pdf", 9 ] ], canvas[:attachments].map { |a| a.values_at(:filename, :content_type, :byte_size) }
-    assert_includes canvas[:attachments].first[:download_url], blob.key
+    assert_equal [ "Goals", "Notes" ], documents.map { |d| d[:title] }
+    document = documents.first
+    assert_equal [ 2, @user.id, @ana.id ], document.values_at(:version, :last_edited_by_id, :created_by_id)
+    assert_equal "<div><b>Goals</b> for @Ana</div>", document[:body_html].strip
+    assert_equal [ [ "plan.pdf", "application/pdf", 9 ] ], document[:attachments].map { |a| a.values_at(:filename, :content_type, :byte_size) }
+    assert_includes document[:attachments].first[:download_url], blob.key
     assert_equal [ [ 1, @ana.id, [] ], [ 2, @user.id, [ "plan.pdf" ] ] ],
-      canvas[:revisions].map { |r| [ r[:version], r[:editor_id], r[:attachments].map { |a| a[:filename] } ] }
-    assert_includes canvas[:revisions].first[:body_html], "Goals"
-    assert_nil channels[@private_in.id][:canvas]
+      document[:revisions].map { |r| [ r[:version], r[:editor_id], r[:attachments].map { |a| a[:filename] } ] }
+    assert_includes document[:revisions].first[:body_html], "Goals"
+    assert_equal [], channels[@private_in.id][:documents]
     assert_not_includes export_json, "Secret canvas"
     assert_not_includes export_json, "sgid"
   end

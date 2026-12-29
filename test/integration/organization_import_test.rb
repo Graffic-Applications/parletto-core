@@ -318,28 +318,32 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
   def write_canvas
     blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("pdf bytes"), filename: "plan.pdf",
       content_type: "application/pdf", key: "organizations/#{@source.id}/files/#{SecureRandom.alphanumeric(28)}.pdf")
-    travel_to 2.days.ago do
-      ChannelCanvas.save_edit!(channel: @general, user: @ana, body: "<div><b>Goals</b></div><ul><li>Ship</li></ul>", base_version: 0)
+    document = travel_to 2.days.ago do
+      ChannelDocument.create_for!(channel: @general, user: @ana, title: "Goals",
+        body: "<div><b>Goals</b></div><ul><li>Ship</li></ul>")
     end
     travel_to 1.day.ago do
-      ChannelCanvas.save_edit!(channel: @general, user: @owner, base_version: 1,
+      document.save_edit!(user: @owner, base_version: 1,
         body: %(<div><b>Goals</b> and the plan</div><action-text-attachment sgid="#{blob.attachable_sgid}"></action-text-attachment>))
     end
     write_export { |export| export }
   end
 
-  test "a channel's canvas comes across with its history, by the new accounts, without its files" do
+  test "a channel's documents come across with their history, by the new accounts, without their files" do
     write_canvas
+    ChannelDocument.create_for!(channel: @general, user: @owner, title: "Second", body: "<div>Two</div>")
+    write_export { |export| export }
     source = @general.canvas
 
     result = import
 
+    assert_equal [ "Goals", "Second" ], target_channel("General").documents.map(&:title)
     canvas = target_channel("General").canvas
-    assert_equal [ 2, @owner ], [ canvas.lock_version, canvas.last_edited_by ]
+    assert_equal [ 2, @owner, new_ana ], [ canvas.lock_version, canvas.last_edited_by, canvas.created_by ]
     assert_equal @target, canvas.organization
     assert_in_delta source.updated_at, canvas.updated_at, 1.second
     assert_equal "Goals and the plan", canvas.body.to_plain_text.strip
-    assert_includes canvas.body_html, "<b>Goals</b>"
+    assert_includes canvas.body.to_s, "<b>Goals</b>"
     assert_empty canvas.body.embeds
     assert_not_includes canvas.body.body.to_html, "action-text-attachment"
 
@@ -349,22 +353,39 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_not_includes revisions.last.body.body.to_html, "action-text-attachment"
     assert_equal source.revisions.order(:version).map { |r| r.created_at.to_i }, revisions.map { |r| r.created_at.to_i }
 
-    assert_equal [ 1, 2 ], [ result.canvases, result.canvas_revisions ]
+    assert_equal [ 2, 3 ], [ result.documents, result.document_revisions ]
     assert_equal 1, result.skipped["attachments (uploads are not in the export)"]
-    assert_includes result.summary, "Canvases: 1 (2 saved versions)"
-    assert_equal 1, @target.audit_events.sole.metadata["canvases_created"]
+    assert_includes result.summary, "Documents: 2 (3 saved versions)"
+    assert_equal 2, @target.audit_events.sole.metadata["documents_created"]
 
-    # The imported canvas takes the next save from its own version
-    ChannelCanvas.save_edit!(channel: canvas.channel, user: new_ana, body: "<div>Next</div>", base_version: 2)
+    # The imported document takes the next save from its own version
+    canvas.save_edit!(user: new_ana, body: "<div>Next</div>", base_version: 2)
     assert_equal 3, canvas.reload.lock_version
+  end
+
+  test "an export from before documents brings the channel's canvas as a Canvas document" do
+    write_canvas
+    write_export do |export|
+      general = export["channels"].find { |c| c["id"] == @general.id }
+      document = general.delete("documents").sole
+      general["canvas"] = document.except("title", "created_by_id", "created_at")
+      export
+    end
+
+    result = import
+
+    document = target_channel("General").documents.sole
+    assert_equal [ "Canvas", 2, @owner, nil ], [ document.title, document.lock_version, document.last_edited_by, document.created_by ]
+    assert_equal "Goals and the plan", document.body.to_plain_text.strip
+    assert_equal [ 1, 2 ], [ result.documents, result.document_revisions ]
   end
 
   test "a canvas edited by someone not in the export keeps their versions without an editor, and a second run adds nothing" do
     write_canvas
     write_export do |export|
       general = export["channels"].find { |c| c["id"] == @general.id }
-      general["canvas"]["last_edited_by_id"] = 0
-      general["canvas"]["revisions"].each { |r| r["editor_id"] = nil }
+      general["documents"].first["last_edited_by_id"] = 0
+      general["documents"].first["revisions"].each { |r| r["editor_id"] = nil }
       export
     end
 
@@ -374,24 +395,24 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal [ nil, nil ], canvas.revisions.map(&:editor)
 
     result = nil
-    assert_no_difference [ -> { ChannelCanvas.count }, -> { ChannelCanvasRevision.count }, -> { ActionText::RichText.count } ] do
+    assert_no_difference [ -> { ChannelDocument.count }, -> { ChannelDocumentRevision.count }, -> { ActionText::RichText.count } ] do
       result = import
     end
-    assert_equal 0, result.canvases
-    assert_equal 1, result.skipped["canvases of channels that already have one"]
+    assert_equal 0, result.documents
+    assert_equal 1, result.skipped["documents of channels that already have some"]
   end
 
   test "a canvas too long to store is skipped without failing the channel" do
     write_canvas
     write_export do |export|
-      export["channels"].find { |c| c["id"] == @general.id }["canvas"]["body_html"] = "<div>#{"a" * ChannelCanvas::MAX_BODY_BYTES}</div>"
+      export["channels"].find { |c| c["id"] == @general.id }["documents"].first["body_html"] = "<div>#{"a" * ChannelDocument::MAX_BODY_BYTES}</div>"
       export
     end
 
     result = import
 
     assert_nil target_channel("General").canvas
-    assert_equal 1, result.skipped.select { |reason, _| reason.start_with?("canvases Parletto can't store") }.values.sum
+    assert_equal 1, result.skipped.select { |reason, _| reason.start_with?("documents Parletto can't store") }.values.sum
     assert_equal 2, target_channel("General").channel_bookmarks.count
   end
 
@@ -399,7 +420,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     result = import
 
     assert_nil target_channel("General").canvas
-    assert_equal 0, result.canvases
+    assert_equal 0, result.documents
   end
 
   test "an announcement channel stays owners-only" do
@@ -554,7 +575,7 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_nil event.target
     assert_equal({ "format" => "json", "by" => "operator", "users_created" => 1, "channels_created" => 3,
                    "messages_created" => 5, "reactions_created" => 2, "pins_created" => 1, "bookmarks_created" => 2,
-                   "canvases_created" => 0, "custom_emojis_created" => 1 }, event.metadata)
+                   "documents_created" => 0, "custom_emojis_created" => 1 }, event.metadata)
     assert_not_includes event.metadata.to_json, @dir
     assert_not_includes event.metadata.to_json, "parletto-test-organization-one"
 

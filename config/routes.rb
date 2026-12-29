@@ -266,8 +266,16 @@ Rails.application.routes.draw do
         post "commands/:name", to: "channel_commands#create", as: :command
         # Links in the bar under the channel header
         resources :bookmarks, only: [ :index, :create, :update, :destroy ], controller: "channel_bookmarks"
-        # The Canvas tab: one shared document, saved against the version it
-        # was based on, and its edit history
+        # The Docs tab: the channel's documents, each saved against the
+        # version it was based on, and their edit history
+        resources :documents, only: [ :index, :create, :show, :update, :destroy ], controller: "channel_documents" do
+          member do
+            get :revisions
+            get "revisions/:revision_id", action: :revision, as: :revision
+          end
+        end
+        # Legacy: the one canvas a channel had before documents, now its
+        # first document
         get "canvas", to: "channel_canvases#show"
         put "canvas", to: "channel_canvases#update"
         get "canvas/revisions", to: "channel_canvases#revisions"
