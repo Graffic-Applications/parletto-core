@@ -34,6 +34,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread`; [buttons](#buttons) under its own messages: `buttons` on `POST`, `POST /:id/replies` and `PATCH /:id` (clicking a button is for people only) |
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
 | `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
+| `api/v1/channel_canvases` | `show update revisions revision` | [Canvas](#canvas): `GET` and `PUT /api/v1/channels/:channel_id/canvas`, `GET …/canvas/revisions`, `GET …/canvas/revisions/:revision_id` |
 | `api/v1/message_forwards` | `create` | [Forward](#forward-a-message): `POST /api/v1/messages/:message_id/forward` |
 | `api/v1/polls` | `create vote` | [Create a poll](#create-a-poll): `POST /api/v1/channels/:channel_id/polls`; [vote](#vote-in-a-poll): `POST …/polls/:poll_id/vote` |
 | `api/v1/custom_emojis` | `index` | [List custom emoji](#custom-emoji): `GET /api/v1/custom_emojis` |
@@ -1218,6 +1219,43 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 - A title over 80 characters, a URL that isn't http or https, or a 51st bookmark in the channel is a `422`.
 - An archived channel's bookmarks can be listed but not changed: that is a `403` with `{"success":false,"errors":["This channel is archived, so its bookmarks can't be changed"]}`.
 - A channel the bot isn't in, another organization's channel and a bookmark from another channel are a `404`.
+
+### Canvas
+
+Each channel has one Canvas, the document under its Canvas tab. A bot can read it and its edit history, and save it, in a channel or DM it is in, as any member can. Members with the tab open see the new version right away. Use it to keep a plan, a runbook or a report in one place and post a one-line message pointing at it. (One document per channel for now; several documents with comments will come later.)
+
+`GET /api/v1/channels/:channel_id/canvas` reads it:
+
+```json
+{
+  "success": true,
+  "canvas": {
+    "channel_id": 2,
+    "version": 3,
+    "body": "<div>Plan: <strong>ship v2</strong></div>",
+    "last_edited_by": { "id": 5, "name": "Project bot" },
+    "updated_at": "2026-12-28T10:12:03Z"
+  }
+}
+```
+
+A channel that has never had a Canvas reads as an empty one: `version` `0`, `body` `""`, `last_edited_by` and `updated_at` `null`.
+
+`PUT /api/v1/channels/:channel_id/canvas` with the whole new `body`, as Trix (Action Text) HTML like a message's `content`, and the `version` the edit started from saves it, and answers with the canvas in the same shape at the next version. Each save writes a revision with the bot's user as its editor:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"body": "<div>Plan: <strong>ship v2</strong></div>", "version": 2}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/canvas"
+```
+
+- If someone saved since that `version`, the save changes nothing and is a `409` with `{"success":false,"errors":["Someone else saved the canvas since you started editing"]}`. `GET` the canvas again, apply your change to its body and save with its `version`. A retry of a save that went through is a `409` too, so a retry never saves twice.
+- A missing or negative `version`, or a missing `body`, is a `422`. So is a body over 256 KB.
+- An archived channel's Canvas can be read but not saved: that is a `403` with `{"success":false,"errors":["This channel is archived, so its canvas can't be changed"]}`.
+- A channel the bot isn't in, public or not, and another organization's channel are a `404`.
+- `GET …/canvas/revisions` lists the history newest first, 20 at a time, as `{ "success": true, "revisions": [ { "id", "version", "created_at", "editor": { "id", "name" } } ], "has_more": false }`; pass `?before=<version>` for the next page. `GET …/canvas/revisions/:revision_id` reads one, with its `body`.
+- Reading is a read and saving a [write](#rate-limits).
 
 ### Create a poll
 

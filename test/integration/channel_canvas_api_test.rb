@@ -234,14 +234,4 @@ class ChannelCanvasApiTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal({ "success" => true, "revisions" => [], "has_more" => false }, response.parsed_body)
   end
-
-  test "bots can't use the canvas" do
-    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Canvas Bot")
-    bot.save!
-    bot.user.ensure_membership_in(@channel)
-
-    get path, headers: { "Authorization" => "Bearer #{bot.token}" }, as: :json
-
-    assert_response :forbidden
-  end
 end

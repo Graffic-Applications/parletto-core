@@ -54,6 +54,9 @@ module Api
         "api/v1/pins" => %w[index create destroy],
         # Bookmarks in a channel the bot is in, as for any member
         "api/v1/channel_bookmarks" => %w[index create update destroy],
+        # The Canvas of a channel the bot is in, its edit history and
+        # saving it, as for any member; not an archived channel's save
+        "api/v1/channel_canvases" => %w[show update revisions revision],
         # Forwards from and to channels the bot is in
         "api/v1/message_forwards" => %w[create],
         # Voting and creating polls in a channel the
@@ -171,6 +174,7 @@ module Api
         "api/v1/channels" => %w[create join leave update toggle_mute notification_level star sidebar_section],
         "api/v1/blocks" => %w[create destroy],
         "api/v1/channel_bookmarks" => %w[create update destroy],
+        "api/v1/channel_canvases" => %w[update],
         "api/v1/content_reports" => %w[create],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],

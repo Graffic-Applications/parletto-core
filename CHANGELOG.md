@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Bots API: a bot token can create a channel with `POST /api/v1/channels`, public or private (`channel[private]` "1" or `true`), with `member_ids` in the same call, for example a channel per new project. The bot is its creator and a member; the people added get it in their sidebar live and a "joined" line, as when a person creates one, and the audit log records `channel_created` with the bot as the actor. A taken name is a `422`, it counts as a write for the rate limit, and DMs stay out of reach (`create_dm` is still a `403`). See [Create a channel](docs/bots-api.md#create-a-channel) (PCORE-840).
+- Bots API: a bot can read and save a channel's Canvas, as any member can, in a channel or DM it is in: `GET` and `PUT /api/v1/channels/:channel_id/canvas` (`{ body, version }`, the version the edit started from; a stale one is a `409`, so re-read and retry), and its history with `GET …/canvas/revisions` and `GET …/canvas/revisions/:revision_id`. Each save is a revision with the bot as its editor and counts as a write; an archived channel's Canvas stays read-only (`403`). No migration. See [Canvas](docs/bots-api.md#canvas) (PCORE-848).
 
 ## [0.1.34] - 2026-12-29
 
