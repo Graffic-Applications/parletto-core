@@ -1057,7 +1057,10 @@ docker compose exec web bin/rails parletto:doctor
 
 The API changes:
 
-- **Notification sound:** `PATCH /api/v1/users/current` takes `notification_sound` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset. Nothing else in the API changes.
+- **Notification sound:** `PATCH /api/v1/users/current` takes `notification_sound` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset.
+- **Documents for bots:** the `/api/v1/channels/:channel_id/documents` routes now work for bots in the channel too, as for a member: list, make, read, save, delete and the history. Bots can send the body as Markdown in `body_markdown` instead of HTML in `body` (sending both is a `422`), and `POST` takes an `Idempotency-Key`.
+- **Document comments for bots:** bots in the channel can list a document's comment threads, start one, reply and resolve or reopen through the `/api/v1/channels/:channel_id/documents/:document_id/comments` routes. Deleting a comment stays people-only: a bot token gets a `403` there. `POST`s take an `Idempotency-Key`.
+- **Bot events and outgoing webhooks:** `GET /api/v1/bot/events` takes a new cursor, `document_comments_after`, and every answer has `document_comments_cursor`; with it the feed lists `document.comment.created` and `document.comment.replied` events (`document_id`, `document_title`, `channel_id`, `thread_id`, `comment_id`, `quoted_text`, `text`, `author`, `url`, `created_at`) for people's comments on documents in the bot's channels. An outgoing webhook whose trigger words include `document.comment.created` or `document.comment.replied` (the new "Comments on documents" checkboxes) is sent those comments in its channels, as a form with the same fields. Without the new cursor or trigger words nothing changes for an existing bot or webhook.
 
 Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_sound` (people who turned the sound off get it back on).
 

@@ -18,7 +18,7 @@ Slack-format payloads work too, so tools that post to a Slack incoming webhook (
 
 ## Outgoing webhooks
 
-To have new messages pushed to your server instead of polling, an owner creates an outgoing webhook in Settings → Integrations → "Outgoing webhooks", with an https URL, one or more public channels and optional trigger words. Each new message there is POSTed as a Slack-format form with the webhook's token, and a `{"text": "..."}` answer is posted back as its reply. See [Outgoing webhooks in docs/bots-api.md](bots-api.md#outgoing-webhooks).
+To have new messages pushed to your server instead of polling, an owner creates an outgoing webhook in Settings → Integrations → "Outgoing webhooks", with an https URL, one or more public channels and optional trigger words. Each new message there is POSTed as a Slack-format form with the webhook's token, and a `{"text": "..."}` answer is posted back as its reply. People's comments on the channels' documents can be sent too, by ticking "Comments on documents". See [Outgoing webhooks in docs/bots-api.md](bots-api.md#outgoing-webhooks).
 
 ## Bots and the API
 

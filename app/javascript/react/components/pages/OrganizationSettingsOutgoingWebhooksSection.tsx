@@ -14,6 +14,13 @@ const errorText = (err: unknown, fallback: string) => {
   return maybeErr.message || fallback;
 };
 
+// Comments on the channels' documents, chosen as trigger words named after
+// the event (OutgoingWebhook#sends_document_comment?)
+const DOCUMENT_COMMENT_EVENTS = [
+  { event: "document.comment.created", label: "New comments" },
+  { event: "document.comment.replied", label: "Replies to comments" },
+];
+
 const inputClass =
   "w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent";
 
@@ -25,7 +32,7 @@ interface OutgoingWebhookFormDialogProps {
   onCreated: () => void;
 }
 
-// Name, URL, channels and trigger words. On success the dialog switches to
+// Name, URL, channels, trigger words and document comment events. On success the dialog switches to
 // the token, which is shown this once.
 const OutgoingWebhookFormDialog: React.FC<OutgoingWebhookFormDialogProps> = ({
   open,
@@ -37,6 +44,7 @@ const OutgoingWebhookFormDialog: React.FC<OutgoingWebhookFormDialogProps> = ({
   const [url, setUrl] = useState("");
   const [channelIds, setChannelIds] = useState<number[]>([]);
   const [triggerWords, setTriggerWords] = useState("");
+  const [commentEvents, setCommentEvents] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -47,6 +55,7 @@ const OutgoingWebhookFormDialog: React.FC<OutgoingWebhookFormDialogProps> = ({
     setUrl("");
     setChannelIds([]);
     setTriggerWords("");
+    setCommentEvents([]);
     setError(null);
     setToken(null);
   }, [open]);
@@ -67,10 +76,13 @@ const OutgoingWebhookFormDialog: React.FC<OutgoingWebhookFormDialogProps> = ({
         name: name.trim(),
         url: url.trim(),
         channel_ids: channelIds,
-        trigger_words: triggerWords
-          .split(",")
-          .map((word) => word.trim())
-          .filter(Boolean),
+        trigger_words: [
+          ...triggerWords
+            .split(",")
+            .map((word) => word.trim())
+            .filter(Boolean),
+          ...commentEvents,
+        ],
       });
       setToken(response.outgoing_webhook.token ?? null);
       onCreated();
@@ -230,6 +242,37 @@ const OutgoingWebhookFormDialog: React.FC<OutgoingWebhookFormDialogProps> = ({
                 leave empty to send every message.
               </p>
             </div>
+            <fieldset>
+              <legend className="block text-sm font-medium text-gray-700 mb-2">
+                Comments on documents (optional)
+              </legend>
+              <div className="space-y-1">
+                {DOCUMENT_COMMENT_EVENTS.map(({ event, label }) => (
+                  <label
+                    key={event}
+                    className="flex items-center gap-2 text-sm text-gray-700"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={commentEvents.includes(event)}
+                      onChange={() =>
+                        setCommentEvents((current) =>
+                          current.includes(event)
+                            ? current.filter((name) => name !== event)
+                            : [...current, event]
+                        )
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                Sends people&apos;s comments on these channels&apos; documents.
+                They count as trigger words: without other words, only the
+                comments are sent.
+              </p>
+            </fieldset>
             <div className="flex justify-end gap-3">
               <button
                 type="button"

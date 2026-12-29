@@ -1,4 +1,5 @@
-# Sends one new message, or one slash command run (CommandInvocation), to one
+# Sends one new message, one slash command run (CommandInvocation) or one
+# comment on a channel document (DocumentComment), to one
 # outgoing webhook and posts the "text" of its JSON response, if any, back to
 # the channel as the webhook's reply. The request goes through SafeHttpFetcher#post: only to public
 # addresses, never following a redirect, within 5 seconds.
@@ -56,16 +57,34 @@ class OutgoingWebhookJob < ApplicationJob
     Rails.logger.error "[OutgoingWebhookJob] Could not enqueue for command invocation #{invocation.id}: #{e.class}: #{e.message}"
   end
 
-  # +subject+ is a Message or a CommandInvocation
-  def perform(webhook, subject)
+  # Enqueues one job per enabled webhook of the document's channel whose
+  # trigger words include +comment+'s event. +base_url+ is the app's, for
+  # the event's link. Called right after a person comments; never raises.
+  def self.enqueue_for_document_comment(comment, base_url:)
+    channel = comment.thread.channel_document.channel
+    return if comment.author.nil? || comment.author.bot? || !channel.public_channel?
+
+    event = DocumentCommentEventPresenter.present(comment, base_url: base_url)[:event]
+    OutgoingWebhook.for_channel(channel).find_each do |webhook|
+      perform_later(webhook, comment, base_url) if webhook.document_comment_trigger_word_for(event)
+    end
+  rescue StandardError => e
+    Rails.logger.error "[OutgoingWebhookJob] Could not enqueue for document comment #{comment.id}: #{e.class}: #{e.message}"
+  end
+
+  # +subject+ is a Message, a CommandInvocation or a DocumentComment, which
+  # comes with the app's +base_url+
+  def perform(webhook, subject, base_url = nil)
     return if webhook.disabled?
 
-    payload = payload_for(webhook, subject)
+    payload = payload_for(webhook, subject, base_url)
     return if payload.nil?
 
     fetcher = SafeHttpFetcher.new(max_bytes: MAX_RESPONSE_BYTES, user_agent: USER_AGENT)
     response = deliver(webhook, payload, fetcher)
     webhook.record_success!(response.status)
+    # A comment's webhook answers in the comment thread through the API
+    return if subject.is_a?(DocumentComment)
 
     text = reply_text(response)
     reply(webhook, subject.channel, text) if text
@@ -74,8 +93,11 @@ class OutgoingWebhookJob < ApplicationJob
   private
 
   # The form to send, or nil when the webhook doesn't send +subject+
-  def payload_for(webhook, subject)
-    if subject.is_a?(CommandInvocation)
+  def payload_for(webhook, subject, base_url)
+    if subject.is_a?(DocumentComment)
+      fields = DocumentCommentEventPresenter.present(subject, base_url: base_url)
+      webhook.payload_for_document_comment(fields) if webhook.sends_document_comment?(subject, fields[:event])
+    elsif subject.is_a?(CommandInvocation)
       webhook.payload_for_command(subject) if webhook.sends_command?(subject)
     elsif webhook.sends?(subject)
       trigger_word = webhook.trigger_word_for(subject.plain_text)

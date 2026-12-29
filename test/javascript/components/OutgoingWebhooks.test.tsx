@@ -149,6 +149,11 @@ describe("OrganizationSettingsOutgoingWebhooksSection", () => {
     setValue("outgoing-webhook-trigger-words", "!deploy, status ,");
     const checkbox = document.querySelector("input[type='checkbox']") as HTMLInputElement;
     act(() => checkbox.click());
+    // Document comment replies, kept as their event's trigger word
+    const replies = Array.from(document.querySelectorAll("label")).find((label) =>
+      label.textContent?.includes("Replies to comments")
+    )!.querySelector("input") as HTMLInputElement;
+    act(() => replies.click());
 
     await act(async () => button("Create outgoing webhook").click());
     await flush();
@@ -157,7 +162,7 @@ describe("OrganizationSettingsOutgoingWebhooksSection", () => {
       name: "Echo",
       url: "https://bot.example.com/parletto",
       channel_ids: [1],
-      trigger_words: ["!deploy", "status"],
+      trigger_words: ["!deploy", "status", "document.comment.replied"],
     });
     const token = document.querySelector("input[aria-label='Outgoing webhook token']") as HTMLInputElement;
     expect(token.value).toBe("secret-token");

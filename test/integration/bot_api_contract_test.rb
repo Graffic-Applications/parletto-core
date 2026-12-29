@@ -66,6 +66,25 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     "api/v1/channel_canvases#revisions" => { status: :not_found, path: { channel_id: :other_channel } },
     "api/v1/channel_canvases#revision" => { status: :not_found,
       path: { channel_id: :other_channel, revision_id: :other_message } },
+    "api/v1/channel_documents#index" => { status: :not_found, path: { channel_id: :other_channel } },
+    "api/v1/channel_documents#show" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/channel_documents#create" => { status: :not_found, path: { channel_id: :other_channel },
+      params: { title: "Runbook", body_markdown: "# Runbook" } },
+    "api/v1/channel_documents#update" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message },
+      params: { body: "<div>Runbook</div>", version: 1 } },
+    "api/v1/channel_documents#destroy" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/channel_documents#revisions" => { status: :not_found, path: { channel_id: :other_channel, id: :other_message } },
+    "api/v1/channel_documents#revision" => { status: :not_found,
+      path: { channel_id: :other_channel, id: :other_message, revision_id: :other_message } },
+    "api/v1/document_comments#index" => { status: :not_found,
+      path: { channel_id: :other_channel, document_id: :other_message } },
+    "api/v1/document_comments#create" => { status: :not_found,
+      path: { channel_id: :other_channel, document_id: :other_message },
+      params: { quoted_text: "Runbook", start_offset: 0, end_offset: 7, body: "Hi" } },
+    "api/v1/document_comments#replies" => { status: :not_found,
+      path: { channel_id: :other_channel, document_id: :other_message, thread_id: :other_message }, params: { body: "Hi" } },
+    "api/v1/document_comments#update" => { status: :not_found,
+      path: { channel_id: :other_channel, document_id: :other_message, thread_id: :other_message }, params: { resolved: true } },
     "api/v1/message_forwards#create" => { status: :not_found, path: { message_id: :other_message },
       params: { channel_id: 1 } },
     "api/v1/polls#create" => { status: :not_found, path: { channel_id: :other_channel },
@@ -196,14 +215,9 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     assert problems.empty?, "Bot API contract broken:\n#{problems.join("\n")}"
   end
 
-  # Routes people use that bots get later: until then a valid bot token
-  # gets a 403 in the bot error shape. Document comments are for bots in
-  # PCORE-851, when they move to BOT_ACTIONS and SCENARIOS.
+  # Routes people use that bots don't: a valid bot token gets a 403 in the
+  # bot error shape. Deleting a document comment stays people-only.
   PEOPLE_ONLY = %w[
-    api/v1/document_comments#index
-    api/v1/document_comments#create
-    api/v1/document_comments#replies
-    api/v1/document_comments#update
     api/v1/document_comments#destroy_comment
   ].freeze
 

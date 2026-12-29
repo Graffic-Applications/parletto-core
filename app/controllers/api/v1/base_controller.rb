@@ -57,6 +57,12 @@ module Api
         # The Canvas of a channel the bot is in, its edit history and
         # saving it, as for any member; not an archived channel's save
         "api/v1/channel_canvases" => %w[show update revisions revision],
+        # The documents under the Docs tab of a channel the bot is in: list,
+        # make, read, save, delete and their edit history, as for any member
+        "api/v1/channel_documents" => %w[index show create update destroy revisions revision],
+        # Comment threads on those documents: read, comment, reply, resolve
+        # and reopen, as for any member; deleting a comment stays people-only
+        "api/v1/document_comments" => %w[index create replies update],
         # Forwards from and to channels the bot is in
         "api/v1/message_forwards" => %w[create],
         # Voting and creating polls in a channel the
@@ -122,6 +128,8 @@ module Api
       # before authenticate_bot is, so it runs right after it and before the
       # rate limits.
       IDEMPOTENT_ACTIONS = {
+        "api/v1/channel_documents" => %w[create],
+        "api/v1/document_comments" => %w[create replies],
         "api/v1/message_forwards" => %w[create],
         "api/v1/message_reminders" => %w[create],
         "api/v1/messages" => %w[create replies reactions],
@@ -175,6 +183,8 @@ module Api
         "api/v1/blocks" => %w[create destroy],
         "api/v1/channel_bookmarks" => %w[create update destroy],
         "api/v1/channel_canvases" => %w[update],
+        "api/v1/channel_documents" => %w[create update destroy],
+        "api/v1/document_comments" => %w[create replies update],
         "api/v1/content_reports" => %w[create],
         "api/v1/messages" => %w[create update destroy replies reactions destroy_reaction mark_read mark_unread toggle_thread_mute],
         "api/v1/message_forwards" => %w[create],

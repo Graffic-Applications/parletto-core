@@ -31,6 +31,12 @@ module Api
     # under the bot's own messages (ButtonClick), on the click's id as for
     # reactions. A member who changes their choice is a new click.
     #
+    # With document_comments_after it also lists comments people wrote on
+    # the documents of the bot's channels (DocumentComment), on the
+    # comment's id as for reactions: "document.comment.created" for one that
+    # opens a thread, "document.comment.replied" for a reply. Never the
+    # bot's own.
+    #
     # ?limit= sizes each page, clamped as on channel reads.
     #
     # ?wait= long-polls: with nothing new on any cursor the caller passed, the
@@ -85,6 +91,9 @@ module Api
         if params[:clicks_after].present? && !params[:clicks_after].to_s.match?(/\A\d+\z/)
           return render json: { success: false, errors: [ "clicks_after is invalid" ] }, status: :bad_request
         end
+        if params[:document_comments_after].present? && !params[:document_comments_after].to_s.match?(/\A\d+\z/)
+          return render json: { success: false, errors: [ "document_comments_after is invalid" ] }, status: :bad_request
+        end
 
         after_id = params[:after_id].to_i
         wait_for_events(after_id, edits_cursor, deletions_cursor, reminders_cursor, commands_cursor)
@@ -138,12 +147,21 @@ module Api
           more_clicks = click_page.length > page_size
           clicks = click_page.first(page_size)
         end
+        document_comments = []
+        more_document_comments = false
+        if params[:document_comments_after].present?
+          comment_page = document_comments_scope(params[:document_comments_after].to_i).to_a
+          more_document_comments = comment_page.length > page_size
+          document_comments = comment_page.first(page_size)
+        end
+        first_comment_ids = DocumentCommentEventPresenter.first_comment_ids_for(document_comments)
         # Reply counts for the page's roots in one query
         thread_summaries = Message.thread_summaries(events + edits)
         forward_options = forwarded_card_options(events + edits)
         Message.preload_button_clicks(events + edits)
 
-        count = events.size + edits.size + deletions.size + reactions.size + reminders.size + commands.size + clicks.size
+        count = events.size + edits.size + deletions.size + reactions.size + reminders.size + commands.size + clicks.size +
+          document_comments.size
         log_poll(count) if count.positive?
 
         render json: {
@@ -154,8 +172,10 @@ module Api
             reactions.map { |r| present_reaction(r) } +
             reminders.map { |r| present_reminder(r) } +
             commands.map { |c| present_command(c) } +
-            clicks.map { |c| present_click(c) },
-          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders || more_commands || more_clicks,
+            clicks.map { |c| present_click(c) } +
+            document_comments.map { |c| DocumentCommentEventPresenter.present(c, base_url: request.base_url, first_comment_ids: first_comment_ids) },
+          has_more: has_more || more_edits || more_deletions || more_reactions || more_reminders || more_commands || more_clicks ||
+            more_document_comments,
           newest_id: events.last&.id,
           # The last edit while more are waiting, else now: every edit up to
           # now came back, and a message this page returns as new already
@@ -175,7 +195,9 @@ module Api
           commands_cursor: format_edits_cursor(*(more_commands ? [ commands.last.created_at, commands.last.id ] : [ now, 0 ])),
           # As for reactions: the last click returned, else the caller's
           # cursor, else the newest click on the bot's messages
-          clicks_cursor: clicks.last&.id || newest_click_id(params[:clicks_after])
+          clicks_cursor: clicks.last&.id || newest_click_id(params[:clicks_after]),
+          # And for comments on documents
+          document_comments_cursor: document_comments.last&.id || newest_document_comment_id(params[:document_comments_after])
         }
       end
 
@@ -213,6 +235,8 @@ module Api
           (reminders_cursor && reminders_scope(*reminders_cursor).exists?) ||
           (commands_cursor && commands_scope(*commands_cursor).exists?) ||
           (params[:clicks_after].present? && clicks_scope(params[:clicks_after].to_i).exists?) ||
+          (params[:document_comments_after].present? &&
+            document_comments_scope(params[:document_comments_after].to_i).exists?) ||
           false
       end
 
@@ -311,6 +335,28 @@ module Api
         return after.to_i if after.present?
 
         ButtonClick.where(message_id: bot_messages_scope.select(:id)).maximum(:id).to_i
+      end
+
+      # Comments others wrote on the documents of the channels the bot can
+      # read now, oldest first. Each is one event, so a thread opened and
+      # replied to between polls is two.
+      def document_comments_scope(after)
+        document_comments_feed.where("document_comments.id > ?", after)
+          # A comment whose author is gone (nil) still counts
+          .where("document_comments.author_id IS NULL OR document_comments.author_id <> ?", current_bot.user_id)
+          .includes(:author, thread: :channel_document)
+          .order(id: :asc).limit(page_size + 1)
+      end
+
+      def newest_document_comment_id(after)
+        return after.to_i if after.present?
+
+        document_comments_feed.maximum(:id).to_i
+      end
+
+      def document_comments_feed
+        DocumentComment.joins(thread: :channel_document)
+          .where(channel_documents: { channel_id: visible_channel_ids })
       end
 
       # Times members ran the bot's commands after the cursor, in channels it
