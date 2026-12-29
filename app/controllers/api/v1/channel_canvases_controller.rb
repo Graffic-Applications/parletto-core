@@ -1,11 +1,17 @@
 module Api
   module V1
-    # The channel's canvas (ChannelCanvas) under its Canvas tab, and the
-    # canvas's edit history. Scoped like the channel's messages: anyone who
-    # can see the channel can read them (a public channel's preview too),
-    # only its members can save; everyone else gets a 404. An archived
-    # channel's canvas can be read but not changed.
+    # Legacy: the channel's one canvas from before documents. It is now the
+    # channel's first document (ChannelDocument, by creation), so clients and
+    # bots written for the canvas keep working; ChannelDocumentsController
+    # has the rest. A channel without documents reads as an empty canvas at
+    # version 0, and its first save makes a document titled "Canvas".
+    # Scoped like the channel's messages: anyone who can see the channel can
+    # read it (a public channel's preview too), only its members can save;
+    # everyone else gets a 404. An archived channel's canvas can be read but
+    # not changed.
     class ChannelCanvasesController < BaseController
+      include ChannelDocumentJson
+
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
@@ -20,7 +26,7 @@ module Api
 
       # PUT { body, version }: version is the one the edit started from
       def update
-        base_version = Integer(params[:version].to_s, 10, exception: false)
+        base_version = integer_param(:version)
         if base_version.nil? || base_version.negative?
           return render json: { errors: [ "version must be the canvas version the edit started from" ] },
             status: :unprocessable_entity
@@ -29,7 +35,7 @@ module Api
           return render json: { errors: [ "body must be the canvas's HTML" ] }, status: :unprocessable_entity
         end
 
-        canvas = ChannelCanvas.save_edit!(channel: @channel, user: current_user, body: params[:body],
+        canvas = ChannelDocument.save_canvas_edit!(channel: @channel, user: current_user, body: params[:body],
           base_version: base_version)
         canvas.broadcast_update
         render json: { success: true, canvas: canvas_json(canvas) }
@@ -40,29 +46,12 @@ module Api
         }, status: :conflict
       end
 
-      # Newest first, a page at a time: ?before=<version> for the next page
       def revisions
-        canvas = @channel.canvas
-        return render json: { success: true, revisions: [], has_more: false } unless canvas
-
-        scope = canvas.revisions.includes(:editor).newest_first
-        before = Integer(params[:before].to_s, 10, exception: false)
-        scope = scope.where(version: ...before) if before
-        page = scope.limit(ChannelCanvasRevision::PAGE_SIZE + 1).to_a
-        has_more = page.size > ChannelCanvasRevision::PAGE_SIZE
-        page = page.first(ChannelCanvasRevision::PAGE_SIZE)
-
-        render json: { success: true, revisions: page.map { |revision| revision_json(revision) }, has_more: has_more }
+        render_revisions(@channel.canvas)
       end
 
       def revision
-        canvas = @channel.canvas or return not_found
-        revision = canvas.revisions.find(params[:revision_id])
-
-        render json: {
-          success: true,
-          revision: revision_json(revision).merge(body: render_body(revision.body))
-        }
+        render_revision(@channel.canvas)
       end
 
       private
@@ -82,27 +71,6 @@ module Api
           last_edited_by: person_json(canvas&.last_edited_by),
           updated_at: canvas&.updated_at&.iso8601
         }
-      end
-
-      def revision_json(revision)
-        {
-          id: revision.id,
-          version: revision.version,
-          created_at: revision.created_at.iso8601,
-          editor: person_json(revision.editor)
-        }
-      end
-
-      def person_json(user)
-        user && { id: user.id, name: user.name }
-      end
-
-      # Rendered like a message: Action Text's sanitizer, then files and
-      # mentions as the message list shows them
-      def render_body(rich_text)
-        return "" if rich_text&.body.nil?
-
-        ApplicationController.helpers.highlight_mentions(rich_text, organization: current_organization)
       end
     end
   end

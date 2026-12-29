@@ -3,7 +3,7 @@ require "application_system_test_case"
 # On a computer the header shows a channel's name in full when there is room,
 # with or without a topic. In a narrow column (next to the thread panel) a
 # long name truncates, and the topic gives up its width first, while the
-# Messages / Canvas tabs keep theirs. PCORE-735: a
+# Messages / Docs tabs keep theirs. PCORE-735: a
 # negative margin on the name button cut "design" to "des…" at 1400px.
 class ChannelHeaderNameTest < ApplicationSystemTestCase
   NAME = "[data-channel-details] span.truncate".freeze
@@ -50,8 +50,8 @@ class ChannelHeaderNameTest < ApplicationSystemTestCase
     end
     # The tabs at the right of the row go down to their icons and stay whole,
     # left of the thread panel, with the name still showing
-    canvas = find("[role='tablist'][aria-label='Channel views'] [role='tab'][title='Canvas']")
-    assert_equal "Canvas", canvas.text(:all).strip
+    canvas = find("[role='tablist'][aria-label='Channel views'] [role='tab'][title='Docs']")
+    assert_equal "Docs", canvas.text(:all).strip
     page.document.synchronize do
       tab = canvas.rect
       column = find("#channel-column").rect

@@ -34,7 +34,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread`; [buttons](#buttons) under its own messages: `buttons` on `POST`, `POST /:id/replies` and `PATCH /:id` (clicking a button is for people only) |
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
 | `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
-| `api/v1/channel_canvases` | `show update revisions revision` | [Canvas](#canvas): `GET` and `PUT /api/v1/channels/:channel_id/canvas`, `GET …/canvas/revisions`, `GET …/canvas/revisions/:revision_id` |
+| `api/v1/channel_canvases` | `show update revisions revision` | [Canvas](#canvas) (legacy: the channel's first document): `GET` and `PUT /api/v1/channels/:channel_id/canvas`, `GET …/canvas/revisions`, `GET …/canvas/revisions/:revision_id` |
 | `api/v1/message_forwards` | `create` | [Forward](#forward-a-message): `POST /api/v1/messages/:message_id/forward` |
 | `api/v1/polls` | `create vote` | [Create a poll](#create-a-poll): `POST /api/v1/channels/:channel_id/polls`; [vote](#vote-in-a-poll): `POST …/polls/:poll_id/vote` |
 | `api/v1/custom_emojis` | `index` | [List custom emoji](#custom-emoji): `GET /api/v1/custom_emojis` |
@@ -1230,7 +1230,9 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 
 ### Canvas
 
-Each channel has one Canvas, the document under its Canvas tab. A bot can read it and its edit history, and save it, in a channel or DM it is in, as any member can. Members with the tab open see the new version right away. Use it to keep a plan, a runbook or a report in one place and post a one-line message pointing at it. (One document per channel for now; several documents with comments will come later.)
+> **Legacy.** A channel now has several documents under its Docs tab, and these `canvas` routes work on the channel's first one (by creation; an upgraded canvas became a document titled "Canvas"). They keep working as described here. A bot API for all of a channel's documents is coming: see Documents in PCORE-851.
+
+The Canvas is the channel's first document under its Docs tab. A bot can read it and its edit history, and save it, in a channel or DM it is in, as any member can. Members with the document open see the new version right away. Use it to keep a plan, a runbook or a report in one place and post a one-line message pointing at it.
 
 `GET /api/v1/channels/:channel_id/canvas` reads it:
 
@@ -1247,7 +1249,7 @@ Each channel has one Canvas, the document under its Canvas tab. A bot can read i
 }
 ```
 
-A channel that has never had a Canvas reads as an empty one: `version` `0`, `body` `""`, `last_edited_by` and `updated_at` `null`.
+A channel with no documents reads as an empty Canvas: `version` `0`, `body` `""`, `last_edited_by` and `updated_at` `null`. Its first save (from `version` `0`) makes a document titled "Canvas".
 
 `PUT /api/v1/channels/:channel_id/canvas` with the whole new `body`, as Trix (Action Text) HTML like a message's `content`, and the `version` the edit started from saves it, and answers with the canvas in the same shape at the next version. Each save writes a revision with the bot's user as its editor:
 

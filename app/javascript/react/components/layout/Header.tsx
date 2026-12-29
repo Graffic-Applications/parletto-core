@@ -22,7 +22,7 @@ interface HeaderProps {
   // name, which hold everything done to the channel. With it a phone shows
   // only the name and Search.
   onShowDetails?: () => void;
-  // Computers only: the Messages / Canvas tabs, at the right of the row
+  // Computers only: the Messages / Docs tabs, at the right of the row
   tabs?: React.ReactNode;
 }
 
@@ -183,7 +183,7 @@ export const Header: React.FC<HeaderProps> = ({
             <Search className="w-4 h-4" />
           </button>
         )}
-        {/* A computer's Messages / Canvas tabs, in the header row so the
+        {/* A computer's Messages / Docs tabs, in the header row so the
             message list keeps the height of a row of its own */}
         {tabs}
       </div>

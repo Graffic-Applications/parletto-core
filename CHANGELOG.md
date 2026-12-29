@@ -8,6 +8,14 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Docs: a channel can now have many documents, as Slack has canvases in a channel. The channel's Docs tab lists them with who last edited each and when, and New document makes one; opening one shows it with its title, and Edit changes the title and the text in the same editor as before, against the version it started from (someone else's save in between still asks you to reload, keeping your text to copy). History and Delete (for whoever made it, the channel's creator and organization owners) are per document. Works on a computer and a phone. The new `/api/v1/channels/:channel_id/documents` API lists (`GET`), makes (`POST { title, body }`), reads (`GET …/:id`), saves (`PUT …/:id { title?, body?, version }`, a `409` on a stale version) and deletes (`DELETE …/:id`) them, with `GET …/:id/revisions` and `…/revisions/:revision_id` for the history; people only for now. Members with the tab open get a `document_update` event with the document's id and version. Organization exports carry every document, and imports still read an older export's canvas.
+
+### Changed
+
+- The Canvas tab is now Docs, and each channel's canvas is its first document, titled "Canvas", with its text, versions and history. Links with `?tab=canvas` open Docs. The upgrade runs 1 migration that moves every canvas, its saved versions and their text into documents and removes the canvas tables, so take a backup first (see UPGRADING). The `GET`/`PUT /api/v1/channels/:channel_id/canvas` and `…/canvas/revisions` routes are now legacy: they keep working, for bots too, on the channel's first document. The `canvas_update` event is now `document_update` (with `document_id`).
+
 ### Fixed
 
 - Channels in the sidebar sort A–Z regardless of capitalization, the same on SQLite and PostgreSQL: "alpha" now comes before "General" on SQLite too, as in Slack. (PCORE-856)

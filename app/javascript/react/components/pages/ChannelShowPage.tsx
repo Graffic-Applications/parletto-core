@@ -7,15 +7,16 @@ import { Header } from "../layout/Header";
 import { MessageList, MessageListHandle } from "../messages/MessageList";
 import { MessageForm } from "../messages/MessageForm";
 import { ChannelIntro } from "../messages/ChannelIntro";
-import { ChannelCanvasPanel } from "../canvas/ChannelCanvasPanel";
+import { ChannelDocsPanel } from "../documents/ChannelDocsPanel";
 import { MessageSearchOverlay } from "../search/MessageSearch";
 import {
-  CANVAS_TAB_PARAM,
+  CHANNEL_VIEW_PARAM,
   ChannelView,
+  DOCUMENT_PARAM,
   ChannelViewTabs,
   channelViewPanelId,
   channelViewTabId,
-} from "../canvas/ChannelViewTabs";
+} from "../documents/ChannelViewTabs";
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
 import {
@@ -361,19 +362,33 @@ const ChannelShowPageContent: React.FC = () => {
   // Parletto's welcome DM takes no messages or replies (the server
   // refuses them too)
   const systemDm = !!channel?.system_dm;
-  // Channels have a Canvas tab (?tab=canvas); DMs only their messages.
-  // A computer shows the tabs in the header row, a phone under it.
+  // Channels have a Docs tab (?tab=docs, and &doc=<id> for an open
+  // document; ?tab=canvas from before documents opens it too); DMs only
+  // their messages. A computer shows the tabs in the header row, a phone
+  // under it.
   const isDesktop = useMediaQuery(DESKTOP_QUERY);
-  const hasCanvas = !!channel && channel.kind !== "direct_message";
+  const hasDocs = !!channel && channel.kind !== "direct_message";
+  const viewParam = searchParams.get(CHANNEL_VIEW_PARAM);
   const view: ChannelView =
-    hasCanvas && searchParams.get(CANVAS_TAB_PARAM) === "canvas"
-      ? "canvas"
+    hasDocs && (viewParam === "docs" || viewParam === "canvas")
+      ? "docs"
       : "messages";
+  const openDocumentId =
+    Number.parseInt(searchParams.get(DOCUMENT_PARAM) ?? "", 10) || null;
   const showView = (next: ChannelView) =>
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
-      if (next === "canvas") params.set(CANVAS_TAB_PARAM, "canvas");
-      else params.delete(CANVAS_TAB_PARAM);
+      if (next === "docs") params.set(CHANNEL_VIEW_PARAM, "docs");
+      else params.delete(CHANNEL_VIEW_PARAM);
+      params.delete(DOCUMENT_PARAM);
+      return params;
+    });
+  const openDocument = (documentId: number | null) =>
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      params.set(CHANNEL_VIEW_PARAM, "docs");
+      if (documentId === null) params.delete(DOCUMENT_PARAM);
+      else params.set(DOCUMENT_PARAM, String(documentId));
       return params;
     });
 
@@ -703,7 +718,7 @@ const ChannelShowPageContent: React.FC = () => {
               navigate(organizationId ? `/organizations/${organizationId}` : "/");
             }}
             tabs={
-              hasCanvas &&
+              hasDocs &&
               isDesktop && (
                 <ChannelViewTabs view={view} onChange={showView} inHeader />
               )
@@ -727,7 +742,7 @@ const ChannelShowPageContent: React.FC = () => {
             canRemoveMembers={!!channel.can_remove_members}
           />
           {/* A phone's tabs get a row of their own under the header */}
-          {hasCanvas && !isDesktop && (
+          {hasDocs && !isDesktop && (
             <ChannelViewTabs view={view} onChange={showView} />
           )}
           <ChannelBookmarksBar
@@ -880,35 +895,37 @@ const ChannelShowPageContent: React.FC = () => {
             channelName={channel.name}
             isSaving={makePrivateMutation.isPending}
           />
-          {view === "canvas" && (
+          {view === "docs" && (
             <div
               role="tabpanel"
-              id={channelViewPanelId("canvas")}
-              aria-labelledby={channelViewTabId("canvas")}
+              id={channelViewPanelId("docs")}
+              aria-labelledby={channelViewTabId("docs")}
               className="flex-1 min-h-0 flex flex-col"
             >
-              <ChannelCanvasPanel
+              <ChannelDocsPanel
                 channelId={channelId}
                 organizationId={channel.organization_id}
+                openDocumentId={openDocumentId}
+                onOpenDocument={openDocument}
                 readOnly={channel.archived || previewing}
                 readOnlyNote={
                   channel.archived
-                    ? "This channel is archived, so its canvas can't be edited."
+                    ? "This channel is archived, so its docs can't be edited."
                     : previewing
-                      ? "Join the channel to edit its canvas."
+                      ? "Join the channel to edit its docs."
                       : undefined
                 }
               />
             </div>
           )}
-          {/* Kept mounted behind the Canvas tab, so the list keeps its place */}
+          {/* Kept mounted behind the Docs tab, so the list keeps its place */}
           <div
-            {...(hasCanvas && {
+            {...(hasDocs && {
               role: "tabpanel",
               id: channelViewPanelId("messages"),
               "aria-labelledby": channelViewTabId("messages"),
             })}
-            className={view === "canvas" ? "hidden" : "contents"}
+            className={view === "docs" ? "hidden" : "contents"}
           >
             <MessageList
               ref={messageListRef}

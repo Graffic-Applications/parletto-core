@@ -1,9 +1,9 @@
 import React, { useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ArrowLeft } from "lucide-react";
-import { channelCanvasService } from "../../lib/services/channelCanvas";
+import { channelDocumentsService } from "../../lib/services/channelDocuments";
 import { formatFullDateTime } from "../../lib/utils/dateFormatting";
-import type { ChannelCanvasRevision } from "../../types";
+import type { ChannelDocumentRevision } from "../../types";
 import { Button, LoadingSpinner } from "../ui";
 import {
   Dialog,
@@ -13,28 +13,29 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 
-interface ChannelCanvasHistoryDialogProps {
+interface ChannelDocumentHistoryDialogProps {
   channelId: number;
+  documentId: number;
   isOpen: boolean;
   onClose: () => void;
 }
 
-const editorName = (revision: ChannelCanvasRevision) =>
+const editorName = (revision: ChannelDocumentRevision) =>
   revision.editor?.name ?? "A former member";
 
 /**
- * The canvas's saved versions, newest first, a page at a time. Opening one
+ * A document's saved versions, newest first, a page at a time. Opening one
  * shows it as it was saved.
  */
-export const ChannelCanvasHistoryDialog: React.FC<
-  ChannelCanvasHistoryDialogProps
-> = ({ channelId, isOpen, onClose }) => {
-  const [selected, setSelected] = useState<ChannelCanvasRevision | null>(null);
+export const ChannelDocumentHistoryDialog: React.FC<
+  ChannelDocumentHistoryDialogProps
+> = ({ channelId, documentId, isOpen, onClose }) => {
+  const [selected, setSelected] = useState<ChannelDocumentRevision | null>(null);
 
   const revisions = useInfiniteQuery({
-    queryKey: ["channelCanvasRevisions", channelId],
+    queryKey: ["channelDocumentRevisions", channelId, documentId],
     queryFn: ({ pageParam }) =>
-      channelCanvasService.revisions(channelId, pageParam),
+      channelDocumentsService.revisions(channelId, documentId, pageParam),
     initialPageParam: undefined as number | undefined,
     getNextPageParam: (lastPage) =>
       lastPage.has_more
@@ -47,9 +48,15 @@ export const ChannelCanvasHistoryDialog: React.FC<
   });
 
   const revision = useQuery({
-    queryKey: ["channelCanvasRevision", channelId, selected?.id],
+    queryKey: ["channelDocumentRevision", channelId, documentId, selected?.id],
     queryFn: async () =>
-      (await channelCanvasService.revision(channelId, selected!.id)).revision,
+      (
+        await channelDocumentsService.revision(
+          channelId,
+          documentId,
+          selected!.id
+        )
+      ).revision,
     enabled: isOpen && !!selected,
   });
 
@@ -65,7 +72,7 @@ export const ChannelCanvasHistoryDialog: React.FC<
       <DialogContent className="max-w-2xl max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle>
-            {selected ? `Version ${selected.version}` : "Canvas history"}
+            {selected ? `Version ${selected.version}` : "Document history"}
           </DialogTitle>
           <DialogDescription>
             {selected
@@ -94,7 +101,7 @@ export const ChannelCanvasHistoryDialog: React.FC<
                 </p>
               ) : (
                 <div
-                  data-testid="canvas-revision-body"
+                  data-testid="document-revision-body"
                   className="prose prose-sm max-w-none rounded-md border border-gray-200 p-3"
                   dangerouslySetInnerHTML={{ __html: revision.data?.body ?? "" }}
                 />
@@ -109,7 +116,7 @@ export const ChannelCanvasHistoryDialog: React.FC<
           ) : (
             <>
               <ul
-                aria-label="Canvas versions"
+                aria-label="Document versions"
                 className="divide-y divide-gray-100"
               >
                 {list.map((item) => (

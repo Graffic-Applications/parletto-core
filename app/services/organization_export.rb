@@ -6,8 +6,8 @@
 #
 # Attachments are listed with an absolute download URL; the file bytes are not in
 # the export. Custom emoji images are small, so their bytes are (base64). Polls
-# are not exported yet. A channel's canvas comes with its history, its files
-# listed the same way.
+# are not exported yet. A channel's documents come with their history, their
+# files listed the same way.
 class OrganizationExport
   def initialize(organization:, user:, base_url:)
     @organization = organization
@@ -132,9 +132,9 @@ class OrganizationExport
       .group_by(&:first).transform_values { |pairs| pairs.map(&:last) }
 
     bookmarks = ChannelBookmark.where(channel_id: readable_channels.select(:id)).ordered.group_by(&:channel_id)
-    canvases = ChannelCanvas.where(channel_id: readable_channels.select(:id))
+    documents = ChannelDocument.where(channel_id: readable_channels.select(:id)).ordered
       .includes(rich_text_body: { embeds_attachments: :blob }, revisions: { rich_text_body: { embeds_attachments: :blob } })
-      .index_by(&:channel_id)
+      .group_by(&:channel_id)
 
     readable_channels.order(:id).map do |channel|
       data = {
@@ -154,17 +154,18 @@ class OrganizationExport
       # A DM with yourself, not one whose other member left
       data[:self_dm] = true if channel.self_dm?
       data[:bookmarks] = bookmarks.fetch(channel.id, []).map { |bookmark| bookmark_data(bookmark) }
-      data[:canvas] = canvases[channel.id] && canvas_data(canvases[channel.id])
+      data[:documents] = documents.fetch(channel.id, []).map { |document| document_data(document) }
       data
     end
   end
 
-  # The channel's canvas with every saved version, oldest first. Users by id,
-  # as in members; nil for a deleted account.
-  def canvas_data(canvas)
-    { version: canvas.lock_version, last_edited_by_id: canvas.last_edited_by_id, updated_at: canvas.updated_at,
-      **rich_text_data(canvas.body),
-      revisions: canvas.revisions.sort_by(&:version).map do |revision|
+  # One of the channel's documents with every saved version, oldest first.
+  # Users by id, as in members; nil for a deleted account.
+  def document_data(document)
+    { title: document.title, created_by_id: document.created_by_id, created_at: document.created_at,
+      version: document.lock_version, last_edited_by_id: document.last_edited_by_id, updated_at: document.updated_at,
+      **rich_text_data(document.body),
+      revisions: document.revisions.sort_by(&:version).map do |revision|
         { version: revision.version, editor_id: revision.editor_id, created_at: revision.created_at,
           **rich_text_data(revision.body) }
       end }
