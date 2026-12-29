@@ -110,7 +110,8 @@ class MobileSettingsFieldsTest < ApplicationSystemTestCase
     cdp("Emulation.setDeviceMetricsOverride", width: width, height: height, deviceScaleFactor: 3, mobile: true)
   end
 
+  # find waits for the field; right after a visit it may not be rendered yet (PCORE-857)
   def font_size(selector)
-    page.evaluate_script("getComputedStyle(document.querySelector(arguments[0])).fontSize", selector)
+    find(selector).evaluate_script("getComputedStyle(this).fontSize")
   end
 end
