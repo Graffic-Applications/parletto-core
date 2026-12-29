@@ -456,6 +456,56 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal "compact", @user.reload.message_display
   end
 
+  test "quick reactions default to null, save a list, and clear back to most recent" do
+    assert_nil @user.quick_reactions
+    get "/api/v1/users/current", as: :json
+    assert response.parsed_body["user"].key?("quick_reactions")
+    assert_nil response.parsed_body.dig("user", "quick_reactions")
+
+    patch "/api/v1/users/current", params: { quick_reactions: [ "👀", "🎉", ":party-parrot:" ] }, as: :json
+
+    assert_response :success
+    assert_equal [ "👀", "🎉", ":party-parrot:" ], @user.reload.quick_reactions
+    assert_equal [ "👀", "🎉", ":party-parrot:" ], response.parsed_body.dig("user", "quick_reactions")
+    assert_equal '["👀","🎉",":party-parrot:"]', @user.read_attribute_before_type_cast(:quick_reactions)
+
+    get "/api/v1/users/current", as: :json
+    assert_equal [ "👀", "🎉", ":party-parrot:" ], response.parsed_body.dig("user", "quick_reactions")
+
+    patch "/api/v1/users/current", params: { user: { quick_reactions: [] } }, as: :json
+    assert_response :success
+    assert_equal [], @user.reload.quick_reactions
+
+    patch "/api/v1/users/current", params: { quick_reactions: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.quick_reactions
+    assert_nil @user.read_attribute_before_type_cast(:quick_reactions)
+    assert_nil response.parsed_body.dig("user", "quick_reactions")
+  end
+
+  test "quick reactions are refused when too long, not an array, or not all emoji strings" do
+    @user.update!(quick_reactions: [ "👀" ])
+
+    [
+      Array.new(User::QUICK_REACTIONS_MAX + 1) { |i| ":e#{i}:" },
+      "👀",
+      { "first" => "👀" },
+      [ "👀", 1 ],
+      [ "👀", { "emoji" => "🎉" } ],
+      [ "👀", " " ],
+      [ "x" * (User::RECENT_EMOJI_LENGTH_MAX + 1) ]
+    ].each do |value|
+      patch "/api/v1/users/current", params: { quick_reactions: value }, as: :json
+
+      assert_response :unprocessable_entity, "#{value.inspect} should be refused"
+      assert_equal [ "👀" ], @user.reload.quick_reactions
+    end
+
+    patch "/api/v1/users/current", params: { quick_reactions: Array.new(User::QUICK_REACTIONS_MAX) { |i| ":e#{i}:" } }, as: :json
+    assert_response :success
+    assert_equal User::QUICK_REACTIONS_MAX, @user.reload.quick_reactions.length
+  end
+
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")

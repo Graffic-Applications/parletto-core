@@ -69,6 +69,9 @@ export interface User {
   message_display?: MessageDisplay;
   // The composer turns typed emoticons into emoji; on unless false
   convert_emoticons?: boolean;
+  // The one-click reactions the user chose, before the recent ones; null
+  // shows the most recent
+  quick_reactions?: string[] | null;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages
