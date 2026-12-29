@@ -222,6 +222,8 @@ export interface Message {
   deleted?: boolean;
   deleted_at?: string;
   link_preview?: LinkPreview | null;
+  // Its author (or an owner) removed the preview; only sent when true
+  link_preview_removed?: true;
   // Its first link when that is a link to a message: only the link, each
   // viewer fetches the card (MessageUnfurl) under their own access
   message_unfurl_url?: string | null;

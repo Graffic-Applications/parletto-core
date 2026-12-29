@@ -942,7 +942,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 
 `content` is read as HTML, like the message editor's output. Plain text works, but text that looks like a tag, such as `<branch>`, is read as one: escape `<` as `&lt;` to keep it. For formatting, send HTML such as `<div>Build <strong>passed</strong></div>`. Unsafe HTML is removed. The text can be up to 4,000 characters, not counting tags. Members in the channel are notified as for any message.
 
-A bot's messages get a link preview like anyone's: the server unfurls the first `http(s)` link a moment after the post, and messages a bot reads have it in `link_preview` (`null` without one). The message's author can remove it with the × on the card; for a bot's message nobody can, and the bot's token can't either. An organization owner can turn link previews off for the whole organization in Settings → Details: then no link is unfurled and `link_preview` is `null` everywhere.
+A bot's messages get a link preview like anyone's: the server unfurls the first `http(s)` link a moment after the post, and messages a bot reads have it in `link_preview` (`null` without one). The message's author or an organization owner can remove it with the × on the card or "Remove preview" in the message menu, and a bot removes the preview from its own message with `DELETE /api/v1/channels/:channel_id/messages/:id/link_preview` (`{ "success": true, "message": … }`; `403` on anyone else's message, `404` without a preview); a later edit doesn't unfurl that link again. An organization owner can turn link previews off for the whole organization in Settings → Details: then no link is unfurled and `link_preview` is `null` everywhere.
 
 #### Retries
 

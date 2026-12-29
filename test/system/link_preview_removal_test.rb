@@ -2,8 +2,10 @@ require "application_system_test_case"
 
 # Slack's × on a link preview (PCORE-647): the author removes it in their
 # browser, and it disappears without a reload for someone else with the
-# channel open. Nobody else gets the ×. And the organization's "Show link
-# previews" switch in Settings → Details hides every card.
+# channel open. Nobody else gets the ×. "Remove preview" in More actions
+# does the same, and an edit doesn't bring the card back (PCORE-868). And the
+# organization's "Show link previews" switch in Settings → Details hides
+# every card.
 class LinkPreviewRemovalSystemTest < ApplicationSystemTestCase
   def setup
     @created_objects = []
@@ -63,6 +65,48 @@ class LinkPreviewRemovalSystemTest < ApplicationSystemTestCase
     # Still gone after a reload
     open_channel(await_cable: false)
     within(message_selector) { assert_no_selector "[data-testid='link-preview']" }
+  end
+
+  test "Remove preview in More actions removes it live, and an edit doesn't bring it back" do
+    log_in_as(@other)
+    open_channel
+    within(message_selector) { assert_selector "[data-testid='link-preview']", text: "A post" }
+
+    using_session(:author) do
+      log_in_as(@user)
+      open_channel(await_cable: false)
+      choose_message_action(find(message_selector), "Remove preview")
+      within(message_selector) { assert_no_selector "[data-testid='link-preview']" }
+
+      choose_message_action(find(message_selector), "Edit message")
+      within("[role='dialog']") do
+        editor = find("trix-editor[aria-label='Edit message']", text: "See https://example.com/post")
+        editor.click
+        editor.send_keys(:end, " again")
+        click_button "Save"
+      end
+      assert_no_selector "[role='dialog']"
+      within(message_selector) { assert_text "See https://example.com/post again" }
+    end
+
+    within(message_selector) do
+      assert_text "See https://example.com/post again"
+      assert_no_selector "[data-testid='link-preview']"
+    end
+
+    # The job the edit enqueued fetches nothing
+    fetched = []
+    LinkPreviewFetcher.stub(:fetch, ->(url) { fetched << url; { url: url, title: "Back again" } }) do
+      LinkPreviewJob.perform_now(@message.reload)
+    end
+    assert_empty fetched
+    assert_nil @message.reload.link_preview
+
+    open_channel(await_cable: false)
+    within(message_selector) do
+      assert_text "See https://example.com/post again"
+      assert_no_selector "[data-testid='link-preview']"
+    end
   end
 
   test "an owner turns link previews off in Settings → Details and the cards go" do
