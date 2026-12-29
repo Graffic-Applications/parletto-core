@@ -416,6 +416,81 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_equal 2, target_channel("General").channel_bookmarks.count
   end
 
+  def write_commented_document
+    document = ChannelDocument.create_for!(channel: @general, user: @ana, title: "Goals", body: "<div>Ship the plan on Friday</div>")
+    text = document.document_text
+    @plan = text.locate(thread_id: 0, quoted_text: "plan", near_offset: 0)
+    @friday = text.locate(thread_id: 0, quoted_text: "Friday", near_offset: 0)
+    travel_to 2.hours.ago do
+      @open_thread = document.comment_threads.create!(author: @ana, quoted_text: "plan", start_offset: @plan[0], end_offset: @plan[1])
+      @open_thread.comments.create!(author: @ana, body: "Which plan?")
+    end
+    @open_thread.comments.create!(author: @owner, body: "The launch one")
+    @resolved_thread = document.comment_threads.create!(author: @owner, quoted_text: "Friday", start_offset: @friday[0],
+      end_offset: @friday[1], resolved_at: 1.hour.ago, resolved_by: @ana)
+    @resolved_thread.comments.create!(author: @owner, body: "Or Monday?")
+    document.wrap_comment_marks!([ [ @open_thread.id, "plan", @plan[0] ], [ @resolved_thread.id, "Friday", @friday[0] ] ])
+    write_export { |export| yield(export, export["channels"].find { |c| c["id"] == @general.id }["documents"].sole) }
+  end
+
+  test "a document's comment threads come across anchored and marked again, by the new accounts, resolved ones resolved (PCORE-861)" do
+    write_commented_document { |export, _| export }
+
+    result = import
+
+    document = target_channel("General").documents.sole
+    threads = document.comment_threads.order(:created_at)
+    assert_equal [ [ "plan", *@plan, new_ana, nil, nil ], [ "Friday", *@friday, @owner, new_ana, @resolved_thread.resolved_at.to_i ] ],
+      threads.map { |t| [ t.quoted_text, t.start_offset, t.end_offset, t.author, t.resolved_by, t.resolved_at&.to_i ] }
+    assert_equal @open_thread.created_at.to_i, threads.first.created_at.to_i
+    assert_equal [ [ new_ana, "Which plan?" ], [ @owner, "The launch one" ] ], threads.first.comments.map { |c| [ c.author, c.body ] }
+    assert_equal @open_thread.comments.map { |c| c.created_at.to_i }, threads.first.comments.map { |c| c.created_at.to_i }
+    assert threads.second.resolved?
+
+    # The marks hold the new threads' ids, and the text reads as it did
+    text = document.document_text
+    assert_equal({ threads.first.id => @plan, threads.second.id => @friday }, text.marks)
+    assert_equal "Ship the plan on Friday", text.text.strip
+    assert_equal [ 2, 3 ], [ result.document_comment_threads, result.document_comments ]
+    assert_includes result.summary, "Document comments: 3 in 2 threads"
+
+    # The open thread follows its text through the next edit
+    document.save_edit!(user: new_ana, base_version: document.lock_version, body: "<div>Now ship the plan on Friday</div>")
+    assert_equal [ @plan[0] + 4, @plan[1] + 4 ], threads.first.reload.values_at(:start_offset, :end_offset)
+  end
+
+  test "an export from before comments, with the marks in its text, imports the document without them (PCORE-861)" do
+    write_commented_document do |export, exported|
+      exported.delete("comments")
+      exported["body_html"] = %(<div>Ship the <mark data-comment-id="#{@open_thread.id}">plan</mark> on Friday</div>)
+      export
+    end
+
+    result = import
+
+    document = target_channel("General").documents.sole
+    assert_empty document.comment_threads
+    assert_not_includes document.stored_body_html, "<mark"
+    assert_equal "Ship the plan on Friday", document.body.to_plain_text.strip
+    assert_equal [ 1, 0 ], [ result.documents, result.document_comment_threads ]
+  end
+
+  test "a comment thread whose quote is gone keeps its offsets, and one without a comment that can be stored is skipped (PCORE-861)" do
+    write_commented_document do |export, exported|
+      exported["comments"].first["quoted_text"] = "roadmap"
+      exported["comments"].second["comments"].first["body"] = "   "
+      export
+    end
+
+    result = import
+
+    thread = target_channel("General").documents.sole.comment_threads.sole
+    assert_equal [ "roadmap", *@plan ], [ thread.quoted_text, thread.start_offset, thread.end_offset ]
+    assert_nil thread.locate(thread.channel_document.document_text)
+    assert_equal 1, result.skipped["document comment threads without a comment Parletto can store"]
+    assert_equal 1, result.skipped.select { |reason, _| reason.start_with?("document comments Parletto can't store") }.values.sum
+  end
+
   test "an export from before canvases imports without one" do
     result = import
 

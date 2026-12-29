@@ -1058,6 +1058,7 @@ docker compose exec web bin/rails parletto:doctor
 The API changes:
 
 - **Notification sound:** `PATCH /api/v1/users/current` takes `notification_sound` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset. Nothing else in the API changes.
+- **Export and import:** each document in an organization export has `comments`, its comment threads (`quoted_text`, `start_offset`, `end_offset`, `author_id`, `created_at`, `updated_at`, `resolved_at`, `resolved_by_id`, and `comments` with `author_id`, `body`, `created_at`), and its `body_html` no longer has the `<mark data-comment-id>` elements. The import reads them, and still reads exports without them (it drops their marks).
 
 Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_sound` (people who turned the sound off get it back on).
 
