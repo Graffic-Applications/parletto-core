@@ -1231,6 +1231,8 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 ### Canvas
 
 > **Legacy.** A channel now has several documents under its Docs tab, and these `canvas` routes work on the channel's first one (by creation; an upgraded canvas became a document titled "Canvas"). They keep working as described here. A bot API for all of a channel's documents is coming: see Documents in PCORE-851.
+>
+> Comments on a document's text (`/api/v1/channels/:channel_id/documents/:document_id/comments` and its replies, resolve and delete routes) exist for people, but are not open to bots yet: a bot token gets a `403` until the bot step (PCORE-851). The Canvas `body` never carries the comment highlights.
 
 The Canvas is the channel's first document under its Docs tab. A bot can read it and its edit history, and save it, in a channel or DM it is in, as any member can. Members with the document open see the new version right away. Use it to keep a plan, a runbook or a report in one place and post a one-line message pointing at it.
 
