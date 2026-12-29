@@ -117,6 +117,11 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
     cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
     visit organization_organization_root_path(@organization)
     assert_no_selector "main"
+    # Catch up only shows once the unread counts arrive over the cable, and
+    # pushes the Channels header down a row; a click at the old place lands
+    # on the row above and the menu never opens
+    within("nav") { assert_link "Catch up" }
+    wait_until_still(find("button[aria-label='Channel options']"))
 
     new_section("Later")
     toggle = section_toggle("Later", expanded: true)
