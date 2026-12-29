@@ -141,10 +141,11 @@ class MessageSwipeToReplyTest < ApplicationSystemTestCase
   end
 
   # A finger dragged dx to the right in steps; the block runs before it
-  # lets go
+  # lets go. The first step clears the 10px slop at once: a finger still
+  # inside it after 500ms is a long press, and CDP calls are slow under load
   def swipe(x, y, dx)
     touch("touchStart", x, y)
-    (1..8).each { |step| touch("touchMove", x + dx * step / 8.0, y) }
+    [ 12, *(1..4).map { |step| dx * step / 4.0 } ].uniq.each { |at| touch("touchMove", x + at, y) }
     yield if block_given?
     touch("touchEnd", x + dx, y)
   end
