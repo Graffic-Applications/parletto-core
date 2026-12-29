@@ -1,4 +1,5 @@
 import type { TrixEditor } from "../types/trix";
+import { findEmoticon, type Emoticon } from "./emoticons";
 
 export type MarkdownShortcutAttribute = "code" | "number" | "bullet" | "quote";
 
@@ -17,6 +18,8 @@ const BLOCK_ATTRIBUTES = ["code", "bullet", "number", "quote", "heading1"];
 // beforeinput types that mean the person typed (desktop keys, phone
 // keyboards). Pastes, drops and autocorrect replacements are left alone.
 const TYPING_INPUT_TYPES = new Set(["insertText", "insertCompositionText"]);
+// A typed line break ends an emoticon too (Shift+Enter, a phone's Enter).
+const LINE_BREAK_INPUT_TYPES = new Set(["insertParagraph", "insertLineBreak"]);
 
 export interface MarkdownShortcut {
   attribute: MarkdownShortcutAttribute;
@@ -193,6 +196,55 @@ function hasInlineCode(editor: TrixEditor, from: number, to: number) {
   return false;
 }
 
+/**
+ * The emoticon ended by whitespace typed from `insertStart` on (a space, a
+ * line break), or null; the rightmost one when one change carries more
+ * (":) there" in one go).
+ */
+export function findTypedEmoticon(
+  text: string,
+  caret: number,
+  insertStart = caret - 1
+): Emoticon | null {
+  for (let end = caret - 1; end >= Math.max(insertStart, 1); end--) {
+    if (!/\s/.test(text[end])) continue;
+    const emoticon = findEmoticon(text, end);
+    if (emoticon) return emoticon;
+  }
+  return null;
+}
+
+/**
+ * True if the emoticon is code: in a code block, in inline code, or after
+ * an unclosed backtick on its line (a code span still being typed).
+ */
+function emoticonIsCode(editor: TrixEditor, text: string, emoticon: Emoticon) {
+  const [start, end] = emoticon.range;
+  if (editor.attributeIsActive?.("code")) return true;
+  if (hasInlineCode(editor, start, end)) return true;
+  const lineStart = text.lastIndexOf("\n", start - 1) + 1;
+  const backticks = text.slice(lineStart, start).split("`").length - 1;
+  return backticks % 2 === 1;
+}
+
+/**
+ * Put the emoji in place of the emoticon, the caret staying where it was
+ * relative to the text. The undo entry is recorded first, so one undo
+ * brings back the typed characters.
+ */
+export function applyEmoticon(
+  editor: TrixEditor,
+  emoticon: Emoticon,
+  caret: number
+): void {
+  const [start, end] = emoticon.range;
+  editor.recordUndoEntry?.("Emoticon");
+  editor.setSelectedRange(emoticon.range);
+  editor.insertString(emoticon.emoji);
+  const newCaret = caret - (end - start) + emoticon.emoji.length;
+  editor.setSelectedRange([newCaret, newCaret]);
+}
+
 /** Length of the prefix `a` and `b` share. */
 function commonPrefixLength(a: string, b: string): number {
   const max = Math.min(a.length, b.length);
@@ -206,24 +258,29 @@ function commonPrefixLength(a: string, b: string): number {
  * code block, numbered list, bulleted list or quote, and *bold*, _italic_,
  * ~strike~ and `code` into formatted text once the closing marker is typed
  * (PCORE-723). Backspace or undo right after an inline one brings back the
- * markers. Watches trix-change
+ * markers. With `convertEmoticons` on, ":) " becomes "🙂 " (PCORE-865):
+ * after a typed space or line break, or on Enter before the message is sent.
+ * Watches trix-change
  * rather than keydown, since phone keyboards often send key "Unidentified",
  * and only acts on changes made by typing. Returns a function that removes
  * the listeners.
  */
 export function attachMarkdownShortcutListener(
-  editorElement: HTMLElement
+  editorElement: HTMLElement,
+  { convertEmoticons = false }: { convertEmoticons?: boolean } = {}
 ): () => void {
   const getEditor = () =>
     (editorElement as HTMLElement & { editor?: TrixEditor }).editor;
   let previousText = getEditor()?.getDocument().toString() ?? "";
   let typed = false;
+  let lineBreakTyped = false;
   let undoRestoresMarker = false;
   // The document and caret right after an inline conversion
   let converted: { text: string; caret: number } | null = null;
 
   const onBeforeInput = (event: Event) => {
     const { inputType } = event as InputEvent;
+    lineBreakTyped = LINE_BREAK_INPUT_TYPES.has(inputType);
     if (TYPING_INPUT_TYPES.has(inputType)) {
       typed = true;
       undoRestoresMarker = false;
@@ -265,22 +322,30 @@ export function attachMarkdownShortcutListener(
     const text = editor.getDocument().toString();
     const before = previousText;
     const wasTyped = typed;
+    const wasLineBreak = lineBreakTyped;
     previousText = text;
     typed = false;
-    if (!wasTyped || text.length <= before.length) return;
+    lineBreakTyped = false;
+    if (!(wasTyped || (wasLineBreak && convertEmoticons))) return;
+    if (text.length <= before.length) return;
 
     const [caret, selectionEnd] = editor.getSelectedRange();
     if (caret !== selectionEnd) return;
     const insertStart = commonPrefixLength(before, text);
     let apply: (() => void) | null = null;
-    const shortcut = findMarkdownShortcut(text, caret, insertStart);
+    const shortcut = wasTyped
+      ? findMarkdownShortcut(text, caret, insertStart)
+      : null;
     if (
       shortcut &&
       !BLOCK_ATTRIBUTES.some((name) => editor.attributeIsActive?.(name))
     ) {
       apply = () => applyMarkdownShortcut(editor, shortcut, caret);
     }
-    const inline = shortcut ? null : findInlineShortcut(text, caret, insertStart);
+    const inline =
+      shortcut || !wasTyped
+        ? null
+        : findInlineShortcut(text, caret, insertStart);
     if (
       inline &&
       !editor.attributeIsActive?.("code") &&
@@ -293,6 +358,19 @@ export function attachMarkdownShortcutListener(
           caret: caret - 2,
         };
       };
+    }
+    const emoticon =
+      apply || !convertEmoticons
+        ? null
+        : findTypedEmoticon(
+            text,
+            caret,
+            // A line break typed before the document's last one shares the
+            // prefix: the insertion is the length change before the caret
+            Math.min(insertStart, caret - (text.length - before.length))
+          );
+    if (emoticon && !emoticonIsCode(editor, text, emoticon)) {
+      apply = () => applyEmoticon(editor, emoticon, caret);
     }
     if (!apply) return;
     const convert = apply;
@@ -309,9 +387,31 @@ export function attachMarkdownShortcutListener(
     });
   };
 
+  // Enter sends the message before any change: convert the emoticon right
+  // before the caret first. In the capture pass, so before the composer's
+  // own Enter handler (useTrixShortcuts) submits.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!convertEmoticons || event.key !== "Enter" || event.isComposing) {
+      return;
+    }
+    if (editorElement.hasAttribute("data-autocomplete-active")) return;
+    const editor = getEditor();
+    if (!editor) return;
+    const [caret, selectionEnd] = editor.getSelectedRange();
+    if (caret !== selectionEnd) return;
+    const text = editor.getDocument().toString();
+    const emoticon = findEmoticon(text, caret);
+    if (!emoticon || emoticonIsCode(editor, text, emoticon)) return;
+    applyEmoticon(editor, emoticon, caret);
+    previousText = editor.getDocument().toString();
+    undoRestoresMarker = true;
+  };
+
   editorElement.addEventListener("beforeinput", onBeforeInput, true);
   editorElement.addEventListener("trix-change", onChange);
+  editorElement.addEventListener("keydown", onKeyDown, true);
   return () => {
+  editorElement.removeEventListener("keydown", onKeyDown, true);
     editorElement.removeEventListener("beforeinput", onBeforeInput, true);
     editorElement.removeEventListener("trix-change", onChange);
     editorElement.removeEventListener("beforeinput", cancelNativeUndo);

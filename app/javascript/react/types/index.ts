@@ -67,6 +67,8 @@ export interface User {
   notification_sound?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
+  // The composer turns typed emoticons into emoji; on unless false
+  convert_emoticons?: boolean;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages

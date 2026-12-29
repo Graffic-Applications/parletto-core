@@ -391,6 +391,7 @@ class User < ApplicationRecord
         skin_tone: nil,
         notification_sound: nil,
         message_display: nil,
+        convert_emoticons: nil,
         deleted_at: Time.current
       )
     end

@@ -57,9 +57,9 @@ const reducedMotionDescription = (
         systemReduces ? "reduced" : "animated"
       }).`;
 
-// Light, Dark or Match system, the message display, the skin tone, the time
-// format, Reduce motion and Haptic feedback. Saved as soon as picked; the
-// user in AuthContext drives the first four, so there is no reload. Reduce
+// Light, Dark or Match system, the message display, the skin tone,
+// emoticons, the time format, Reduce motion and Haptic feedback. Saved as
+// soon as picked; the user in AuthContext drives the first five, so there is no reload. Reduce
 // motion and Haptic feedback are kept on this device, like device settings.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
@@ -119,7 +119,31 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
   }
 };
 
-  // 12-hour, 24-hour or Auto (null)
+// ":)" becomes 🙂 in the composer; on unless turned off
+const convertEmoticons = user?.convert_emoticons !== false;
+
+const updateConvertEmoticons = async (next: boolean) => {
+  if (!user || next === convertEmoticons) return;
+  const previous = user.convert_emoticons;
+  // As with the theme: apply at once, put back on failure
+  setUser({ ...user, convert_emoticons: next });
+  setSaving(true);
+  try {
+    await usersService.update({ convert_emoticons: next });
+  } catch (error) {
+    console.error("Error updating emoticons:", error);
+    setUser((current) =>
+      current?.convert_emoticons === next
+        ? { ...current, convert_emoticons: previous }
+        : current
+    );
+    toast.error("Failed to update the emoticon setting. Please try again.");
+  } finally {
+    setSaving(false);
+  }
+};
+
+// 12-hour, 24-hour or Auto (null)
   const timeFormat = isTimeFormatPreference(user?.time_format)
     ? user.time_format
     : null;
@@ -150,7 +174,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone, how it shows times, and how much it moves and buzzes."
+          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone and emoticons, how it shows times, and how much it moves and buzzes."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -279,14 +303,49 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 </div>
               );
             })}
-          </div>
-        </fieldset>
+  </div>
+</fieldset>
 
-        <fieldset
-          className="mt-6 bg-white border border-gray-200 rounded-lg p-6"
-          aria-busy={saving}
-        >
-          <legend className="sr-only">Time format</legend>
+<fieldset
+  className="mt-6 bg-white border border-gray-200 rounded-lg p-6"
+  aria-busy={saving}
+>
+  <legend className="sr-only">Emoticons</legend>
+  <h3 className="text-lg font-semibold text-gray-900 mb-4">
+    Emoticons
+  </h3>
+  <div className="relative flex items-start gap-3 p-3 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum">
+    <input
+      type="checkbox"
+      id="convert_emoticons"
+      name="convert_emoticons"
+      checked={convertEmoticons}
+      onChange={(event) =>
+        void updateConvertEmoticons(event.target.checked)
+      }
+      aria-describedby="convert_emoticons_description"
+      className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+    />
+    <div className="text-sm">
+      <label
+        htmlFor="convert_emoticons"
+        className="block font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+      >
+        Convert typed emoticons to emoji
+      </label>
+      <p id="convert_emoticons_description" className="text-gray-600">
+        So :D becomes 😃 and &lt;3 becomes ❤️ when you type a space
+        after it.
+      </p>
+    </div>
+  </div>
+</fieldset>
+
+<fieldset
+  className="mt-6 bg-white border border-gray-200 rounded-lg p-6"
+  aria-busy={saving}
+>
+  <legend className="sr-only">Time format</legend>
           <h3 className="text-lg font-semibold text-gray-900 mb-4">
             Time format
           </h3>

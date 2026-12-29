@@ -397,7 +397,33 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal true, response.parsed_body.dig("user", "notification_sound")
   end
 
-  test "the message display defaults to clean, saves compact, and clears back to clean" do
+test "emoticon conversion defaults to on, saves off and on, and clears back to on" do
+  assert_nil @user.convert_emoticons
+  get "/api/v1/users/current", as: :json
+  assert_equal true, response.parsed_body.dig("user", "convert_emoticons")
+
+  patch "/api/v1/users/current", params: { convert_emoticons: false }, as: :json
+
+  assert_response :success
+  assert_equal false, @user.reload.convert_emoticons
+  assert_equal false, response.parsed_body.dig("user", "convert_emoticons")
+
+  get "/api/v1/users/current", as: :json
+  assert_equal false, response.parsed_body.dig("user", "convert_emoticons")
+
+  patch "/api/v1/users/current", params: { user: { convert_emoticons: true } }, as: :json
+  assert_response :success
+  assert_equal true, @user.reload.convert_emoticons
+  assert_equal true, response.parsed_body.dig("user", "convert_emoticons")
+
+  # Cleared, it is the default again
+  patch "/api/v1/users/current", params: { convert_emoticons: nil }, as: :json
+  assert_response :success
+  assert_nil @user.reload.convert_emoticons
+  assert_equal true, response.parsed_body.dig("user", "convert_emoticons")
+end
+
+test "the message display defaults to clean, saves compact, and clears back to clean" do
     assert_nil @user.message_display
     get "/api/v1/users/current", as: :json
     assert_equal "clean", response.parsed_body.dig("user", "message_display")
