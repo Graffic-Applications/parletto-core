@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Sort each sidebar section, as in Slack: the "…" menu of Channels, Starred (which now has one), each of your own sections and Direct messages has a Sort group with Alphabetically and By recent activity, a check mark on the current one. By recent activity puts the channel or DM with the newest message first (unread doesn't move a row, only when its last message was), and a row moves to the top live when a message arrives, your own too. Channels, Starred and your sections start Alphabetically, as before; Direct messages keep By recent activity, and their old "Sort A–Z" / "Sort by recent activity" item becomes the same two choices. Each section's choice is kept on that device, like Unreads only. The channel lists in the API (`GET /api/v1/channels`, `…/direct_messages`) now have `last_message_at` on each channel (`null` before its first message). No migration. (PCORE-872)
+
 ## [0.1.38] - 2026-12-29
 
 Typed emoticons such as `:)` and `<3` now become emoji as you write, with a setting to turn it off. Settings → Appearance → Quick reactions lets you choose your own six one-click reactions instead of the most recent ones. The message menu has Remove preview, and organization owners can remove the link preview from anyone's message, bots from their own. On the phone, swiping right from the left edge goes back, and long press, swipe to reply and pull to refresh give haptic feedback, with a setting. Upgrading from v0.1.37 runs 2 migrations, each adding one nullable column (`users.convert_emoticons`, `users.quick_reactions`), with no data change, so the usual `bin/backup` is enough. The API changes are additive: `convert_emoticons` and `quick_reactions` on `/api/v1/users/current`, `DELETE …/messages/:id/link_preview` for owners and bots, and `link_preview_removed` in message JSON. The web gets everything at once; the Android and iOS apps need a new build for haptic feedback (`npm install && npx cap sync` in `mobile/`, see docs/mobile.md). See [UPGRADING.md](UPGRADING.md#v0137--v0138).
