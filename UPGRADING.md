@@ -939,3 +939,36 @@ The API changes are all additive; nothing was removed or changed:
 Rolling back to v0.1.32 afterwards needs no restore: v0.1.32 ignores the column. It doesn't know about the switch, so channels where you turned join and leave lines off post them again until you upgrade back.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.33 → v0.1.34
+
+This also applies to an upgrade to `main` from v0.1.33. It has 1 new migration, applied on the first boot. `db/migrate/20261227130000_add_closed_at_to_channel_memberships.rb` adds a nullable `closed_at` column to `channel_memberships`, which "Close conversation" on a DM sets. Every existing membership gets null, which means open, so every DM and group DM stays in the sidebar. It adds a nullable column and does no backfill, so the first boot takes no longer than usual. No configuration changes: the same `docker-compose.yml`, `.env` and volume work.
+
+Because it migrates the database, take a backup with `bin/backup` before you start it, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.34 in .env if you pinned
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "AddClosedAtToChannelMemberships: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.34
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The API changes are all additive; nothing was removed or changed:
+
+- **Close conversation:** the new `POST /api/v1/channels/:id/close` closes a DM or group DM for the current user (a `422` on a channel, a `404` on a DM you aren't in; not for bots). `GET /api/v1/channels/direct_messages` keeps its shape and leaves closed DMs out. Opening a DM (`POST /api/v1/channels/:id/visit`) reopens it, and a new `conversation_closed` push tells the user's other tabs. The personal data export gains `closed_at` per channel.
+- **Change to a private channel:** `PATCH /api/v1/channels/:id` accepts `private: true` from organization owners (anyone else, bots included, gets a `403`; General, default, archived, DM or already-private channels and `private: false` get a `422`). The channel page's JSON gains `can_make_private`, and the new system line's kind is `system_private`.
+- **Search `on:`, `during:`, `is:thread`, `has:pin` and `has:reaction`:** `GET /api/v1/messages/search` understands them in `q`, and its `filters` gains `on` and `during` (null when they aren't used) and `is_thread`, `has_pin` and `has_reaction` (false when they aren't used).
+- **Confirm before leaving a private channel, and leaving a quote in the composer:** no API change.
+
+Rolling back to v0.1.33 afterwards needs no restore: v0.1.33 ignores the column. It doesn't know about closing a conversation, so DMs you closed show in its sidebar again; close them again after you upgrade back. Channels made private stay private.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

@@ -171,6 +171,18 @@ check "existing channels keep join and leave lines on" do
   "#{Channel.count} channels"
 end
 
+check "existing memberships come out open (closed_at null)" do
+  next "not in this release" unless ChannelMembership.column_names.include?("closed_at")
+
+  # Memberships from before v0.1.34 (PCORE-827) are open: every DM stays in the sidebar
+  closed = ChannelMembership.where.not(closed_at: nil).pluck(:id)
+  expect!(closed.empty?, "memberships #{closed} came out with closed_at set")
+  dms = manifest.fetch("channels").values_at("dm", "group_dm")
+  open = ChannelMembership.where(channel_id: dms, closed_at: nil).count
+  expect!(open == 5, "#{open} open memberships in the DM and group DM instead of 5")
+  "#{ChannelMembership.count} memberships"
+end
+
 check "no pending migrations (parletto:doctor)" do
   output = `bin/rails parletto:doctor 2>&1`
   line = output.lines.find { |l| l.include?("Migrations") }
