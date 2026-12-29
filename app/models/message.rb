@@ -150,19 +150,25 @@ class Message < ApplicationRecord
   # The threads a user follows, as in Slack: those whose root, or a reply
   # that isn't deleted, they wrote or are mentioned in (PCORE-484). The
   # Threads page and its sidebar dot list those that have a reply left, and
-  # they alone show the parent's "M new". The rule is here three ways, kept
-  # the same: involving (root by root), thread_ids_by_newest_reply (a user's
-  # threads) and follower_ids (a thread's people).
+  # they alone show the parent's "M new". Following a thread by hand
+  # (ThreadParticipation#following, PCORE-858) adds it, unfollowing takes it
+  # out. The rule is here three ways, kept the same: involving (root by
+  # root), thread_ids_by_newest_reply (a user's threads) and follower_ids (a
+  # thread's people), and ThreadParticipants.followers.
   #
   # Roots +user+ is involved in, checked root by root: for roots already
   # narrowed down, such as those of their thread participations
   scope :involving, ->(user) {
-    where("messages.user_id = :id " \
+    where("(messages.user_id = :id " \
       "OR EXISTS (SELECT 1 FROM messages mine WHERE mine.thread_root_id = messages.id " \
       "AND mine.user_id = :id AND mine.deleted_at IS NULL) " \
       "OR EXISTS (SELECT 1 FROM mentions WHERE mentions.message_id = messages.id AND mentions.user_id = :id) " \
       "OR EXISTS (SELECT 1 FROM messages mentioning INNER JOIN mentions ON mentions.message_id = mentioning.id " \
-      "AND mentions.user_id = :id WHERE mentioning.thread_root_id = messages.id AND mentioning.deleted_at IS NULL)",
+      "AND mentions.user_id = :id WHERE mentioning.thread_root_id = messages.id AND mentioning.deleted_at IS NULL) " \
+      "OR EXISTS (SELECT 1 FROM thread_participations followed WHERE followed.root_message_id = messages.id " \
+      "AND followed.user_id = :id AND followed.following = TRUE)) " \
+      "AND NOT EXISTS (SELECT 1 FROM thread_participations unfollowed WHERE unfollowed.root_message_id = messages.id " \
+      "AND unfollowed.user_id = :id AND unfollowed.following = FALSE)",
       id: user.id)
   }
   # Roots with a reply that isn't deleted
@@ -199,13 +205,19 @@ class Message < ApplicationRecord
     mentioned = "SELECT mentions.message_id FROM mentions WHERE mentions.user_id = :id"
     mentioned = pg ? "= ANY(ARRAY(#{mentioned}))" : "IN (#{mentioned})"
     mentioned_roots = unscoped.where("messages.id #{mentioned}", id: user.id).where(live).select(root_of)
-    roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql}"
+    # Those they follow by hand, and not those they unfollowed
+    by_hand = "SELECT thread_participations.root_message_id FROM thread_participations " \
+      "WHERE thread_participations.user_id = :id AND thread_participations.following = %s"
+    followed_roots = unscoped.where("messages.id IN (#{by_hand % "TRUE"})", id: user.id)
+      .where(thread_root_id: nil).where("messages.replies_count > 0").select(:id)
+    roots = "#{own_roots.to_sql} UNION #{mentioned_roots.to_sql} UNION #{followed_roots.to_sql}"
     roots = pg ? "= ANY(ARRAY(#{roots}))" : "IN (#{roots})"
     last_reply_at = "(SELECT MAX(replies.created_at) FROM messages replies " \
       "WHERE replies.thread_root_id = messages.id AND replies.deleted_at IS NULL)"
 
     unscoped.not_deleted.where(thread_root_id: nil).where("messages.id #{roots}")
       .where(channel_id: channels.select(:id))
+      .where("messages.id NOT IN (#{by_hand % "FALSE"})", id: user.id)
       .pluck(:id, Arel.sql(last_reply_at)).select { |_, at| at }
       .sort_by { |id, at| [ at, id ] }.reverse.map(&:first)
   end
@@ -221,12 +233,15 @@ class Message < ApplicationRecord
 
   # Who follows the thread of +root_id+ (involving, thread by thread): the
   # people who wrote, or are mentioned in, its root or a reply that isn't
-  # deleted. Two queries. ThreadParticipants.followers is the same, as of a
-  # reply, for who the reply notifies.
+  # deleted, and those who follow it by hand, less those who unfollowed it.
+  # Three queries. ThreadParticipants.followers is the same, as of a reply,
+  # for who the reply notifies.
   def self.follower_ids(root_id)
     thread = following_thread(root_id)
     authors = thread.distinct.pluck(:user_id).compact
-    authors.to_set | Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id)
+    by_hand = ThreadParticipation.following_by_hand(root_id)
+    (authors.to_set | Mention.where(message_id: thread.select(:id)).distinct.pluck(:user_id) |
+      by_hand[true]) - by_hand[false]
   end
 
   # The messages whose authors, and the people they mention, follow the

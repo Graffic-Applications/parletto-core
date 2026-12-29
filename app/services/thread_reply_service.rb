@@ -46,6 +46,9 @@ class ThreadReplyService
       )
       # The unread callbacks ran before the mentions existed
       @message.count_mentions_past_mute!
+      # Replying, or being mentioned in the reply, follows a thread they
+      # unfollowed again (PCORE-858), before who it notifies is worked out
+      ThreadParticipation.follow_again(@root_message.id, mentioned_user_ids | [ @user.id ])
       LinkPreviewJob.enqueue_for(@message)
       OutgoingWebhookJob.enqueue_for(@message)
       WebPushJob.enqueue_for(@message)

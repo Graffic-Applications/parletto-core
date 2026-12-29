@@ -352,6 +352,20 @@ module Api
         render json: { success: true, muted: participation.muted }
       end
 
+      # POST /channels/:channel_id/messages/:id/follow: follows the thread of
+      # the message without replying, as Slack's "Follow thread": it lists
+      # on the Threads page and its replies notify them, unmuted
+      def follow_thread
+        set_thread_following(true)
+      end
+
+      # DELETE /channels/:channel_id/messages/:id/follow: unfollows it, also
+      # one they replied to or are mentioned in, until they reply or are
+      # mentioned again. Its new replies no longer count for them.
+      def unfollow_thread
+        set_thread_following(false)
+      end
+
       def thread
         # As in index: the changed_since of a later catch-up
         @synced_at = Time.current
@@ -666,6 +680,20 @@ module Api
         end
       end
 
+      def set_thread_following(following)
+        root_message = @channel.messages.find(params[:id]).thread_root_or_self
+        return not_found if root_message.deleted?
+
+        participation = ThreadParticipation.create_or_find_by!(user: current_user, root_message: root_message)
+        if following
+          participation.update!(following: true, muted: false)
+        else
+          participation.update!(following: false, unread_count: 0)
+        end
+
+        render json: { success: true, following: following, muted: participation.muted }
+      end
+
       def message_json(message)
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
       end
@@ -689,10 +717,13 @@ module Api
         return {} if current_bot
 
         states = ThreadParticipation.state_by_root(user: current_user, messages: messages)
-        # Only a thread they follow, as on the Threads page and its sidebar item
-        followed = Message.followed_root_ids(current_user, states.select { |_, (_, count)| count > 0 }.keys)
+        # The threads they follow, for the menus' Follow/Unfollow thread,
+        # and only those show new replies, as on the Threads page and its
+        # sidebar item
+        followed = Message.followed_root_ids(current_user, messages.select { |message| message.thread_root_id.nil? }.map(&:id))
         {
           thread_mutes: states.transform_values(&:first),
+          thread_following: followed,
           thread_unread_counts: states.to_h { |id, (_, count)| [ id, followed.include?(id) ? count : 0 ] },
           last_reply_times: Message.last_reply_times(messages)
         }

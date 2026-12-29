@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_163712) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -624,6 +624,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_150000) do
 
   create_table "thread_participations", force: :cascade do |t|
     t.datetime "created_at", null: false
+    t.boolean "following"
     t.datetime "last_read_at"
     t.boolean "muted", default: false, null: false
     t.bigint "root_message_id", null: false
