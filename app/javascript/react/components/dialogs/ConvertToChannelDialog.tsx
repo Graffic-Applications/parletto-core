@@ -63,7 +63,6 @@ export const ConvertToChannelDialog: React.FC<ConvertToChannelDialogProps> = ({
       setError(null);
     }
     // Only as it opens: members refetching mustn't overwrite what was typed
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const convertMutation = useMutation({
