@@ -2,7 +2,8 @@
  * PCORE-727: the phone app and an installed web app have no reload, so the
  * channel list, Inbox, Threads and the dashboard refresh on a pull down at
  * the top: past the threshold, once per pull, and not when the finger goes
- * back up, sideways, or starts below the top.
+ * back up, sideways, or starts below the top. Letting go past the threshold
+ * gives a haptic tick (PCORE-859).
  */
 import { act, useRef } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -12,6 +13,11 @@ import {
   UPDATED_SHOWN_MS,
   usePullToRefresh,
 } from "../../../app/javascript/react/lib/hooks/usePullToRefresh";
+import { hapticTick } from "../../../app/javascript/react/lib/utils/haptics";
+
+jest.mock("../../../app/javascript/react/lib/utils/haptics", () => ({
+  hapticTick: jest.fn(),
+}));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -66,6 +72,7 @@ describe("usePullToRefresh", () => {
 
   beforeEach(() => {
     jest.useFakeTimers();
+    jest.mocked(hapticTick).mockClear();
     onRefresh = jest.fn(
       () => new Promise<void>((resolve) => (resolveRefresh = resolve))
     );
@@ -89,9 +96,14 @@ describe("usePullToRefresh", () => {
     expect(state.status).toBe("ready");
     expect(state.distance).toBeGreaterThanOrEqual(PULL_THRESHOLD_PX);
 
+    // Nothing until the finger lets go
+    expect(hapticTick).not.toHaveBeenCalled();
+
     touch(scroller(), "touchend");
     await flush();
     expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(hapticTick).toHaveBeenCalledTimes(1);
+    expect(hapticTick).toHaveBeenCalledWith("impact");
     expect(state.status).toBe("refreshing");
     expect(state.distance).toBe(0);
 
@@ -121,6 +133,7 @@ describe("usePullToRefresh", () => {
     await flush();
 
     expect(onRefresh).not.toHaveBeenCalled();
+    expect(hapticTick).not.toHaveBeenCalled();
     expect(state).toEqual({ distance: 0, status: "idle" });
   });
 

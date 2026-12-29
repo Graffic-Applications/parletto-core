@@ -20,6 +20,10 @@ import {
   type ReducedMotionPreference,
 } from "../../lib/utils/reducedMotion";
 import { useReducedMotion } from "../../lib/hooks/useReducedMotion";
+import {
+  readHapticsEnabled,
+  writeHapticsEnabled,
+} from "../../lib/utils/haptics";
 import { useSkinTone } from "../../lib/hooks/useSkinTone";
 import { SKIN_TONE_OPTIONS, withSkinTone } from "../../lib/utils/skinTone";
 import {
@@ -54,13 +58,15 @@ const reducedMotionDescription = (
       }).`;
 
 // Light, Dark or Match system, the message display, the skin tone, the time
-// format, and Reduce motion. Saved as soon as picked; the user in AuthContext
-// drives the first four, so there is no reload. Reduce motion is kept on this device, like the device setting.
+// format, Reduce motion and Haptic feedback. Saved as soon as picked; the
+// user in AuthContext drives the first four, so there is no reload. Reduce
+// motion and Haptic feedback are kept on this device, like device settings.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const reducedMotion = useReducedMotion();
+  const [haptics, setHaptics] = useState(readHapticsEnabled);
   // The same tone as the emoji pickers' selector
   const { skinTone, setSkinTone } = useSkinTone();
   const theme: ThemePreference = isThemePreference(user?.theme)
@@ -144,7 +150,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone, how it shows times, and how much it moves."
+          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone, how it shows times, and how much it moves and buzzes."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -359,6 +365,43 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 </div>
               );
             })}
+          </div>
+        </fieldset>
+
+        <fieldset className="mt-6 bg-white border border-gray-200 rounded-lg p-6">
+          <legend className="sr-only">Haptic feedback</legend>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">
+            Haptic feedback
+          </h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Saved on this device only.
+          </p>
+          <div className="relative flex items-start gap-3 p-3 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum">
+            <input
+              type="checkbox"
+              id="haptic_feedback"
+              name="haptic_feedback"
+              checked={haptics}
+              onChange={(event) => {
+                writeHapticsEnabled(event.target.checked);
+                setHaptics(event.target.checked);
+              }}
+              aria-describedby="haptic_feedback_description"
+              className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+            />
+            <div className="text-sm">
+              <label
+                htmlFor="haptic_feedback"
+                className="block font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+              >
+                Haptic feedback
+              </label>
+              <p id="haptic_feedback_description" className="text-gray-600">
+                A short tick when a long press opens a message's actions, a
+                swipe will reply and a pull will refresh. Not while motion is
+                reduced, and not in Safari on iPhone.
+              </p>
+            </div>
           </div>
         </fieldset>
       </div>
