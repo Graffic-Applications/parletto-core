@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Per-thread actions on the Threads page, as in Slack's Threads view: each row has a "…" (on hover or focus on a wider screen, always shown on the phone) with Unfollow thread, Mark as read (when it has new replies) and Turn off / on thread notifications; on the phone a long press on the row opens the same actions as a sheet. Unfollowing takes the row off the list and the sidebar's Threads count at once, with an "Unfollowed thread · Undo" toast that follows it again. Mark as read reads it without opening it. There is no Mark unread for a thread. `GET /api/v1/threads` now says whether each thread is `muted`
+
 ## [0.1.38] - 2026-12-29
 
 Typed emoticons such as `:)` and `<3` now become emoji as you write, with a setting to turn it off. Settings → Appearance → Quick reactions lets you choose your own six one-click reactions instead of the most recent ones. The message menu has Remove preview, and organization owners can remove the link preview from anyone's message, bots from their own. On the phone, swiping right from the left edge goes back, and long press, swipe to reply and pull to refresh give haptic feedback, with a setting. Upgrading from v0.1.37 runs 2 migrations, each adding one nullable column (`users.convert_emoticons`, `users.quick_reactions`), with no data change, so the usual `bin/backup` is enough. The API changes are additive: `convert_emoticons` and `quick_reactions` on `/api/v1/users/current`, `DELETE …/messages/:id/link_preview` for owners and bots, and `link_preview_removed` in message JSON. The web gets everything at once; the Android and iOS apps need a new build for haptic feedback (`npm install && npx cap sync` in `mobile/`, see docs/mobile.md). See [UPGRADING.md](UPGRADING.md#v0137--v0138).
