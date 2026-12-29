@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { hapticTick } from "../utils/haptics";
+import { startsAtBackEdge } from "./useEdgeSwipeBack";
 
 // The reply icon shows from here on
 export const SWIPE_SHOW_PX = 40;
@@ -111,6 +112,8 @@ export const useSwipeToReply = ({ enabled, onReply }: Options) => {
     if (!enabled || event.pointerType === "mouse" || event.isPrimary === false) {
       return;
     }
+    // At the left edge the swipe goes back (useEdgeSwipeBack)
+    if (startsAtBackEdge(event.clientX)) return;
     startRef.current = {
       x: event.clientX,
       y: event.clientY,

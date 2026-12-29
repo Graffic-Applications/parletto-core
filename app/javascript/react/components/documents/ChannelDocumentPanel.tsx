@@ -369,6 +369,7 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
               size="sm"
               className="self-start -ml-2"
               onClick={onBack}
+              data-phone-back
             >
               <ArrowLeft className="w-4 h-4 mr-1" aria-hidden />
               All docs
