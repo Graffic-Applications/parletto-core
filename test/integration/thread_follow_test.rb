@@ -146,15 +146,15 @@ class ThreadFollowTest < ActionDispatch::IntegrationTest
   test "a non-member gets a 404" do
     outsider = create_user("follow-outsider@example.com", "Follow Outsider")
     OrganizationMembership.create!(user: outsider, organization: @organization, role: "member")
-    secret = create_channel("follow-private")
-    secret.update!(kind: :private_channel)
-    ChannelMembership.create!(user: @author, channel: secret)
-    root = Message.create!(user: @author, channel: secret, content: "<div>Hidden</div>")
+    private_room = create_channel("follow-private")
+    private_room.update!(kind: :private_channel)
+    ChannelMembership.create!(user: @author, channel: private_room)
+    root = Message.create!(user: @author, channel: private_room, content: "<div>Hidden</div>")
     log_in_as outsider
 
-    post follow_path(root, channel: secret), as: :json
+    post follow_path(root, channel: private_room), as: :json
     assert_response :not_found
-    delete follow_path(root, channel: secret), as: :json
+    delete follow_path(root, channel: private_room), as: :json
     assert_response :not_found
   end
 
