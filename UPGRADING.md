@@ -972,3 +972,28 @@ The API changes are all additive; nothing was removed or changed:
 Rolling back to v0.1.33 afterwards needs no restore: v0.1.33 ignores the column. It doesn't know about closing a conversation, so DMs you closed show in its sidebar again; close them again after you upgrade back. Channels made private stay private.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.34 → v0.1.35
+
+This also applies to an upgrade to `main` from v0.1.34. It has 1 new migration, applied on the first boot. `db/migrate/20261229120000_move_channel_canvases_to_channel_documents.rb` gives channels many documents (the Docs tab): it creates the `channel_documents` and `channel_document_revisions` tables, moves every channel canvas into a document titled "Canvas" with the same id, version, times and history, points the canvases' rich text at the documents, and then removes the `channel_canvases` and `channel_canvas_revisions` tables.
+
+Because it moves data and removes two tables, take a backup with `bin/backup` before you start it (on PostgreSQL that includes the `pg_dump`), and keep it until you have opened a channel's Docs tab and seen its "Canvas" document:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose logs web    # look for "MoveChannelCanvasesToChannelDocuments: migrated", then "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Documents:** the new `/api/v1/channels/:channel_id/documents` routes list, make, read, save (`PUT { title?, body?, version }`, a `409` on a stale version), delete and show the history of a channel's documents. People only for now; bots get them later.
+- **Canvas routes are legacy:** `GET` and `PUT /api/v1/channels/:channel_id/canvas` and `GET …/canvas/revisions(/:revision_id)` keep their shapes and keep working, for bot tokens too, on the channel's first document (the upgraded canvas). A channel with no documents still reads as an empty canvas at version `0`, and its first save makes a "Canvas" document.
+- **Cable:** the `canvas_update` event is now `document_update`, with `document_id` (and `deleted: true` when one is deleted).
+- **Export and import:** an organization export has each channel's `documents` (title, author, version, history) in place of its `canvas`. `parletto:import:parletto` reads both, so an export from an older version still brings its canvases in, as "Canvas" documents.
+
+Rolling back to v0.1.34 needs the backup, or first `bin/rails db:rollback` on this version: it moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
