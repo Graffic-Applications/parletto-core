@@ -109,6 +109,12 @@ module Api
           render json: { errors: [ "body_markdown must be text" ] }, status: :unprocessable_entity
           return
         end
+        # The HTML it makes is longer, so this is checked again on save
+        if markdown.bytesize > ChannelDocument::MAX_BODY_BYTES
+          render json: { errors: [ "body_markdown is too long (maximum is #{ChannelDocument::MAX_BODY_BYTES / 1.kilobyte} KB)" ] },
+            status: :unprocessable_entity
+          return
+        end
         BotMarkdown.to_html(markdown)
       end
 

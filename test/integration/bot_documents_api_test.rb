@@ -180,6 +180,8 @@ class BotDocumentsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "send body or body_markdown, not both" ], response.parsed_body["errors"]
     bot_create(title: "List", body_markdown: [ "a" ])
     assert_response :unprocessable_entity
+    bot_create(title: "Long", body_markdown: "a" * (ChannelDocument::MAX_BODY_BYTES + 1))
+    assert_response :unprocessable_entity
     assert_equal 0, ChannelDocument.count
   end
 

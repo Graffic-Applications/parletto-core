@@ -35,6 +35,15 @@ class BotMarkdownTest < ActiveSupport::TestCase
       html("<script>alert(1)</script> [x](javascript:alert(1)) [mail](mailto:a@b.c)")
   end
 
+  test "unmatched delimiters stay text, in linear time" do
+    assert_equal "<div>[a](b c) *open `tick ~~strike [x](</div>", html("[a](b c) *open `tick ~~strike [x](")
+    assert_equal "<div>#hashtag</div><h1>C# notes</h1><h1></h1>", html("#hashtag\n# C# notes ##\n#")
+    long = ("[" * 50_000) + "](x" + (" *_`" * 50_000)
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    html(long)
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 2
+  end
+
   test "blank, rules and CRLF" do
     assert_equal "", html("")
     assert_equal "<div>a</div><div>b</div>", html("a\r\n\r\n---\r\nb")
