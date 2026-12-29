@@ -972,3 +972,35 @@ The API changes are all additive; nothing was removed or changed:
 Rolling back to v0.1.33 afterwards needs no restore: v0.1.33 ignores the column. It doesn't know about closing a conversation, so DMs you closed show in its sidebar again; close them again after you upgrade back. Channels made private stay private.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.34 → v0.1.35
+
+It has no migrations and no configuration changes, so the first boot takes no longer than usual, and the same `docker-compose.yml`, `.env` and volume work. This also applies to an upgrade to `main` from v0.1.34. Nothing runs a migration, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.35 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose logs web    # look for "Server started"
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.35
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The API changes are all additive; nothing was removed or changed:
+
+- **Bots create channels:** a bot token can now call `POST /api/v1/channels` (it was a `403`), public or private, with `member_ids` to add people in the same call. The bot is the creator and a member, and the audit log records `channel_created` with the bot as the actor. Starting DMs is still a `403` for bots. See [docs/bots-api.md](docs/bots-api.md#create-a-channel).
+- **Bots read and save a Canvas:** `GET` and `PUT /api/v1/channels/:channel_id/canvas` and `GET …/canvas/revisions` (and `…/revisions/:revision_id`) now accept a bot token, in a channel or DM the bot is in. A save sends the `version` it started from and gets a `409` if it is stale. See [docs/bots-api.md](docs/bots-api.md#canvas).
+- **Convert a group DM to a private channel:** the new `POST /api/v1/channels/:id/convert_to_channel` with a `name` (people only: guests and bots get a `403`). The channel keeps its `id`, members and history, and its `kind` becomes `private_channel`. The channel page's JSON gains `can_convert_to_channel`, members get a `channel_converted` push, the audit log records `channel_converted`, and the system line's kind is `system_converted`.
+- **Muted rows in the sidebar:** the channel lists' JSON (`GET /api/v1/channels` and `GET /api/v1/channels/direct_messages`) gains a top-level `muted`, the current user's own mute state.
+- **Swipe to reply on a phone, and no notification for your own message:** no API change.
+
+Rolling back to v0.1.34 afterwards needs no restore: v0.1.34 has the same schema. A group DM converted to a private channel stays a private channel there, and v0.1.34's sidebar lists muted rows in plain A–Z order again.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
