@@ -12,6 +12,7 @@ import {
 import { Button } from "../ui/Button";
 import { Input } from "../ui/Input";
 import { channelsService } from "../../lib/services/channels";
+import { useAuth } from "../../contexts/AuthContext";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import type { Channel } from "../../types";
 
@@ -33,8 +34,9 @@ interface ConvertToChannelDialogProps {
   isOpen: boolean;
   onClose: () => void;
   channelId: number;
-  // The group DM's people, whose first names prefill the name
-  members: Array<{ name: string }>;
+  // The group DM's other people (the API leaves out the viewer), whose
+  // first names, after the user's own, prefill the name
+  members: Array<{ id: number; name: string }>;
   onConverted: (channel: Channel) => void;
   // A 404 (the user lost access) goes to the page instead
   onNotFound?: (error: unknown) => boolean;
@@ -55,7 +57,11 @@ export const ConvertToChannelDialog: React.FC<ConvertToChannelDialogProps> = ({
 }) => {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const suggestion = suggestedChannelName(members);
+  const { user } = useAuth();
+  const suggestion = suggestedChannelName([
+    ...(user ? [user] : []),
+    ...members.filter((member) => member.id !== user?.id),
+  ]);
 
   useEffect(() => {
     if (isOpen) {

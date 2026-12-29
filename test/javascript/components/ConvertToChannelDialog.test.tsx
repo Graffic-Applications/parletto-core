@@ -17,6 +17,10 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
   channelsService: { convertToChannel: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, name: "Ana Lima" } }),
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const convertToChannel = channelsService.convertToChannel as jest.Mock;
@@ -26,11 +30,12 @@ const flush = () =>
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
-const members = [{ name: "Ana Lima" }, { name: "Bo" }, { name: "Cy  Ortiz" }];
+// The others in it: the API leaves out the viewer, who comes first
+const members = [{ id: 2, name: "Bo" }, { id: 3, name: "Cy  Ortiz" }];
 
 describe("suggestedChannelName", () => {
   it("joins the first names, within the 100 characters a name may have", () => {
-    expect(suggestedChannelName(members)).toBe("Ana, Bo, Cy");
+    expect(suggestedChannelName([{ name: "Ana Lima" }, ...members])).toBe("Ana, Bo, Cy");
     const many = Array.from({ length: 30 }, (_, i) => ({ name: `Person${i} X` }));
     expect(suggestedChannelName(many).length).toBeLessThanOrEqual(100);
   });

@@ -94,7 +94,7 @@ export const ChannelActionsSheet: React.FC<ChannelActionsSheetProps> = ({
   // The group DM being converted and its people, kept after the sheet is gone
   const [converting, setConverting] = useState<{
     id: number;
-    members: Array<{ name: string }>;
+    members: Array<{ id: number; name: string }>;
   } | null>(null);
   const channelId = shown?.id ?? 0;
 

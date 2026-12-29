@@ -415,14 +415,14 @@ describe("Phone long-press sheet on a sidebar row", () => {
   it("a group DM that may be converted has Convert to a private channel, which asks for a name and opens the channel (PCORE-842)", async () => {
     (channelsService.convertToChannel as jest.Mock).mockResolvedValue({
       success: true,
-      channel: { id: 21, name: "Grace, Ada, Bo", kind: "private_channel" },
+      channel: { id: 21, name: "Ada, Grace, Bo", kind: "private_channel" },
     });
     showMock.mockResolvedValue({
       channel: {
         id: 21,
         kind: "direct_message",
         can_convert_to_channel: true,
-        members: [{ id: 2, name: "Grace Hopper" }, { id: 1, name: "Ada" }, { id: 3, name: "Bo" }],
+        members: [{ id: 2, name: "Grace Hopper" }, { id: 3, name: "Bo" }],
         membership: { id: 1, muted: false, notification_level: "all" },
       },
     });
@@ -434,13 +434,14 @@ describe("Phone long-press sheet on a sidebar row", () => {
     await settle();
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]:not([data-channel-actions])')!;
     const input = dialog.querySelector<HTMLInputElement>("#convert-channel-name")!;
-    expect(input.value).toBe("Grace, Ada, Bo");
+    // The user first, then the others
+    expect(input.value).toBe("Ada, Grace, Bo");
 
     const convert = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "Convert")!;
     await act(async () => convert.click());
     await settle();
 
-    expect(channelsService.convertToChannel).toHaveBeenCalledWith(21, "Grace, Ada, Bo");
+    expect(channelsService.convertToChannel).toHaveBeenCalledWith(21, "Ada, Grace, Bo");
     expect(pathname).toBe("/organizations/7/channels/21");
   });
 
