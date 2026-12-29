@@ -11,7 +11,7 @@ The rule is: in a channel, a bot can do what a member of that channel can do, as
 - **Work with the channel**: [pin](#pin-a-message), [bookmark](#bookmarks), [create polls](#create-a-poll) and [vote](#vote-in-a-poll), and [set the description](#set-a-channels-description).
 - **Keep its own lists**: [schedule messages](#schedule-a-message) and send them now, [save messages](#save-a-message) and [set reminders](#set-a-reminder).
 - **Catch up**: [its mentions](#list-the-bots-mentions), [its threads](#threads-you-are-in) and how many have new replies, [all its unreads](#unreads-in-all-of-the-bots-channels), [mark everything read](#mark-everything-read), [mark a message unread](#mark-a-message-unread), and [search one channel](#search-a-channel) or [all of them](#search-all-of-the-bots-channels).
-- **Choose its channels**: [find](#find-a-channel-to-join), [join](#join-a-channel) and [leave](#leave-a-channel) public channels.
+- **Choose its channels**: [find](#find-a-channel-to-join), [join](#join-a-channel) and [leave](#leave-a-channel) public channels, and [create](#create-a-channel) public or private ones with their members.
 - **Arrange its own sidebar**: [mute a channel or set its notification level](#mute-a-channel), [star it](#star-a-channel), and [file it under its own sections](#file-a-channel-under-a-section), which it creates, renames, moves, collapses and deletes.
 - **Look things up and listen**: [a channel's members](#list-a-channels-members), [the People directory](#list-the-organizations-people), [user groups](#list-the-organizations-user-groups), [custom emoji](#custom-emoji), and [its own notification keywords](#watch-for-keywords).
 
@@ -30,7 +30,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/bot` | `show` | [Who the bot is](#who-the-bot-is): `GET /api/v1/bot` |
 | `api/v1/bot_events` | `index` | [Hear all its channels and DMs](#polling-all-of-the-bots-channels-at-once): `GET /api/v1/bot/events` |
 | `api/v1/bot_commands` | `index update destroy` | [Its slash commands](#slash-commands): `GET` and `PUT /api/v1/bot/commands`, `DELETE /api/v1/bot/commands/:name` |
-| `api/v1/channels` | `index show members join leave update toggle_mute notification_level star sidebar_section search` | [List its channels](#list-the-bots-channels): `GET /api/v1/channels`; [read one](#read-one-channel): `GET /api/v1/channels/:id`; [members](#list-a-channels-members): `GET …/:id/members`; [join](#join-a-channel): `POST …/:id/join`; [leave](#leave-a-channel): `DELETE …/:id/leave`; [set the description](#set-a-channels-description): `PATCH …/:id`; [mute and notification level](#mute-a-channel): `PATCH …/:id/toggle_mute`, `PATCH …/:id/notification_level`; [star](#star-a-channel): `PATCH …/:id/star`; [file under a section](#file-a-channel-under-a-section): `PATCH …/:id/sidebar_section`; [browse public channels](#find-a-channel-to-join): `GET /api/v1/channels/search` |
+| `api/v1/channels` | `index show members create join leave update toggle_mute notification_level star sidebar_section search` | [List its channels](#list-the-bots-channels): `GET /api/v1/channels`; [create one](#create-a-channel): `POST /api/v1/channels`; [read one](#read-one-channel): `GET /api/v1/channels/:id`; [members](#list-a-channels-members): `GET …/:id/members`; [join](#join-a-channel): `POST …/:id/join`; [leave](#leave-a-channel): `DELETE …/:id/leave`; [set the description](#set-a-channels-description): `PATCH …/:id`; [mute and notification level](#mute-a-channel): `PATCH …/:id/toggle_mute`, `PATCH …/:id/notification_level`; [star](#star-a-channel): `PATCH …/:id/star`; [file under a section](#file-a-channel-under-a-section): `PATCH …/:id/sidebar_section`; [browse public channels](#find-a-channel-to-join): `GET /api/v1/channels/search` |
 | `api/v1/messages` | `index search show thread create update destroy replies reactions destroy_reaction attachment edit_history mark_read mark_unread toggle_thread_mute` | Under `/api/v1/channels/:channel_id/messages`: [read](#read-messages): `GET`; [search](#search-a-channel): `GET /search`; [one message](#read-one-message): `GET /:id`; [a thread](#read-a-thread): `GET /:id/thread`; [post](#post-a-message): `POST`; [edit and delete its own](#edit-or-delete-a-message): `PATCH /:id`, `DELETE /:id`; [reply](#reply-in-a-thread): `POST /:id/replies`; [react](#react-to-a-message): `POST /:id/reactions`, `DELETE /:id/reactions/:emoji`; [download a file](#attaching-files): `GET /:id/attachments/:attachment_id`; [edit history](#edit-history): `GET /:id/edit_history`; [mark a thread read and mute it](#threads-you-are-in): `POST /:id/mark_read`, `PATCH /:id/thread/mute`; [mark unread](#mark-a-message-unread): `POST /:id/mark_unread`; [buttons](#buttons) under its own messages: `buttons` on `POST`, `POST /:id/replies` and `PATCH /:id` (clicking a button is for people only) |
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
 | `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
@@ -250,7 +250,7 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 ```
 
 - An empty `description` clears it. Over 250 characters is a `422`.
-- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post`, `join_leave_messages_enabled`, `private` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive, delete or create channels, or add people.
+- `description` is all a bot may send: a `name`, `member_ids`, `only_owners_can_post`, `join_leave_messages_enabled`, `private` or any other field is a `403` with `{"success":false,"errors":["A bot can only change a channel's description"]}`, and nothing changes. Bots can't rename, archive or delete channels, or add people to one; they can [create a channel](#create-a-channel) with its members.
 - A private channel or a DM is a `403` with `{"success":false,"errors":["Permission denied"]}`.
 - An archived channel, a channel the bot isn't in and another organization's channel are a `404`.
 - Setting the description counts as a [write](#rate-limits).
@@ -1536,6 +1536,50 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 - [Find a channel to join](#find-a-channel-to-join) lists the public channels with their ids.
 - Joining counts as a [write](#rate-limits).
 
+### Create a channel
+
+`POST /api/v1/channels` creates a channel in the bot's organization, as "Create a channel" does for a person, for example a dedicated channel for each new project. The bot is its creator and a member, and `member_ids` adds people (and active bots) of the organization in the same call.
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"channel": {"name": "spar-pcore", "description": "Project PCORE", "private": "1"}, "member_ids": [7, 12]}' \
+  "$PARLETTO_URL/api/v1/channels"
+```
+
+```json
+{
+  "success": true,
+  "channel": {
+    "id": 42,
+    "name": "spar-pcore",
+    "description": "Project PCORE",
+    "kind": "private_channel",
+    "only_owners_can_post": false,
+    "join_leave_messages_enabled": true,
+    "organization_id": 1,
+    "archived": false,
+    "archived_at": null,
+    "deleted": false,
+    "deleted_at": null,
+    "created_at": "2026-12-28T09:00:00Z",
+    "updated_at": "2026-12-28T09:00:00Z",
+    "membership": null,
+    "starred": false,
+    "sidebar_section_id": null
+  },
+  "redirect_url": "/channels/42"
+}
+```
+
+- `channel.name` is required, 2 to 100 characters. `channel.description` is optional. `channel.private` set to `"1"` (or `true`) makes a private channel; without it the channel is public.
+- `member_ids` are user ids from [the People directory](#list-the-organizations-people) or another bot's `user_id`. Ids of people outside the organization and of revoked bots are skipped; the bot's own id changes nothing.
+- Each person added sees the channel in their sidebar right away and gets a "joined" line in it, as when a person creates one. Bots added get no line and hear of it from their [event feed](#polling-all-of-the-bots-channels-at-once).
+- The audit log records `channel_created` with the bot as its creator, and for each person added `channel_member_added`.
+- A name already used by another channel of the organization, in any case, is a `422` with `{"success":false,"errors":["Name is already used by another channel in this organization"]}`, and nothing is created. Look the channel up with [Find a channel to join](#find-a-channel-to-join) or [the bot's channel list](#list-the-bots-channels) before creating it again.
+- A bot can't start a DM this way, or any other: `POST /api/v1/channels/create_dm` stays a `403`.
+- Creating a channel counts as a [write](#rate-limits).
+
 ### Leave a channel
 
 `DELETE /api/v1/channels/:id/leave` takes the bot out of a channel it is in, as a person leaves one, for example when the project it was following is done. Use it to step out once the work there is finished.
@@ -1773,7 +1817,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Running a channel.** A bot sets only a channel's [description](#set-a-channels-description): renaming it, changing its members or who may post is a `403` with `A bot can only change a channel's description`.
 - **Everything else in `/api/v1`.** What takes an organization owner or a person's own account stays people-only, and is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`:
   - a person's profile, photo and account settings, two-factor authentication, sessions and push subscriptions (the bot's own [keywords](#watch-for-keywords), [sections](#file-a-channel-under-a-section), [stars](#star-a-channel) and [notification levels](#mute-a-channel) aside: those are its own, as a person's are);
-  - creating, archiving, unarchiving and deleting channels, and starting or listing DMs;
+  - archiving, unarchiving and deleting channels, and starting or listing DMs ([creating a channel](#create-a-channel) is allowed);
   - the organization itself: its details, members, invitations and roles, icon, default channels, welcome message, message retention, join links, insights and audit log, and creating, switching or leaving organizations;
   - adding and deleting custom emoji, and creating, editing and deleting user groups;
   - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks);
