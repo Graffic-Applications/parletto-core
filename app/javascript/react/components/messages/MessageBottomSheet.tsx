@@ -8,6 +8,8 @@ import {
   MessageSquareReply,
   BellOff,
   Bell,
+  MessageSquarePlus,
+  MessageSquareOff,
   Pencil,
   Trash2,
   Clock,
@@ -48,6 +50,7 @@ import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
 import { messagePlainText } from "../../lib/utils/messagePlainText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
+import { useThreadFollow } from "../../lib/hooks/useThreadFollow";
 import {
   pinActionLabel,
   useChannelPins,
@@ -104,10 +107,15 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const emojiPickerRef = useRef<HTMLDivElement>(null);
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { isMuted, toggleThreadMute } = useThreadMute(
+  const { isMuted, toggleThreadMute, syncMuted } = useThreadMute(
     message,
     threadParticipationMuted,
     onThreadMuteChange
+  );
+  const { following, toggleFollow } = useThreadFollow(
+    message,
+    currentUserId,
+    syncMuted
   );
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -194,6 +202,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
     if (!isRootMessage || inThreadPanel) return;
     await toggleThreadMute();
   };
+  const handleToggleFollow = async () => {
+    onClose();
+    await toggleFollow();
+  };
+
 
   // Open thread panel
   // Copy straight away, while the tap still counts as a user gesture for
@@ -780,6 +793,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 onClick={handleToggleThreadMute}
               />
             )}
+
+            {/* Follow a thread without replying, or leave one (PCORE-858) */}
+            {isRootMessage &&
+              !inThreadPanel &&
+              currentUserId !== undefined &&
+              !message.deleted && (
+                <MenuItem
+                  icon={following ? MessageSquareOff : MessageSquarePlus}
+                  label={following ? "Unfollow thread" : "Follow thread"}
+                  onClick={handleToggleFollow}
+                />
+              )}
 
             {copyLink && (
               <MenuItem

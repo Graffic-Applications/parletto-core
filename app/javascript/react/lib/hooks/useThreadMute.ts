@@ -47,5 +47,6 @@ export function useThreadMute(
     }
   };
 
-  return { isMuted, toggleThreadMute };
+  // Following the thread unmutes it on the server (useThreadFollow)
+  return { isMuted, toggleThreadMute, syncMuted: setIsMuted };
 }
