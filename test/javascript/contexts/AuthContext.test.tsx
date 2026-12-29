@@ -4,7 +4,11 @@
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
-import { AuthProvider, useAuth } from "../../../app/javascript/react/contexts/AuthContext";
+import {
+  AuthProvider,
+  USER_REREAD_INTERVAL_MS,
+  useAuth,
+} from "../../../app/javascript/react/contexts/AuthContext";
 import { usersService } from "../../../app/javascript/react/lib/services/users";
 import { ApiError } from "../../../app/javascript/react/lib/api";
 import { UNAUTHORIZED_EVENT } from "../../../app/javascript/react/lib/utils/signedOut";
@@ -110,6 +114,40 @@ describe("AuthProvider", () => {
 
     expect(current).toHaveBeenCalledTimes(1);
     expect(state()).toBe("Ana");
+  });
+
+  // PCORE-843: a skin tone (or theme) picked in another tab or on another
+  // device applies when this tab is back in front
+  it("reads the user again on focus, at most every 30 seconds", async () => {
+    document.body.dataset.loggedIn = "true";
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000);
+    try {
+      current.mockResolvedValue({ user: { id: 1, name: "Ana", skin_tone: "neutral" } });
+      await render();
+      expect(current).toHaveBeenCalledTimes(1);
+
+      // Just loaded: nothing to read again
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(current).toHaveBeenCalledTimes(1);
+
+      now.mockReturnValue(1_000_000 + USER_REREAD_INTERVAL_MS);
+      current.mockResolvedValue({ user: { id: 1, name: "Ana B", skin_tone: "1f3fd" } });
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      expect(current).toHaveBeenCalledTimes(2);
+      expect(state()).toBe("Ana B");
+
+      // The focus and visibilitychange of the same return count once
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(current).toHaveBeenCalledTimes(2);
+    } finally {
+      now.mockRestore();
+    }
   });
 
   // PCORE-650: the organizations cache never outlives the session

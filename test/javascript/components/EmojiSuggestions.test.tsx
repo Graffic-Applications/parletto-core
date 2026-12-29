@@ -51,6 +51,12 @@ jest.mock("../../../app/javascript/react/contexts/CustomEmojiContext", () => ({
   useCustomEmoji: () => mockCustomEmojis,
 }));
 
+// The user's skin tone (PCORE-843); none is the default yellow
+let mockSkinTone: string | undefined;
+jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
+  useAuth: () => ({ user: { id: 1, skin_tone: mockSkinTone }, setUser: jest.fn() }),
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("emoji suggestions", () => {
@@ -64,6 +70,7 @@ describe("emoji suggestions", () => {
     document.body.appendChild(container);
     root = createRoot(container);
     text = "";
+    mockSkinTone = undefined;
   });
 
   afterEach(() => {
@@ -178,6 +185,21 @@ describe("emoji suggestions", () => {
       editor().dispatchEvent(new Event("trix-change"));
     });
     expect(listbox()).toBeNull();
+  });
+
+  it("lists and puts in the user's skin tone for an emoji that takes one", async () => {
+    mockSkinTone = "1f3fe";
+    await renderEditor();
+    await type("Nice :thu");
+    await press("ArrowDown");
+    expect(selected()?.textContent).toBe("👍🏾:thumbsup:");
+
+    await press("Enter");
+    expect(text).toBe("Nice 👍🏾 \n");
+
+    // One with no tones is as it was
+    await type(":tada");
+    expect(selected()?.textContent).toBe("🎉:tada:");
   });
 
   it("puts a custom emoji's :name: in on a tap", async () => {
