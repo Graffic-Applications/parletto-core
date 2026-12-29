@@ -26,13 +26,14 @@ class SidebarMutedRowsTest < ApplicationSystemTestCase
     # The desktop pane slides in after a page load; wait before clicking
     assert_selector "main", style: { transform: "none" }
 
-    assert_names "Channels", %w[General alpha-room beta-room gamma-room]
+    # A-Z ignoring case, on SQLite and PostgreSQL alike (PCORE-856)
+    assert_names "Channels", %w[alpha-room beta-room General gamma-room]
     assert_muted "gamma-room"
     assert_not_muted "alpha-room"
 
     row("alpha-room").right_click
     within("[data-sidebar-row-menu]") { click_button "Mute channel" }
-    assert_names "Channels", %w[General beta-room alpha-room gamma-room]
+    assert_names "Channels", %w[beta-room General alpha-room gamma-room]
     assert_muted "alpha-room"
     assert_text "Channel muted"
     assert_equal "muted", membership(@alpha).reload.notification_level
@@ -51,7 +52,7 @@ class SidebarMutedRowsTest < ApplicationSystemTestCase
     row("gamma-room").right_click
     within("[data-sidebar-row-menu]") { click_button "Unmute channel" }
     assert_not_muted "gamma-room"
-    assert_names "Channels", %w[General gamma-room alpha-room beta-room]
+    assert_names "Channels", %w[gamma-room General alpha-room beta-room]
     assert_equal "all", membership(@gamma).reload.notification_level
 
     # A DM
