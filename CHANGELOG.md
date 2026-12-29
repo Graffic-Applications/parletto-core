@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Search: an empty search box now shows a start screen, as in Slack. "Recent" lists the last 8 searches you ran in the organization, newest first and each only once. Tap one to run it again, use its ✕ to forget it, or use "Clear" to forget them all. A search counts as run when you press Enter or open one of its results, not when you pause while typing. Below that, chips for `from:`, `in:`, `has:link`, `has:file`, `is:thread` and `before:` type the filter into the box and keep the keyboard up. Recent searches are kept only on your device (in the browser's storage, per person and organization) and are dropped when you sign out. On a phone the rows and chips are 44px tall and the screen scrolls above the keyboard. No API change and no migration. The apps need no new build. (PCORE-845)
+
 ### Fixed
 
 - Channels in the sidebar sort A–Z regardless of capitalization, the same on SQLite and PostgreSQL: "alpha" now comes before "General" on SQLite too, as in Slack. (PCORE-856)
