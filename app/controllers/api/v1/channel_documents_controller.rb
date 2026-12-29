@@ -4,8 +4,9 @@ module Api
     # one's edit history. Scoped like the channel's messages: anyone who can
     # see the channel can read them (a public channel's preview too), only
     # its members make, save and delete them; everyone else gets a 404. An
-    # archived channel's documents can be read but not changed. People only
-    # for now: bots still have the canvas API (ChannelCanvasesController).
+    # archived channel's documents can be read but not changed. Bots in the
+    # channel do the same with their token; they can send body_markdown
+    # (BotMarkdown) instead of the HTML body.
     class ChannelDocumentsController < BaseController
       include ChannelDocumentJson
 
@@ -24,11 +25,13 @@ module Api
         render json: { success: true, documents: documents.map { |document| document_json(document) } }
       end
 
-      # POST { title?, body? }: a document at version 1, "Untitled" and empty
-      # unless given
+      # POST { title?, body? | body_markdown? }: a document at version 1,
+      # "Untitled" and empty unless given
       def create
         title = params[:title].presence || "Untitled"
-        body = params[:body].presence || ""
+        return unless (body = body_param)
+
+        body = body.presence || ""
         unless title.is_a?(String) && body.is_a?(String)
           return render json: { errors: [ "title and body must be text" ] }, status: :unprocessable_entity
         end
@@ -42,8 +45,8 @@ module Api
         render json: { success: true, document: document_json(@document, body: true) }
       end
 
-      # PUT { title?, body?, version }: version is the one the edit started
-      # from; a title or body left out stays as it is
+      # PUT { title?, body? | body_markdown?, version }: version is the one
+      # the edit started from; a title or body left out stays as it is
       def update
         base_version = integer_param(:version)
         if base_version.nil? || base_version.negative?
@@ -51,7 +54,9 @@ module Api
             status: :unprocessable_entity
         end
         title = params[:title]
-        body = params[:body]
+        return unless (body = body_param)
+
+        body = nil if body == false
         if [ title, body ].all?(&:nil?) || [ title, body ].any? { |value| !value.nil? && !value.is_a?(String) }
           return render json: { errors: [ "send the document's title, its HTML body or both" ] },
             status: :unprocessable_entity
@@ -87,6 +92,23 @@ module Api
       end
 
       private
+
+      # The HTML body, or body_markdown made into HTML; false when neither
+      # was sent, nil after rendering the error
+      def body_param
+        markdown = params[:body_markdown]
+        if !markdown.nil? && !params[:body].nil?
+          render json: { errors: [ "send body or body_markdown, not both" ] }, status: :unprocessable_entity
+          return
+        end
+        return params[:body].nil? ? false : params[:body] if markdown.nil?
+
+        unless markdown.is_a?(String)
+          render json: { errors: [ "body_markdown must be text" ] }, status: :unprocessable_entity
+          return
+        end
+        BotMarkdown.to_html(markdown)
+      end
 
       def set_document
         @document = @channel.documents.find(params[:id])

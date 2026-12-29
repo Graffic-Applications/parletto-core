@@ -5,12 +5,15 @@ module Api
     # Anyone who can see the channel reads them, as they read the document;
     # its members comment, reply, resolve and reopen; a comment is deleted
     # by its author, the channel's creator or an owner. An archived channel's
-    # comments can be read but not changed. People only for now: bots get a
-    # 403 until their document permissions (PCORE-851).
+    # comments can be read but not changed. Bots in the channel read,
+    # comment, reply, resolve and reopen with their token as members do;
+    # deleting a comment is for people only.
     #
     # Each change goes to the channel as "document_comment" { channel_id,
     # document_id, thread_id, kind: created|replied|resolved|reopened|deleted }
-    # so an open document refetches its comments.
+    # so an open document refetches its comments. A new comment is also
+    # an event for the bots in the channel (GET /api/v1/bot/events) and for
+    # the outgoing webhooks that chose it (OutgoingWebhookJob).
     class DocumentCommentsController < BaseController
       before_action :require_login
       before_action :require_organization
@@ -134,7 +137,10 @@ module Api
       end
 
       def after_change(thread, kind, comment: nil)
-        DocumentCommentNotifier.notify(comment) if comment
+        if comment
+          DocumentCommentNotifier.notify(comment)
+          OutgoingWebhookJob.enqueue_for_document_comment(comment, base_url: request.base_url)
+        end
         broadcast(thread, kind)
       end
 

@@ -14,6 +14,11 @@
 # every enabled webhook of the organization with "/name" among its trigger
 # words, when it was run in a public channel.
 #
+# A comment on a document of one of its channels (DocumentComment) is sent
+# when its trigger words include the event's name, "document.comment.created"
+# (a comment opening a thread) or "document.comment.replied", with the same
+# fields as a bot's event feed (DocumentCommentEventPresenter).
+#
 # A "text" in the JSON response is posted back to the channel as an app
 # message under the webhook's name (stored with the creator as user, like an
 # incoming webhook's). App messages and bots' messages are never sent, so two
@@ -109,6 +114,42 @@ class OutgoingWebhook < ApplicationRecord
     return false unless channel.public_channel? && !channel.archived? && !channel.deleted?
 
     command_trigger_word_for(invocation.name).present?
+  end
+
+  # The trigger word naming +comment+'s event when this webhook has it (as
+  # typed, ignoring case), else nil
+  def document_comment_trigger_word_for(event)
+    trigger_word_list.find { |word| word.casecmp?(event) } && event
+  end
+
+  # Whether +comment+ is one this webhook sends: its event is among the
+  # trigger words, it is on a document of one of its channels, still public
+  # and active, and a person wrote it
+  def sends_document_comment?(comment, event)
+    channel = comment.thread.channel_document.channel
+    return false if document_comment_trigger_word_for(event).nil? || comment.author.nil? || comment.author.bot?
+    return false unless channel.public_channel? && !channel.archived? && !channel.deleted?
+
+    outgoing_webhook_channels.exists?(channel_id: channel.id)
+  end
+
+  # The event's fields (author as author[id] and author[name]) with the
+  # webhook's own, sent as a form like a message; the event name is the
+  # trigger word
+  def payload_for_document_comment(event_fields)
+    channel = Channel.find(event_fields[:channel_id])
+    author = event_fields[:author] || {}
+    {
+      token: token,
+      team_id: organization.id.to_s,
+      team_domain: organization.name,
+      service_id: id.to_s,
+      channel_name: channel.name,
+      trigger_word: event_fields[:event],
+      **event_fields.except(:author).transform_values { |value| value&.to_s },
+      "author[id]": author[:id]&.to_s,
+      "author[name]": author[:name]
+    }.compact
   end
 
   # The Slack-format fields for +message+, sent as a form
