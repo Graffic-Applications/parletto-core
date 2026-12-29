@@ -489,7 +489,7 @@ export const Message: React.FC<MessageProps> = ({
             </time>
           </div>
         ) : compact ? null : (
-          <div className="shrink-0">
+          <div className="shrink-0" data-message-avatar>
             {app ? (
               <div
                 className="w-9 h-9 rounded-md bg-gray-200 flex items-center justify-center text-gray-600"
