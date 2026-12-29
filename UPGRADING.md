@@ -1005,9 +1005,9 @@ Rolling back to v0.1.34 afterwards needs no restore: v0.1.34 has the same schema
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
 
-### v0.1.35 → main
+### v0.1.35 → v0.1.36
 
-Until v0.1.36 is released, this applies to an upgrade from v0.1.35 to `main`. It has 3 new migrations, applied on the first boot:
+It has 3 new migrations, applied on the first boot. This also applies to an upgrade to `main` from v0.1.35.
 
 - `db/migrate/20261229120000_move_channel_canvases_to_channel_documents.rb` gives channels many documents (the Docs tab): it creates the `channel_documents` and `channel_document_revisions` tables, moves every channel canvas into a document titled "Canvas" with the same id, version, times and history, points the canvases' rich text at the documents, and then removes the `channel_canvases` and `channel_canvas_revisions` tables.
 - `db/migrate/20261229130000_add_skin_tone_to_users.rb` adds a nullable `users.skin_tone` column for the emoji skin tone (no backfill; empty is the default yellow).
@@ -1017,10 +1017,18 @@ Because it moves data and removes two tables, take a backup with `bin/backup` be
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
-docker compose pull        # or pin PARLETTO_IMAGE in .env
-docker compose up -d       # runs the migration, then starts the server
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.36 in .env if you pinned
+docker compose up -d       # runs the migrations, then starts the server
 docker compose logs web    # look for "MoveChannelCanvasesToChannelDocuments: migrated", then "Server started"
 docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.36
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
 The API changes:
@@ -1033,6 +1041,25 @@ The API changes:
 - **Skin tone:** `PATCH /api/v1/users/current` takes `skin_tone` (`"neutral"` or a tone code, `"1f3fb"` to `"1f3ff"`; anything else is a `422`), and `GET /api/v1/users/current` returns it, `"neutral"` when unset.
 - **Export and import:** an organization export has each channel's `documents` (title, author, version, history) in place of its `canvas`. `parletto:import:parletto` reads both, so an export from an older version still brings its canvases in, as "Canvas" documents.
 
-Rolling back to v0.1.35 needs the backup, or first `bin/rails db:rollback STEP=3` on this version: the first step removes the comment tables (and the comments), the second drops `users.skin_tone` (people's skin tones are lost), the third moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
+Rolling back to v0.1.35 needs the backup, or first `docker compose exec web bin/rails db:rollback:primary STEP=3` on this version (`db:rollback:primary`: a plain `db:rollback` refuses in production, which has separate cache, queue and cable databases): the first step removes the comment tables (and the comments), the second drops `users.skin_tone` (people's skin tones are lost), the third moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.36 → main
+
+Until v0.1.37 is released, this applies to an upgrade from v0.1.36 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). It changes no data, so the usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Notification sound:** `PATCH /api/v1/users/current` takes `notification_sound` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset. Nothing else in the API changes.
+
+Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_sound` (people who turned the sound off get it back on).
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

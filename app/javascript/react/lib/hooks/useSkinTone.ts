@@ -1,18 +1,9 @@
 import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { SkinTones } from "emoji-picker-react";
-import { useAuth } from "../../contexts/AuthContext";
 import { usersService } from "../services/users";
 import { skinToneOf, type SkinTone } from "../utils/skinTone";
-
-// The current user and setUser; nothing outside an AuthProvider
-const useOptionalAuth = () => {
-  try {
-    return useAuth();
-  } catch {
-    return undefined;
-  }
-};
+import { useOptionalAuth } from "./useOptionalAuth";
 
 // The user's skin tone and a setter that saves it: applied at once, put
 // back if the save fails. Neutral and a no-op outside an AuthProvider (a
