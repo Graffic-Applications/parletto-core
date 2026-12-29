@@ -239,10 +239,14 @@ export function applyEmoticon(
 ): void {
   const [start, end] = emoticon.range;
   editor.recordUndoEntry?.("Emoticon");
-  editor.setSelectedRange(emoticon.range);
+  // Deleted back from its end rather than selected: on Enter's keydown a
+  // selection set now hasn't taken yet, and the emoji would go in after it
+  // (PCORE-779 hit the same). The caret is already there on Enter.
+  if (caret !== end) editor.setSelectedRange([end, end]);
+  for (let i = start; i < end; i++) editor.deleteInDirection?.("backward");
   editor.insertString(emoticon.emoji);
   const newCaret = caret - (end - start) + emoticon.emoji.length;
-  editor.setSelectedRange([newCaret, newCaret]);
+  if (caret !== end) editor.setSelectedRange([newCaret, newCaret]);
 }
 
 /** Length of the prefix `a` and `b` share. */

@@ -36,6 +36,10 @@ function fakeEditor(initialText = "") {
     insertLineBreak: () => {},
     loadHTML: () => {},
     deleteInDirection: () => {
+      // A collapsed selection deletes the character before it
+      if (selection[0] === selection[1] && selection[0] > 0) {
+        selection = [selection[0] - 1, selection[1]];
+      }
       calls.push(`delete ${selection[0]}-${selection[1]}`);
       text = text.slice(0, selection[0]) + text.slice(selection[1]);
       selection = [selection[0], selection[0]];
