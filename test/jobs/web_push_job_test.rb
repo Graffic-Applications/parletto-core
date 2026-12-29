@@ -487,6 +487,30 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_not_includes pushes.map(&:url), @user.push_subscriptions.sole.endpoint
   end
 
+  # The root's author replying in their own thread, after others did, plain,
+  # also sent to the channel, or sent later (PCORE-852)
+  test "the root's author never gets a push for their own reply in their thread" do
+    root = post("<div>Plan?</div>")
+    reply(root, "<div>Looks good</div>", user: @ana)
+    mine = @user.push_subscriptions.sole.endpoint
+
+    pushes = deliver { reply(root, "<div>Thanks</div>") }
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+
+    pushes = deliver do
+      ThreadReplyService.create(message: Message.new(content: "<div>Also here</div>", also_in_channel: true),
+        user: @user, channel: @channel, root_message: root, organization: @organization)
+    end
+    assert_equal [ @ana_device.endpoint ], pushes.map(&:url)
+
+    ScheduledMessage.create!(user: @user, channel: @channel, thread_root: root, content: "<div>Later</div>",
+      send_at: 1.minute.from_now)
+    pushes = deliver { travel(2.minutes) { SendScheduledMessagesJob.perform_now } }
+    assert_equal "<div>Later</div>", root.replies.last.content.body.to_html.strip
+    assert_not_includes pushes.map(&:url), mine
+    assert_includes pushes.map(&:url), @ana_device.endpoint
+  end
+
   test "a guest outside the channel gets no push for @channel or their name" do
     guest = create_user("push-guest@example.com", "Gus Guest")
     OrganizationMembership.create!(user: guest, organization: @organization, role: "guest")

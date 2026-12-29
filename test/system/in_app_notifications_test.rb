@@ -97,6 +97,29 @@ class InAppNotificationsTest < ApplicationSystemTestCase
     assert_equal [ "channel-#{@launch.id}" ], shown.map { |n| n["tag"] }
   end
 
+  # A background tab of the author, as their second device: what they post or
+  # reply elsewhere, in their own thread, also sent to the channel or sent
+  # later, never notifies them. Someone else's reply then does, so the tab was
+  # listening all along (PCORE-852).
+  test "a hidden tab shows none for the user's own posts and replies from another device" do
+    log_in_as(@user)
+    await_cable_subscription { visit organization_path(@organization) }
+    assert_selector "nav[aria-label='Channels and direct messages'] a", text: "launch"
+    execute_script("window.__hidden = true")
+
+    post(@launch, "My own post", user: @user)
+    reply("My reply to myself", user: @user)
+    reply("Mine, also in #launch", user: @user, also_in_channel: true)
+    ScheduledMessage.create!(user: @user, channel: @launch, thread_root: @root,
+      content: "<div>Mine, sent later</div>", send_at: 1.minute.from_now)
+    travel(2.minutes) { SendScheduledMessagesJob.perform_now }
+    reply("From Ada")
+
+    assert_shown title: "New comment on thread in launch", tag: "thread-#{@root.id}"
+    sleep 0.5
+    assert_equal [ "New comment on thread in launch" ], shown.map { |n| n["title"] }
+  end
+
   private
 
   def post(channel, text, user: @sender)
@@ -104,8 +127,8 @@ class InAppNotificationsTest < ApplicationSystemTestCase
       user: user, channel: channel, organization: @organization)
   end
 
-  def reply(text)
-    ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>"), user: @sender,
+  def reply(text, user: @sender, also_in_channel: false)
+    ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>", also_in_channel: also_in_channel), user: user,
       channel: @launch, root_message: @root, organization: @organization)
   end
 
