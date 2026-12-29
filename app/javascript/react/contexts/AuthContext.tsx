@@ -39,6 +39,9 @@ interface AuthContextType {
   issueAssetCookie: () => Promise<void>;
 }
 
+// How often coming back to the tab reads the account again, at most
+export const USER_REREAD_INTERVAL_MS = 30_000;
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 // The React layout names the user the page was served for (only the id).
@@ -188,6 +191,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () =>
       window.removeEventListener(RECENT_EMOJI_EVENT, handleRecentEmoji);
   }, []);
+
+  // Coming back to the tab or the app reads the account again, so a skin
+  // tone (or theme) picked in another tab or on another device applies here
+  // too. At most every 30 seconds; a failure keeps what is shown.
+  useEffect(() => {
+    if (userId === undefined) return;
+    let lastRead = Date.now();
+    const reread = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastRead < USER_REREAD_INTERVAL_MS) return;
+      lastRead = Date.now();
+      usersService
+        .current()
+        .then((response) =>
+          setUser((current) =>
+            current?.id === response.user?.id ? response.user : current
+          )
+        )
+        .catch((error) => console.warn("Failed to re-read the user:", error));
+    };
+    window.addEventListener("focus", reread);
+    document.addEventListener("visibilitychange", reread);
+    return () => {
+      window.removeEventListener("focus", reread);
+      document.removeEventListener("visibilitychange", reread);
+    };
+  }, [userId]);
 
   // The next launch draws from this
   useEffect(() => {
