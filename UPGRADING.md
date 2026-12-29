@@ -1007,10 +1007,11 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.35 → main
 
-Until v0.1.36 is released, this applies to an upgrade from v0.1.35 to `main`. It has 2 new migrations, applied on the first boot:
+Until v0.1.36 is released, this applies to an upgrade from v0.1.35 to `main`. It has 3 new migrations, applied on the first boot:
 
 - `db/migrate/20261229120000_move_channel_canvases_to_channel_documents.rb` gives channels many documents (the Docs tab): it creates the `channel_documents` and `channel_document_revisions` tables, moves every channel canvas into a document titled "Canvas" with the same id, version, times and history, points the canvases' rich text at the documents, and then removes the `channel_canvases` and `channel_canvas_revisions` tables.
-- `db/migrate/20261229130000_create_document_comment_threads.rb` adds comments on a document's text: it creates the empty `document_comment_threads` and `document_comments` tables and changes nothing else.
+- `db/migrate/20261229130000_add_skin_tone_to_users.rb` adds a nullable `users.skin_tone` column for the emoji skin tone (no backfill; empty is the default yellow).
+- `db/migrate/20261229140000_create_document_comment_threads.rb` adds comments on a document's text: it creates the empty `document_comment_threads` and `document_comments` tables and changes nothing else.
 
 Because it moves data and removes two tables, take a backup with `bin/backup` before you start it (on PostgreSQL that includes the `pg_dump`), and keep it until you have opened a channel's Docs tab and seen its "Canvas" document:
 
@@ -1028,8 +1029,9 @@ The API changes:
 - **Canvas routes are legacy:** `GET` and `PUT /api/v1/channels/:channel_id/canvas` and `GET …/canvas/revisions(/:revision_id)` keep their shapes and keep working, for bot tokens too, on the channel's first document (the upgraded canvas). A channel with no documents still reads as an empty canvas at version `0`, and its first save makes a "Canvas" document.
 - **Document comments:** the new `/api/v1/channels/:channel_id/documents/:document_id/comments` routes list a document's comment threads (`?resolved=true` includes resolved ones), start one on a stretch of its text (`POST { quoted_text, start_offset, end_offset, body }`, offsets in the body's text in UTF-16 code units), reply (`POST …/:thread_id/replies { body }`), resolve or reopen (`PATCH …/:thread_id { resolved }`) and delete a comment (`DELETE …/:thread_id/comments/:id`). People only for now; a bot token gets a `403`.
 - **Cable:** the `canvas_update` event is now `document_update`, with `document_id` (and `deleted: true` when one is deleted). A new `document_comment` event (`document_id`, `thread_id`, `kind`: `created`, `replied`, `resolved`, `reopened` or `deleted`) goes to the channel, and `document_comment_notification` to each person a new comment is for.
+- **Skin tone:** `PATCH /api/v1/users/current` takes `skin_tone` (`"neutral"` or a tone code, `"1f3fb"` to `"1f3ff"`; anything else is a `422`), and `GET /api/v1/users/current` returns it, `"neutral"` when unset.
 - **Export and import:** an organization export has each channel's `documents` (title, author, version, history) in place of its `canvas`. `parletto:import:parletto` reads both, so an export from an older version still brings its canvases in, as "Canvas" documents.
 
-Rolling back to v0.1.35 needs the backup, or first `bin/rails db:rollback STEP=2` on this version: the first step removes the comment tables (and the comments), the second moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
+Rolling back to v0.1.35 needs the backup, or first `bin/rails db:rollback STEP=3` on this version: the first step removes the comment tables (and the comments), the second drops `users.skin_tone` (people's skin tones are lost), the third moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

@@ -80,6 +80,52 @@ class ReactionPeopleTest < ApplicationSystemTestCase
     assert_equal "🔥", @user.reload.recent_emoji.first
   end
 
+  # PCORE-843: the tone picked in a picker is the account's, so the quick
+  # reactions take it and a reaction is stored in it
+  test "a skin tone picked in the phone's picker tones the quick reactions and the reaction, and stays" do
+    @user.update_column(:recent_emoji, %w[👋 🚀])
+    open_channel_on_phone
+
+    long_press(text_of_message)
+    sheet = find("#{SHEET}[style*='translateY(0']")
+    wait_for_slide_in(sheet)
+    assert_equal %w[👋 🚀 👍 ❤️ 😂], sheet.all("button[aria-label^='React with ']").map(&:text)
+
+    tap(sheet.find("button[aria-label='More reactions']"))
+    # The first click opens the tones, the second picks one (taps on the
+    # stacked tones miss while they fan out)
+    find(".epr-tone-neutral").click
+    tone = find(".epr-tone-1f3fd")
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until evaluate_script("getComputedStyle(arguments[0]).opacity", tone) == "1"
+    end
+    wait_for_slide_in(tone)
+    tone.click
+    assert_selector ".epr-tone-1f3fd[aria-pressed='true']"
+    save_screenshot_if_requested("skin-tone-picker-phone")
+    Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until @user.reload.skin_tone == "1f3fd" }
+
+    # The picker's own Close, back to the sheet
+    tap(find(:xpath, "//h3[text()='Choose emoji']/following-sibling::button[@aria-label='Close']"))
+    assert_no_text "Choose emoji"
+    sheet = find("#{SHEET}[style*='translateY(0']")
+    assert_equal %w[👋🏽 🚀 👍🏽 ❤️ 😂], sheet.all("button[aria-label^='React with ']").map(&:text)
+    save_screenshot_if_requested("skin-tone-quick-row-phone")
+
+    tap(sheet.find("button[aria-label='React with 👍🏽']"))
+    within(message_selector) { assert_selector "[data-reaction-pill='👍🏽']", text: "1" }
+    assert_equal [ "👍🏽" ], @message.reactions.where(user: @user).where.not(emoji: "🎉").pluck(:emoji)
+
+    # A reload starts the picker on the saved tone
+    visit current_path
+    assert_text "Ship it today"
+    long_press(text_of_message)
+    sheet = find("#{SHEET}[style*='translateY(0']")
+    wait_for_slide_in(sheet)
+    tap(sheet.find("button[aria-label='More reactions']"))
+    assert_selector ".epr-tone-1f3fd[aria-pressed='true']"
+  end
+
   test "on the desktop the pill keeps its hover title, and a right-click lists who reacted" do
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Ship it today"

@@ -9,6 +9,8 @@ import {
   type EmojiSuggestion,
   type StandardEmoji,
 } from "../utils/emojiShortcodes";
+import { withSkinTone } from "../utils/skinTone";
+import { useSkinTone } from "./useSkinTone";
 
 type Position = { top: number; bottom: number; left: number; width: number };
 
@@ -55,6 +57,7 @@ const NO_CUSTOM_EMOJI: CustomEmojiLike[] = [];
  *
  * The pick goes in through Trix's document (insertString), like typed text:
  * a custom emoji as its ":name:" text, which messages show as its image.
+ * A standard one that takes a skin tone is in the user's (":+1:" → 👍🏽).
  */
 export const useEmojiAutocomplete = ({
   editorRef,
@@ -69,6 +72,7 @@ export const useEmojiAutocomplete = ({
     standardEmojiIfLoaded
   );
   const loading = useRef(false);
+  const { skinTone } = useSkinTone();
 
   const close = useCallback(() => setIsOpen(false), []);
 
@@ -93,7 +97,16 @@ export const useEmojiAutocomplete = ({
           loading.current = false;
         });
     }
-    const matches = matchEmoji(query, standard ?? [], customEmojis);
+    const matches = matchEmoji(query, standard ?? [], customEmojis).map(
+      (match) =>
+        match.char
+          ? {
+              ...match,
+              char: withSkinTone(match.char, skinTone),
+              insert: withSkinTone(match.insert, skinTone),
+            }
+          : match
+    );
     if (matches.length === 0) {
       setIsOpen(false);
       return;
@@ -102,7 +115,7 @@ export const useEmojiAutocomplete = ({
     setSelectedIndex(0);
     setPosition(listPosition(editor));
     setIsOpen(true);
-  }, [editorRef, standard, customEmojis]);
+  }, [editorRef, standard, customEmojis, skinTone]);
 
   const selectEmoji = useCallback(
     (emoji: EmojiSuggestion) => {

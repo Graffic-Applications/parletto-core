@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useSkinTonePicker } from "../../lib/hooks/useSkinTone";
 import {
   pickedEmoji,
   useCustomEmojiPicker,
@@ -81,6 +82,8 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
   const [placement, setPlacement] = useState<PickerPlacement | null>(null);
   const theme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   const customEmojiPicker = useCustomEmojiPicker();
+  // Starts on the user's skin tone; a change is saved for every picker
+  const skinTonePicker = useSkinTonePicker();
 
   useLayoutEffect(() => {
     if (!open || !anchor) {
@@ -149,7 +152,7 @@ export const ComposerEmojiPicker: React.FC<ComposerEmojiPickerProps> = ({
         }}
         {...customEmojiPicker}
         autoFocusSearch={autoFocusSearch}
-        skinTonesDisabled
+        {...skinTonePicker}
         previewConfig={{ showPreview: false }}
         width={placement.width}
         height={placement.height}

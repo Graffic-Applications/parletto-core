@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useSkinTonePicker } from "../../lib/hooks/useSkinTone";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
@@ -91,6 +92,8 @@ const formatExpiry = (expiresAt: string | null | undefined) => {
 // member's name through the presence channel.
 export const CustomStatusSection: React.FC = () => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
+  // Starts on the user's skin tone; a change is saved for every picker
+  const skinTonePicker = useSkinTonePicker();
   const { user, refreshUser } = useAuth();
   const [emoji, setEmoji] = useState<string>(DEFAULT_EMOJI);
   const [text, setText] = useState("");
@@ -285,7 +288,7 @@ export const CustomStatusSection: React.FC = () => {
                       setPickerOpen(false);
                     }}
                     autoFocusSearch={false}
-                    skinTonesDisabled
+                    {...skinTonePicker}
                     previewConfig={{ showPreview: false }}
                     width={350}
                     height={400}

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_140000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -705,6 +705,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
     t.json "notification_schedule_hours"
     t.json "recent_emoji", default: [], null: false
     t.string "time_format"
+    t.string "skin_tone"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

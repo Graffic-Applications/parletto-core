@@ -118,6 +118,14 @@ class User < ApplicationRecord
   normalizes :time_format, with: ->(value) { value.strip.presence }
   validates :time_format, inclusion: { in: TIME_FORMATS, message: "must be 12-hour or 24-hour" }, allow_nil: true
 
+  # The skin tone every emoji picker and the quick reactions use, as
+  # emoji-picker-react names them: light to dark. Nil is the default yellow,
+  # which the API calls "neutral".
+  SKIN_TONE_NEUTRAL = "neutral".freeze
+  SKIN_TONES = %w[1f3fb 1f3fc 1f3fd 1f3fe 1f3ff].freeze
+  normalizes :skin_tone, with: ->(value) { value.strip.downcase.presence&.then { |v| v == SKIN_TONE_NEUTRAL ? nil : v } }
+  validates :skin_tone, inclusion: { in: SKIN_TONES, message: "is not a skin tone" }, allow_nil: true
+
   # Local time in the user popover: an IANA name, as the
   # browser's Intl reports it ("Europe/Berlin", "Asia/Calcutta"). Null until
   # the browser saves one; the popover then shows nothing.
@@ -372,6 +380,7 @@ class User < ApplicationRecord
         otp_last_used_at: nil,
         otp_recovery_code_digests: [],
         recent_emoji: [],
+        skin_tone: nil,
         deleted_at: Time.current
       )
     end

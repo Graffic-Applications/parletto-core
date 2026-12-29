@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_format time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
+      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_format skin_tone time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy, :record_recent_emoji ]
       # The account itself, read by every page and edited in Settings → About Me
@@ -90,7 +90,7 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
+        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :skin_tone, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
       end
 
       def user_json(user)
@@ -110,6 +110,9 @@ module Api
           theme: user.theme,
           # "12h", "24h" or nil (the device's locale)
           time_format: user.time_format,
+          # A tone code ("1f3fb" to "1f3ff") or "neutral": every picker and the
+          # quick reactions use it
+          skin_tone: user.skin_tone || User::SKIN_TONE_NEUTRAL,
           time_zone: user.time_zone,
           title: user.title,
           pronouns: user.pronouns,

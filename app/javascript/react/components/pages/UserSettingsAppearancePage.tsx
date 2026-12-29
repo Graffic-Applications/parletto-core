@@ -20,6 +20,8 @@ import {
   type ReducedMotionPreference,
 } from "../../lib/utils/reducedMotion";
 import { useReducedMotion } from "../../lib/hooks/useReducedMotion";
+import { useSkinTone } from "../../lib/hooks/useSkinTone";
+import { SKIN_TONE_OPTIONS, withSkinTone } from "../../lib/utils/skinTone";
 
 const DESCRIPTIONS: Record<ThemePreference, string> = {
   light: "Dark text on a light background.",
@@ -46,14 +48,16 @@ const reducedMotionDescription = (
         systemReduces ? "reduced" : "animated"
       }).`;
 
-// Light, Dark or Match system, the time format, and Reduce motion. Saved as soon as
-// picked; AuthContext applies the first two from the user, so there is no
-// reload. Reduce motion is kept on this device, like the device setting.
+// Light, Dark or Match system, the skin tone, the time format, and Reduce
+// motion. Saved as soon as picked; AuthContext applies the first three from
+// the user, so there is no reload. Reduce motion is kept on this device, like the device setting.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const reducedMotion = useReducedMotion();
+  // The same tone as the emoji pickers' selector
+  const { skinTone, setSkinTone } = useSkinTone();
   const theme: ThemePreference = isThemePreference(user?.theme)
     ? user.theme
     : "system";
@@ -109,7 +113,7 @@ export const UserSettingsAppearancePage: React.FC = () => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you, how it shows times, and how much it moves."
+          description="Choose how Parletto looks to you, your emoji skin tone, how it shows times, and how much it moves."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -153,6 +157,48 @@ export const UserSettingsAppearancePage: React.FC = () => {
                 </div>
               </div>
             ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="mt-6 bg-white border border-gray-200 rounded-lg p-6">
+          <legend className="sr-only">Skin tone</legend>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">
+            Skin tone
+          </h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Used for emoji in every picker, your quick reactions and
+            :shortcodes:. You can also change it with the hand in any emoji
+            picker.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {SKIN_TONE_OPTIONS.map((option) => {
+              const id = `skin_tone_${option.value}`;
+              return (
+                <div
+                  key={id}
+                  className="relative flex items-center gap-2 px-3 py-2 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum"
+                >
+                  <input
+                    type="radio"
+                    id={id}
+                    name="skin_tone"
+                    value={option.value}
+                    checked={skinTone === option.value}
+                    onChange={() => void setSkinTone(option.value)}
+                    className="relative z-10 h-4 w-4 accent-parletto-plum"
+                  />
+                  <label
+                    htmlFor={id}
+                    className="flex items-center gap-1.5 text-sm font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+                  >
+                    <span aria-hidden="true" className="text-xl leading-none">
+                      {withSkinTone("✋", option.value)}
+                    </span>
+                    {option.label}
+                  </label>
+                </div>
+              );
+            })}
           </div>
         </fieldset>
 
