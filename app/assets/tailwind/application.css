@@ -465,3 +465,28 @@ dialog[open].bottom-positioned::backdrop {
     scroll-behavior: auto !important;
   }
 }
+
+/* Comment highlights in a channel document (DocumentBody): subtle yellow,
+   stronger on hover and for the open thread, as in Google Docs */
+@layer components {
+  .document-body mark.document-comment-highlight {
+    background-color: rgb(254 240 138 / 0.55);
+    color: inherit;
+    border-bottom: 2px solid rgb(250 204 21 / 0.7);
+    cursor: pointer;
+  }
+
+  .document-body mark.document-comment-highlight:hover,
+  .document-body mark.document-comment-highlight.is-active {
+    background-color: rgb(253 224 71 / 0.9);
+  }
+
+  .dark .document-body mark.document-comment-highlight {
+    background-color: rgb(202 138 4 / 0.35);
+  }
+
+  .dark .document-body mark.document-comment-highlight:hover,
+  .dark .document-body mark.document-comment-highlight.is-active {
+    background-color: rgb(202 138 4 / 0.65);
+  }
+}

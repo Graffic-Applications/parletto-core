@@ -41,6 +41,10 @@ class User < ApplicationRecord
   # Documents they made or saved, and their revisions, keep their text
   has_many :created_channel_documents, class_name: "ChannelDocument", foreign_key: :created_by_id, dependent: :nullify
   has_many :edited_channel_documents, class_name: "ChannelDocument", foreign_key: :last_edited_by_id, dependent: :nullify
+  has_many :document_comment_threads, foreign_key: :author_id, dependent: :nullify
+  has_many :resolved_document_comment_threads, class_name: "DocumentCommentThread", foreign_key: :resolved_by_id,
+    dependent: :nullify
+  has_many :document_comments, foreign_key: :author_id, dependent: :nullify
   has_many :channel_document_revisions, foreign_key: :editor_id, dependent: :nullify
   has_many :saved_messages, dependent: :destroy
   has_many :message_reminders, dependent: :destroy

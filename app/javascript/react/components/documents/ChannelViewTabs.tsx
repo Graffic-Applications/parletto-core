@@ -6,6 +6,8 @@ export type ChannelView = "messages" | "docs";
 export const CHANNEL_VIEW_PARAM = "tab";
 // The open document under the Docs tab (?tab=docs&doc=<id>)
 export const DOCUMENT_PARAM = "doc";
+// A comment thread to open in it (&comment=<id>), from a notification
+export const COMMENT_PARAM = "comment";
 
 const TABS: { view: ChannelView; label: string; Icon: typeof FileText }[] = [
   { view: "messages", label: "Messages", Icon: MessageSquare },

@@ -1,9 +1,12 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { ArrowLeft, History, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeft, History, MessageSquare, Pencil, Trash2 } from "lucide-react";
 import { ApiError } from "../../lib/api";
 import { channelDocumentsService } from "../../lib/services/channelDocuments";
+import { documentCommentsService } from "../../lib/services/documentComments";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import type { DocumentAnchor } from "../../lib/utils/documentAnchors";
 import { useNotificationSubscription } from "../../contexts/NotificationsContext";
 import { isNotFoundError } from "../../lib/utils/channelAccess";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
@@ -27,7 +30,16 @@ import type { ChannelDocument } from "../../types";
 import { TrixEditor } from "../editor";
 import { Button, ConfirmDialog, Input, LoadingSpinner } from "../ui";
 import { copyToClipboard } from "../../lib/utils/clipboard";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  PHONE_DIALOG_BODY,
+} from "../ui/dialog";
 import { ChannelDocumentHistoryDialog } from "./ChannelDocumentHistoryDialog";
+import { DocumentBody } from "./DocumentBody";
+import { DocumentCommentsPanel } from "./DocumentCommentsPanel";
 import { channelDocumentsQueryKey } from "./queryKeys";
 
 export const channelDocumentQueryKey = (
@@ -35,7 +47,14 @@ export const channelDocumentQueryKey = (
   documentId: number
 ) => ["channelDocument", channelId, documentId];
 
+export const documentCommentsQueryKey = (
+  channelId: number,
+  documentId: number
+) => ["documentComments", channelId, documentId];
+
 const TITLE_MAX_LENGTH = 120;
+// The comments are a side panel from here up, a sheet below
+const DESKTOP_QUERY = "(min-width: 768px)";
 
 interface ChannelDocumentPanelProps {
   channelId: number;
@@ -48,6 +67,8 @@ interface ChannelDocumentPanelProps {
   // Archived, or previewed by someone who hasn't joined: shown, not edited
   readOnly?: boolean;
   readOnlyNote?: string;
+  // The comment thread to open (?comment=<id>, from a notification's link)
+  openThreadId?: number | null;
 }
 
 // The text of an edit that lost to someone else's save, kept for the user
@@ -73,6 +94,7 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
   startInEditor = false,
   readOnly = false,
   readOnlyNote,
+  openThreadId = null,
 }) => {
   const queryClient = useQueryClient();
   const queryKey = channelDocumentQueryKey(channelId, documentId);
@@ -120,7 +142,53 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
   // Someone else deleted it while it was open
   const [deletedElsewhere, setDeletedElsewhere] = useState(false);
 
+  // Comments: the side panel on a computer, a sheet on a phone
+  const isDesktop = useMediaQuery(DESKTOP_QUERY);
+  const [activeThreadId, setActiveThreadId] = useState<number | null>(
+    openThreadId
+  );
+  const [showResolved, setShowResolved] = useState(false);
+  const [draft, setDraft] = useState<DocumentAnchor | null>(null);
+  const [commentsSheetOpen, setCommentsSheetOpen] = useState(
+    activeThreadId !== null
+  );
+  const commentsQueryKey = documentCommentsQueryKey(channelId, documentId);
+  const { data: threads, isLoading: commentsLoading } = useQuery({
+    // The anchors move with each version
+    queryKey: [...commentsQueryKey, showResolved, document?.version ?? 0],
+    queryFn: async () =>
+      (await documentCommentsService.list(channelId, documentId, showResolved))
+        .threads,
+    enabled: !!document,
+  });
+  const refetchComments = () =>
+    queryClient.invalidateQueries({ queryKey: commentsQueryKey });
+
+  const openThread = (threadId: number | null) => {
+    setActiveThreadId(threadId);
+    if (threadId !== null && !isDesktop) setCommentsSheetOpen(true);
+  };
+  // A notification's link to another thread of the open document
+  useEffect(() => {
+    if (openThreadId === null) return;
+    setActiveThreadId(openThreadId);
+    if (!isDesktop) setCommentsSheetOpen(true);
+  }, [openThreadId]);
+  const startComment = (anchor: DocumentAnchor) => {
+    setDraft(anchor);
+    setActiveThreadId(null);
+    if (!isDesktop) setCommentsSheetOpen(true);
+  };
+
   useNotificationSubscription((data) => {
+    if (
+      data.type === "document_comment" &&
+      data.channel_id === channelId &&
+      data.document_id === documentId
+    ) {
+      refetchComments();
+      return;
+    }
     if (
       data.type !== "document_update" ||
       data.channel_id !== channelId ||
@@ -267,237 +335,290 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
   }
 
   const isEmpty = !document.body;
+  const showComments = !editing;
+  const commentsPanel = (
+    <DocumentCommentsPanel
+      channelId={channelId}
+      documentId={documentId}
+      threads={threads}
+      isLoading={commentsLoading}
+      readOnly={readOnly || deletedElsewhere}
+      showResolved={showResolved}
+      onShowResolvedChange={setShowResolved}
+      activeThreadId={activeThreadId}
+      onActivate={openThread}
+      draft={draft}
+      onDraftDone={() => setDraft(null)}
+      onChanged={refetchComments}
+    />
+  );
+  const openCount = threads?.filter((thread) => !thread.resolved).length ?? 0;
   const lastEdited = `Last edited by ${document.last_edited_by?.name ?? "a former member"}, ${formatRelativeTime(document.updated_at)}`;
 
   return (
     <section
       aria-label={document.title}
       data-testid="channel-document"
-      className="flex-1 min-h-0 overflow-y-auto"
+      className="flex-1 min-h-0 flex"
     >
-      <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 flex flex-col gap-3">
-        {!editing && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start -ml-2"
-            onClick={onBack}
-          >
-            <ArrowLeft className="w-4 h-4 mr-1" aria-hidden />
-            All docs
-          </Button>
-        )}
-        {editing ? (
-          <div>
-            <label htmlFor={`document-title-${documentId}`} className="sr-only">
-              Title
-            </label>
-            <Input
-              id={`document-title-${documentId}`}
-              value={titleText}
-              maxLength={TITLE_MAX_LENGTH}
-              placeholder="Title"
-              autoFocus={startInEditor}
-              onFocus={(event) => startInEditor && event.target.select()}
-              onChange={(event) => setTitle(event.target.value)}
-              className="text-lg md:text-lg font-semibold"
-            />
-          </div>
-        ) : (
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            {/* A phone has the buttons on a row of their own under it */}
-            <div className="min-w-0 flex-1 basis-full md:basis-0">
-              <h2
-                className="text-lg font-semibold text-gray-900 break-words"
-                data-testid="document-title"
-              >
-                {document.title}
-              </h2>
-              <p
-                className="text-sm text-gray-500"
-                data-testid="document-last-edited"
-              >
-                <time
-                  dateTime={document.updated_at}
-                  title={formatFullDateTime(document.updated_at)}
-                >
-                  {lastEdited}
-                </time>
-              </p>
+      <div className="flex-1 min-w-0 overflow-y-auto">
+        <div className="max-w-3xl mx-auto px-4 md:px-6 py-4 flex flex-col gap-3">
+          {!editing && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="self-start -ml-2"
+              onClick={onBack}
+            >
+              <ArrowLeft className="w-4 h-4 mr-1" aria-hidden />
+              All docs
+            </Button>
+          )}
+          {editing ? (
+            <div>
+              <label htmlFor={`document-title-${documentId}`} className="sr-only">
+                Title
+              </label>
+              <Input
+                id={`document-title-${documentId}`}
+                value={titleText}
+                maxLength={TITLE_MAX_LENGTH}
+                placeholder="Title"
+                autoFocus={startInEditor}
+                onFocus={(event) => startInEditor && event.target.select()}
+                onChange={(event) => setTitle(event.target.value)}
+                className="text-lg md:text-lg font-semibold"
+              />
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setHistoryOpen(true)}
-              >
-                <History className="w-4 h-4 mr-1" aria-hidden />
-                History
-              </Button>
-              {!readOnly && document.can_delete && (
+          ) : (
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              {/* A phone has the buttons on a row of their own under it */}
+              <div className="min-w-0 flex-1 basis-full md:basis-0">
+                <h2
+                  className="text-lg font-semibold text-gray-900 break-words"
+                  data-testid="document-title"
+                >
+                  {document.title}
+                </h2>
+                <p
+                  className="text-sm text-gray-500"
+                  data-testid="document-last-edited"
+                >
+                  <time
+                    dateTime={document.updated_at}
+                    title={formatFullDateTime(document.updated_at)}
+                  >
+                    {lastEdited}
+                  </time>
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {!isDesktop && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setCommentsSheetOpen(true)}
+                    data-testid="document-comments-open"
+                  >
+                    <MessageSquare className="w-4 h-4 mr-1" aria-hidden />
+                    Comments{openCount > 0 ? ` (${openCount})` : ""}
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => setConfirmingDelete(true)}
+                  onClick={() => setHistoryOpen(true)}
                 >
-                  <Trash2 className="w-4 h-4 mr-1" aria-hidden />
-                  Delete
+                  <History className="w-4 h-4 mr-1" aria-hidden />
+                  History
                 </Button>
-              )}
-              {!readOnly && !deletedElsewhere && (
-                <Button
-                  ref={editButtonRef}
-                  variant="outline"
-                  size="sm"
-                  onClick={startEditing}
-                >
-                  <Pencil className="w-4 h-4 mr-1" aria-hidden />
-                  Edit
-                </Button>
-              )}
+                {!readOnly && document.can_delete && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirmingDelete(true)}
+                  >
+                    <Trash2 className="w-4 h-4 mr-1" aria-hidden />
+                    Delete
+                  </Button>
+                )}
+                {!readOnly && !deletedElsewhere && (
+                  <Button
+                    ref={editButtonRef}
+                    variant="outline"
+                    size="sm"
+                    onClick={startEditing}
+                  >
+                    <Pencil className="w-4 h-4 mr-1" aria-hidden />
+                    Edit
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {deletedElsewhere && (
-          <div
-            role="alert"
-            data-testid="document-deleted"
-            className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
-          >
-            Someone deleted this document.
-            {editing && " Your text stays here to copy, but it can't be saved."}
-          </div>
-        )}
-
-        {readOnly && readOnlyNote && (
-          <p role="status" className="text-sm text-gray-600">
-            {readOnlyNote}
-          </p>
-        )}
-
-        {newerVersionSaved && (
-          <div
-            role="status"
-            data-testid="document-update-hint"
-            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900"
-          >
-            <span>
-              {editing
-                ? "Someone else saved a newer version. Saving yours will ask you to reload."
-                : "Someone saved a newer version of this document."}
-            </span>
-            {!editing && (
-              <Button variant="outline" size="sm" onClick={reload}>
-                Reload
-              </Button>
-            )}
-          </div>
-        )}
-
-        {conflict && (
-          <div
-            role="alert"
-            data-testid="document-conflict"
-            className="flex flex-col gap-2 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
-          >
-            <span>
-              {conflict.latest.last_edited_by?.name ?? "Someone"} saved this
-              document while you were editing, so yours wasn't saved. Reload to
-              see their version; your text stays here to copy.
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={reloadAfterConflict}>
-                Reload
-              </Button>
-              <CopyTextButton text={conflict.mine.text} html={conflict.mine.html} />
-            </div>
-          </div>
-        )}
-
-        {unsaved && !editing && (
-          <div
-            data-testid="document-unsaved-copy"
-            className="flex flex-col gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2"
-          >
-            <label
-              htmlFor={`document-unsaved-${documentId}`}
-              className="text-sm font-medium text-gray-700"
+          {deletedElsewhere && (
+            <div
+              role="alert"
+              data-testid="document-deleted"
+              className="rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
             >
-              Your unsaved text
-            </label>
-            <textarea
-              id={`document-unsaved-${documentId}`}
-              readOnly
-              value={unsaved.text}
-              rows={Math.min(8, Math.max(3, unsaved.text.split("\n").length))}
-              className="w-full rounded border border-gray-200 bg-white p-2 text-sm text-gray-800"
-            />
-            <div className="flex flex-wrap gap-2">
-              <CopyTextButton text={unsaved.text} html={unsaved.html} />
-              <Button variant="ghost" size="sm" onClick={() => setUnsaved(null)}>
-                Dismiss
-              </Button>
+              Someone deleted this document.
+              {editing && " Your text stays here to copy, but it can't be saved."}
             </div>
-          </div>
-        )}
+          )}
 
-        {editing ? (
-          <form
-            ref={formRef}
-            className="flex flex-col gap-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              save();
-            }}
-          >
-            <TrixEditor
-              inputId={`channel_document_${documentId}`}
-              // The name buildTrimmedSubmission reads the HTML from
-              inputName="message[content]"
-              placeholder="Write notes, plans or links for this channel…"
-              ariaLabel="Document"
-              initialContent={trixEditableHtml(document.body ?? "")}
-              // A new document's title takes the focus first
-              autoFocus={!startInEditor}
-              uploadUrl={`/organizations/${organizationId}/files`}
-              deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
-              showSendButton={false}
-              className="chat-trix-editor min-h-48"
-            />
-            <div className="flex gap-2 justify-end">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={stopEditing}
-                disabled={saving}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={saving || !!conflict || deletedElsewhere}
-              >
-                {saving ? "Saving..." : "Save"}
-              </Button>
+          {readOnly && readOnlyNote && (
+            <p role="status" className="text-sm text-gray-600">
+              {readOnlyNote}
+            </p>
+          )}
+
+          {newerVersionSaved && (
+            <div
+              role="status"
+              data-testid="document-update-hint"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-900"
+            >
+              <span>
+                {editing
+                  ? "Someone else saved a newer version. Saving yours will ask you to reload."
+                  : "Someone saved a newer version of this document."}
+              </span>
+              {!editing && (
+                <Button variant="outline" size="sm" onClick={reload}>
+                  Reload
+                </Button>
+              )}
             </div>
-          </form>
-        ) : isEmpty ? (
-          <div className="rounded-md border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-600">
-            {readOnly
-              ? "This document is empty."
-              : "Nothing here yet. Edit it to write notes, plans or links for the channel."}
-          </div>
-        ) : (
-          <div
-            data-testid="document-body"
-            className="prose prose-sm max-w-none"
-            dangerouslySetInnerHTML={{ __html: document.body ?? "" }}
-          />
-        )}
+          )}
+
+          {conflict && (
+            <div
+              role="alert"
+              data-testid="document-conflict"
+              className="flex flex-col gap-2 rounded-md border border-yellow-300 bg-yellow-50 px-3 py-2 text-sm text-yellow-900"
+            >
+              <span>
+                {conflict.latest.last_edited_by?.name ?? "Someone"} saved this
+                document while you were editing, so yours wasn't saved. Reload to
+                see their version; your text stays here to copy.
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" onClick={reloadAfterConflict}>
+                  Reload
+                </Button>
+                <CopyTextButton text={conflict.mine.text} html={conflict.mine.html} />
+              </div>
+            </div>
+          )}
+
+          {unsaved && !editing && (
+            <div
+              data-testid="document-unsaved-copy"
+              className="flex flex-col gap-2 rounded-md border border-gray-200 bg-gray-50 px-3 py-2"
+            >
+              <label
+                htmlFor={`document-unsaved-${documentId}`}
+                className="text-sm font-medium text-gray-700"
+              >
+                Your unsaved text
+              </label>
+              <textarea
+                id={`document-unsaved-${documentId}`}
+                readOnly
+                value={unsaved.text}
+                rows={Math.min(8, Math.max(3, unsaved.text.split("\n").length))}
+                className="w-full rounded border border-gray-200 bg-white p-2 text-sm text-gray-800"
+              />
+              <div className="flex flex-wrap gap-2">
+                <CopyTextButton text={unsaved.text} html={unsaved.html} />
+                <Button variant="ghost" size="sm" onClick={() => setUnsaved(null)}>
+                  Dismiss
+                </Button>
+              </div>
+            </div>
+          )}
+
+          {editing ? (
+            <form
+              ref={formRef}
+              className="flex flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
+                save();
+              }}
+            >
+              <TrixEditor
+                inputId={`channel_document_${documentId}`}
+                // The name buildTrimmedSubmission reads the HTML from
+                inputName="message[content]"
+                placeholder="Write notes, plans or links for this channel…"
+                ariaLabel="Document"
+                initialContent={trixEditableHtml(document.body ?? "")}
+                // A new document's title takes the focus first
+                autoFocus={!startInEditor}
+                uploadUrl={`/organizations/${organizationId}/files`}
+                deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
+                showSendButton={false}
+                className="chat-trix-editor min-h-48"
+              />
+              <div className="flex gap-2 justify-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={stopEditing}
+                  disabled={saving}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={saving || !!conflict || deletedElsewhere}
+                >
+                  {saving ? "Saving..." : "Save"}
+                </Button>
+              </div>
+            </form>
+          ) : isEmpty ? (
+            <div className="rounded-md border border-dashed border-gray-300 px-4 py-8 text-center text-sm text-gray-600">
+              {readOnly
+                ? "This document is empty."
+                : "Nothing here yet. Edit it to write notes, plans or links for the channel."}
+            </div>
+          ) : (
+            <DocumentBody
+              html={document.body ?? ""}
+              threads={threads ?? []}
+              activeThreadId={activeThreadId}
+              onSelectThread={openThread}
+              onComment={readOnly || deletedElsewhere ? undefined : startComment}
+            />
+          )}
+        </div>
       </div>
+
+      {showComments && isDesktop && (
+        <aside
+          aria-label="Comments"
+          className="w-80 shrink-0 overflow-y-auto border-l border-gray-200 p-4"
+        >
+          {commentsPanel}
+        </aside>
+      )}
+      {showComments && !isDesktop && (
+        <Dialog open={commentsSheetOpen} onOpenChange={setCommentsSheetOpen}>
+          <DialogContent fullScreenOnPhone className="sm:max-w-md">
+            <DialogTitle className="pr-8 truncate">{document.title}</DialogTitle>
+            <DialogDescription className="sr-only">
+              Comments on this document
+            </DialogDescription>
+            <div className={PHONE_DIALOG_BODY}>{commentsPanel}</div>
+          </DialogContent>
+        </Dialog>
+      )}
 
       <ChannelDocumentHistoryDialog
         channelId={channelId}

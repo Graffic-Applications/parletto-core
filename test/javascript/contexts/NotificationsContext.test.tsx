@@ -565,6 +565,17 @@ describe("NotificationsProvider", () => {
       expect(received).toEqual([data]);
     });
 
+    // An open document refetches its comments, and the people a comment is
+    // for get a toast or notification (PCORE-850)
+    it.each([
+      { type: "document_comment", channel_id: 5, document_id: 3, thread_id: 8, kind: "replied" },
+      { type: "document_comment_notification", channel_id: 5, document_id: 3, thread_id: 8 },
+    ])("passes $type on to subscribers", (data) => {
+      const { received: receive } = create.mock.calls[0][1];
+      act(() => receive(data));
+      expect(received).toEqual([data]);
+    });
+
     // The "@" suggestions and Members lists refetch (PCORE-652), and the
     // "/" list, as a bot may have joined or left (PCORE-660)
     it("refetches the channel's member lists on channel_members_changed", () => {
