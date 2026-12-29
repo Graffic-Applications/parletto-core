@@ -460,4 +460,117 @@ class OutgoingWebhookJobTest < ActiveSupport::TestCase
     end
     assert_empty @requests
   end
+
+  # --- Document comments -------------------------------------------------------
+
+  BASE_URL = "https://chat.example.com".freeze
+
+  def document
+    @document ||= ChannelDocument.create_for!(channel: @channel, user: @user, title: "Launch plan",
+      body: "<div>We ship the beta in May.</div>")
+  end
+
+  def comment_on_document(body, author: @member, thread: nil)
+    thread ||= DocumentCommentThread.create!(channel_document: document, author: author, quoted_text: "the beta",
+      start_offset: 8, end_offset: 16)
+    thread.comments.create!(author: author, body: body)
+  end
+
+  # Enqueues like the controller does, then runs the jobs and their retries
+  def deliver_comment(comment)
+    with_fake_http do
+      perform_enqueued_jobs(only: OutgoingWebhookJob) do
+        OutgoingWebhookJob.enqueue_for_document_comment(comment, base_url: BASE_URL)
+      end
+    end
+  end
+
+  test "a new comment and a reply are sent as their events to a webhook that chose them" do
+    @webhook.update!(trigger_word_list: %w[document.comment.created document.comment.replied])
+    comment = comment_on_document("Is May realistic?")
+    deliver_comment(comment)
+    reply = comment_on_document("Yes", author: @user, thread: comment.thread)
+    deliver_comment(reply)
+
+    assert_equal 2, @requests.size
+    thread = comment.thread
+    url = "#{BASE_URL}/organizations/#{@organization.id}/channels/#{@channel.id}" \
+      "?tab=docs&doc=#{document.id}&comment=#{thread.id}#comment-#{thread.id}"
+    assert_equal({
+      "token" => @webhook.token,
+      "team_id" => @organization.id.to_s,
+      "team_domain" => "Outgoing Job Org",
+      "service_id" => @webhook.id.to_s,
+      "channel_name" => "deploys",
+      "trigger_word" => "document.comment.created",
+      "event" => "document.comment.created",
+      "document_id" => document.id.to_s,
+      "document_title" => "Launch plan",
+      "channel_id" => @channel.id.to_s,
+      "thread_id" => thread.id.to_s,
+      "comment_id" => comment.id.to_s,
+      "quoted_text" => "the beta",
+      "text" => "Is May realistic?",
+      "url" => url,
+      "created_at" => comment.created_at.iso8601(6),
+      "author[id]" => @member.id.to_s,
+      "author[name]" => "Member Mo"
+    }, sent_form(0))
+    assert_equal "application/x-www-form-urlencoded", @requests.first["Content-Type"]
+
+    replied = sent_form(1)
+    assert_equal [ "document.comment.replied", "document.comment.replied", reply.id.to_s, "Yes", @user.id.to_s, "Owner", url ],
+      replied.values_at("event", "trigger_word", "comment_id", "text", "author[id]", "author[name]", "url")
+    # Rack reads author[...] as a hash, as a receiver's framework would
+    assert_equal({ "id" => @user.id.to_s, "name" => "Owner" }, Rack::Utils.parse_nested_query(@requests[1].body)["author"])
+    assert_equal 200, @webhook.reload.last_status
+  end
+
+  test "each comment event goes only to webhooks that chose it, for their own public channels" do
+    @webhook.update!(trigger_word_list: %w[document.comment.replied])
+    deliver_comment(comment_on_document("New thread"))
+    assert_empty @requests
+
+    other_channel = create_channel("elsewhere")
+    elsewhere = @organization.outgoing_webhooks.build(name: "Elsewhere", url: URL, created_by: @user,
+      channels: [ other_channel ], trigger_word_list: %w[document.comment.created])
+    elsewhere.generate_token
+    elsewhere.save!
+    @webhook.update!(trigger_word_list: %w[Document.Comment.Created])
+    deliver_comment(comment_on_document("Another thread"))
+    assert_equal [ @webhook.id.to_s ], @requests.map { |request| URI.decode_www_form(request.body).to_h["service_id"] }
+  end
+
+  test "comments by bots, in a channel made private, or to a disabled webhook are never sent" do
+    @webhook.update!(trigger_word_list: %w[document.comment.created])
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Doc bot").tap(&:save!)
+    deliver_comment(comment_on_document("From a bot", author: bot.user))
+    assert_empty @requests
+
+    @webhook.update_columns(disabled_at: Time.current)
+    deliver_comment(comment_on_document("Disabled"))
+    assert_empty @requests
+
+    @webhook.enable!
+    comment = comment_on_document("Private now")
+    @channel.update_columns(kind: Channel.kinds[:private_channel])
+    with_fake_http { perform_enqueued_jobs(only: OutgoingWebhookJob) { OutgoingWebhookJob.perform_later(@webhook, comment, BASE_URL) } }
+    assert_empty @requests
+  end
+
+  test "a comment event's JSON response is never posted back to the channel" do
+    @webhook.update!(trigger_word_list: %w[document.comment.created])
+    @response = json_response(text: "Thanks!")
+
+    assert_no_difference -> { @channel.messages.count } do
+      deliver_comment(comment_on_document("Is May realistic?"))
+    end
+    assert_equal 1, @requests.size
+  end
+
+  test "a comment event is not a message trigger word match" do
+    @webhook.update!(trigger_word_list: %w[document.comment.created])
+    deliver(post_message("hello"))
+    assert_empty @requests
+  end
 end

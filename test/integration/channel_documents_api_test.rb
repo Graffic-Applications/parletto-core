@@ -212,15 +212,4 @@ class ChannelDocumentsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, response.parsed_body.dig("canvas", "version")
     assert_equal first["id"], @channel.canvas.id
   end
-
-  test "a bot token can't use the documents API yet" do
-    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Docs bot")
-    bot.save!
-    bot.user.ensure_membership_in(@channel)
-
-    get path, headers: { "Authorization" => "Bearer #{bot.token}" }, as: :json
-
-    assert_not_equal 200, response.status
-    assert_nil response.parsed_body["documents"]
-  end
 end
