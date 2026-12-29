@@ -403,4 +403,43 @@ class ChannelTest < ActiveSupport::TestCase
     assert_not channel.valid?
     assert_includes channel.errors[:description], "is too long (maximum is 250 characters)"
   end
+
+  # "Convert to a private channel" (PCORE-842)
+  test "convert_to_channel_error allows only an active group DM of three or more people" do
+    cy = create_user("test3-channel-test@example.com", "Test User Three")
+    group = Channel.find_or_create_dm([ @user.id, @user2.id, cy.id ], @organization)
+    assert_nil group.convert_to_channel_error
+
+    pair = Channel.find_or_create_dm([ @user.id, @user2.id ], @organization)
+    assert_equal "Convert a group message with at least three people", pair.convert_to_channel_error
+    assert_equal "A note to yourself can't be converted to a channel",
+      Channel.find_or_create_self_dm(@user.id, @organization).convert_to_channel_error
+    assert_equal "Only a group message can be converted to a channel",
+      Channel.create!(name: "convertible", organization: @organization).convert_to_channel_error
+
+    group.update!(archived_at: Time.current)
+    assert_equal "An archived conversation can't be converted to a channel", group.convert_to_channel_error
+    group.update!(archived_at: nil)
+
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Model bot")
+    bot.save!
+    ChannelMembership.create!(user: bot.user, channel: group)
+    assert_equal "A conversation with a bot can't be converted to a channel", group.convert_to_channel_error
+  end
+
+  test "convert_to_private_channel! keeps the record and reopens closed memberships, or changes nothing" do
+    cy = create_user("test3-channel-test@example.com", "Test User Three")
+    group = Channel.find_or_create_dm([ @user.id, @user2.id, cy.id ], @organization)
+    group.channel_memberships.find_by!(user: cy).update!(closed_at: Time.current)
+
+    assert_not group.convert_to_private_channel!(user: @user, name: "General")
+    assert group.reload.dm?
+    assert group.channel_memberships.find_by!(user: cy).closed_at.present?
+
+    assert group.convert_to_private_channel!(user: @user, name: "Group plans", description: "Q3")
+    group.reload
+    assert group.private_channel?
+    assert_equal [ "Group plans", "Q3", @user ], [ group.name, group.description, group.created_by ]
+    assert_equal 0, group.channel_memberships.where.not(closed_at: nil).count
+  end
 end

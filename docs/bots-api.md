@@ -269,6 +269,14 @@ The same `PATCH /api/v1/channels/:id` with `"private": true` (top level or under
 - Anyone else, a guest or a bot is a `403` with `{"error":"Permission denied"}`.
 - General, a default channel, an archived channel, a DM, a channel that is already private, and `"private": false` are a `422` with the reason in `errors`, for example `["The General channel can't be made private"]` or `["A channel can't be made public"]`.
 
+#### Convert a group DM to a private channel (people only)
+
+`POST /api/v1/channels/:id/convert_to_channel` with a `name` (and an optional `description`) is a group DM's "Convert to a private channel", as in Slack. Any person in a group DM of three or more can do it, but not a guest; a bot always gets `{"success":false,"errors":["Bots can't use this endpoint"]}` (`403`).
+
+- It keeps its `id`, everyone in it, and every message, thread, file, pin and reaction. Each member's read point, unread count and notification level stay. Its `kind` becomes `private_channel` and the converter is its creator. A `"system_converted"` line is posted and the audit log records `channel_converted`.
+- Its members get the `channel_converted` event: their sidebar lists it under Channels instead of Direct messages.
+- A DM with fewer than three people, a note to self, a DM with a bot, an archived DM and a channel are a `422` with the reason in `errors`, for example `["Convert a group message with at least three people"]`. A name that is taken or invalid is a `422` with the same errors as [creating a channel](#create-a-channel).
+
 ### List a channel's members
 
 `GET /api/v1/channels/:id/members` lists everyone in a channel or DM the bot is in, the bot included, sorted by name. The `user_id` on a message is the `id` here, so a bot can tell who it is answering and mention them by their current name.
@@ -1856,7 +1864,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
 - **Running a channel.** A bot sets only a channel's [description](#set-a-channels-description): renaming it, changing its members or who may post is a `403` with `A bot can only change a channel's description`.
 - **Everything else in `/api/v1`.** What takes an organization owner or a person's own account stays people-only, and is a `403` with `{"success":false,"errors":["Bots can't use this endpoint"]}`:
   - a person's profile, photo and account settings, two-factor authentication, sessions and push subscriptions (the bot's own [keywords](#watch-for-keywords), [sections](#file-a-channel-under-a-section), [stars](#star-a-channel) and [notification levels](#mute-a-channel) aside: those are its own, as a person's are);
-  - archiving, unarchiving and deleting channels, and starting or listing DMs ([creating a channel](#create-a-channel) is allowed);
+  - archiving, unarchiving and deleting channels, starting or listing DMs, and converting a group DM to a private channel (`POST /api/v1/channels/:id/convert_to_channel`; [creating a channel](#create-a-channel) is allowed);
   - the organization itself: its details, members, invitations and roles, icon, default channels, welcome message, message retention, join links, insights and audit log, and creating, switching or leaving organizations;
   - adding and deleting custom emoji, and creating, editing and deleting user groups;
   - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks);
