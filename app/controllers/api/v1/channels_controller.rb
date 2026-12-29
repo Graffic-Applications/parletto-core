@@ -23,7 +23,9 @@ module Api
         channels = current_organization.channels.active.where(id: member_channel_ids)
         # A bot lists its DMs too, named after the person in it
         channels = channels.non_direct unless current_bot
-        channels = channels.order(:name).to_a
+        # A-Z ignoring case, the same on SQLite (bytewise) and PostgreSQL
+        # (its collation ignores case), as in Slack (PCORE-856)
+        channels = channels.order(Arel::Nodes::NamedFunction.new("LOWER", [ Channel.arel_table[:name] ]), :id).to_a
         # Only the user's own memberships: every member's cost tens of
         # thousands of rows at 1000 people (PCORE-473)
         @own_memberships = current_user.channel_memberships.where(channel_id: channels.map(&:id)).index_by(&:channel_id)

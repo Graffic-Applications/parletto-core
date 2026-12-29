@@ -99,7 +99,8 @@ class SidebarLongPressSheetTest < ApplicationSystemTestCase
   # PCORE-841: a muted row is dimmed and goes below the unmuted ones
   test "Mute from the sheet dims the row and moves it last; Unmute puts it back" do
     open_sidebar_on_phone
-    assert_channel_names %w[General busy-room quiet-room]
+    # A-Z ignoring case, on SQLite and PostgreSQL alike (PCORE-856)
+    assert_channel_names %w[busy-room General quiet-room]
 
     open_sheet(row(@busy))
     tap(find(SHEET).find("button", exact_text: "Mute channel"))
@@ -114,7 +115,7 @@ class SidebarLongPressSheetTest < ApplicationSystemTestCase
     tap(find(SHEET).find("button", exact_text: "Unmute channel"))
     assert_no_selector SHEET
     assert_no_selector "nav a[data-sidebar-muted]"
-    assert_channel_names %w[General busy-room quiet-room]
+    assert_channel_names %w[busy-room General quiet-room]
     assert_equal "all", @user.channel_memberships.find_by(channel: @busy).reload.notification_level
   end
 
