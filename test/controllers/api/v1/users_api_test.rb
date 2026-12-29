@@ -332,6 +332,45 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_nil @user.reload.time_format
   end
 
+  test "the skin tone defaults to neutral, saves a tone, and goes back to neutral" do
+    get "/api/v1/users/current", as: :json
+    assert_equal "neutral", response.parsed_body.dig("user", "skin_tone")
+
+    patch "/api/v1/users/current", params: { skin_tone: "1f3fd" }, as: :json
+
+    assert_response :success
+    assert_equal "1f3fd", @user.reload.skin_tone
+    assert_equal "1f3fd", response.parsed_body.dig("user", "skin_tone")
+
+    get "/api/v1/users/current", as: :json
+    assert_equal "1f3fd", response.parsed_body.dig("user", "skin_tone")
+
+    patch "/api/v1/users/current", params: { user: { skin_tone: "1F3FF" } }, as: :json
+    assert_equal "1f3ff", @user.reload.skin_tone
+
+    patch "/api/v1/users/current", params: { skin_tone: "neutral" }, as: :json
+    assert_response :success
+    assert_nil @user.reload.skin_tone
+    assert_equal "neutral", response.parsed_body.dig("user", "skin_tone")
+
+    @user.update!(skin_tone: "1f3fb")
+    patch "/api/v1/users/current", params: { skin_tone: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.skin_tone
+  end
+
+  test "an unknown skin tone is refused" do
+    @user.update!(skin_tone: "1f3fc")
+
+    [ "1f3fa", "dark", "1f44d", "1f3fb-1f3fc" ].each do |value|
+      patch "/api/v1/users/current", params: { skin_tone: value }, as: :json
+
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Skin tone is not a skin tone"
+      assert_equal "1f3fc", @user.reload.skin_tone
+    end
+  end
+
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")

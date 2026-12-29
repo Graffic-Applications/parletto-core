@@ -3,6 +3,8 @@
 // quick reactions. The server records them; the client mirrors each one at
 // once so the next long press already has it.
 
+import { withSkinTone, type SkinTone } from "./skinTone";
+
 // Shown when there is no history yet, and after it to fill the row
 export const FALLBACK_QUICK_REACTIONS = ["👍", "❤️", "😂"];
 
@@ -25,20 +27,22 @@ const CUSTOM_EMOJI = /^:([^:\s]+):$/;
 // The quick reactions: the recent ones newest first, then the fixed three,
 // count at most. A custom emoji ":name:" is left out unless isCustomAvailable
 // says the organization has it (the list is the person's, across
-// organizations).
+// organizations). With a skin tone, each emoji that takes one is in it, the
+// fixed three too, so a 👍🏿 from before a change of tone and a 👍 are one.
 export const quickReactions = (
   recent: readonly string[] | null | undefined,
   count: number,
-  isCustomAvailable: (name: string) => boolean = () => true
+  isCustomAvailable: (name: string) => boolean = () => true,
+  skinTone?: SkinTone
 ): string[] => {
   const usable = (recent ?? []).filter((emoji) => {
     const custom = CUSTOM_EMOJI.exec(emoji);
     return !custom || isCustomAvailable(custom[1]);
   });
-  return Array.from(new Set([...usable, ...FALLBACK_QUICK_REACTIONS])).slice(
-    0,
-    count
-  );
+  const all = [...usable, ...FALLBACK_QUICK_REACTIONS];
+  return Array.from(
+    new Set(skinTone ? all.map((emoji) => withSkinTone(emoji, skinTone)) : all)
+  ).slice(0, count);
 };
 
 // Mirror an emoji the server has just recorded

@@ -1,5 +1,6 @@
 import type { ThemePreference } from "../lib/utils/theme";
 import type { TimeFormatPreference } from "../lib/utils/timeFormat";
+import type { SkinTone } from "../lib/utils/skinTone";
 import type { NotificationScheduleHours } from "../lib/utils/notificationSchedule";
 
 // =============================================================================
@@ -59,6 +60,8 @@ export interface User {
   notification_schedule_closes_at?: string | null;
   // Words that notify the user like a mention, lowercase
   notification_keywords?: string[];
+  // The skin tone emoji are picked and reacted in: a tone code or "neutral"
+  skin_tone?: SkinTone;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages
