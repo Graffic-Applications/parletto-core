@@ -305,7 +305,8 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
           </div>
         ) : (
           <div className="flex flex-wrap items-start justify-between gap-2">
-            <div className="min-w-0 flex-1">
+            {/* A phone has the buttons on a row of their own under it */}
+            <div className="min-w-0 flex-1 basis-full md:basis-0">
               <h2
                 className="text-lg font-semibold text-gray-900 break-words"
                 data-testid="document-title"
