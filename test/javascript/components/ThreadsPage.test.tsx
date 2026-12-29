@@ -13,6 +13,7 @@ import {
 import { threadsService } from "../../../app/javascript/react/lib/services/threads";
 import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import { holdKeyboardForThreadReply } from "../../../app/javascript/react/lib/utils/threadReplyFocus";
+import { toast } from "sonner";
 import type { NotificationData } from "../../../app/javascript/react/contexts/NotificationsContext";
 
 jest.mock("../../../app/javascript/react/lib/services/threads", () => ({
@@ -32,7 +33,18 @@ jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => (
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
-  messagesService: { markRead: jest.fn(() => Promise.resolve({})) },
+  messagesService: {
+    markRead: jest.fn(() => Promise.resolve({})),
+    followThread: jest.fn(() => Promise.resolve({ success: true, following: true, muted: false })),
+    unfollowThread: jest.fn(() => Promise.resolve({ success: true, following: false, muted: false })),
+    toggleThreadMute: jest.fn((_c: number, _m: number, muted?: boolean) =>
+      Promise.resolve({ success: true, muted: !!muted })
+    ),
+  },
+}));
+
+jest.mock("sonner", () => ({
+  toast: Object.assign(jest.fn(), { error: jest.fn(), success: jest.fn() }),
 }));
 
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
@@ -85,6 +97,7 @@ const thread = (id: number, overrides = {}) => ({
   new_reply_count: 0,
   first_new_reply_id: null,
   replies_open: true,
+  muted: false,
   ...overrides,
 });
 
@@ -266,5 +279,182 @@ describe("ThreadsPage", () => {
     expect(rows()[0].textContent).toContain("Sent from the list");
     // The composer stays open on the row for another reply
     expect(rows()[0].querySelector("[data-reply-form]")).not.toBeNull();
+  });
+
+  describe("a row's actions (PCORE-871)", () => {
+    const originalMatchMedia = window.matchMedia;
+    const onPhone = () => {
+      window.matchMedia = jest.fn().mockImplementation((query: string) => ({
+        matches: query.includes("max-width"),
+        media: query,
+        addEventListener: jest.fn(),
+        removeEventListener: jest.fn(),
+        addListener: jest.fn(),
+        removeListener: jest.fn(),
+      }));
+    };
+
+    beforeEach(() => {
+      jest.clearAllMocks();
+      list.mockResolvedValue({
+        threads: [thread(1), thread(2, { new_reply_count: 2, first_new_reply_id: 20 })],
+        page: 1,
+        has_more: false,
+      });
+    });
+
+    afterEach(() => {
+      window.matchMedia = originalMatchMedia;
+    });
+
+    const more = (row: Element) =>
+      row.querySelector<HTMLButtonElement>("[data-thread-row-more] button")!;
+    const menu = () => document.querySelector<HTMLElement>("[role='menu']");
+    const menuItems = () =>
+      Array.from(menu()?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? []);
+    const choose = async (label: string) => {
+      await act(async () => menuItems().find((item) => item.textContent === label)?.click());
+      await settle();
+    };
+    const openMenu = async (row: Element) => {
+      await act(async () => more(row).click());
+    };
+
+    it("opens a menu from the row's … button, outside the link, and Escape closes it", async () => {
+      await render();
+
+      const button = more(rows()[0]);
+      expect(button.getAttribute("aria-label")).toBe("Thread in #general options");
+      expect(rows()[0].querySelector("a [data-thread-row-more]")).toBeNull();
+
+      await openMenu(rows()[0]);
+      // Nothing new to read in the first, no "Mark unread" at all
+      expect(menuItems().map((item) => item.textContent)).toEqual([
+        "Turn off thread notifications",
+        "Unfollow thread",
+      ]);
+      expect(document.activeElement).toBe(menuItems()[0]);
+
+      await act(async () => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(button);
+
+      await openMenu(rows()[1]);
+      expect(menuItems().map((item) => item.textContent)).toEqual([
+        "Mark as read",
+        "Turn off thread notifications",
+        "Unfollow thread",
+      ]);
+    });
+
+    it("unfollows: the row goes at once and stays gone, and Undo follows it again", async () => {
+      await render();
+      await openMenu(rows()[0]);
+      await choose("Unfollow thread");
+
+      expect(messagesService.unfollowThread).toHaveBeenCalledWith(3, 1);
+      expect(rows().map((row) => row.getAttribute("data-thread-row"))).toEqual(["2"]);
+
+      // A fetch from the cable that still has it doesn't bring it back
+      await act(async () => mockHandler?.({ type: "thread_reply", root_message_id: 2 }));
+      await settle();
+      expect(rows().map((row) => row.getAttribute("data-thread-row"))).toEqual(["2"]);
+
+      const [message, options] = (toast as unknown as jest.Mock).mock.calls[0];
+      expect(message).toBe("Unfollowed thread");
+      expect(options.action.label).toBe("Undo");
+
+      await act(async () => options.action.onClick());
+      await settle();
+      expect(messagesService.followThread).toHaveBeenCalledWith(3, 1);
+      expect(rows().map((row) => row.getAttribute("data-thread-row"))).toEqual(["1", "2"]);
+    });
+
+    it("puts the row back when the unfollow fails", async () => {
+      (messagesService.unfollowThread as jest.Mock).mockRejectedValueOnce(new Error("offline"));
+      jest.spyOn(console, "error").mockImplementation(() => {});
+      await render();
+      await openMenu(rows()[0]);
+      await choose("Unfollow thread");
+
+      expect(rows().map((row) => row.getAttribute("data-thread-row"))).toEqual(["1", "2"]);
+      expect(toast.error).toHaveBeenCalledWith("Couldn't unfollow the thread");
+    });
+
+    it("marks a thread read without opening it", async () => {
+      await render();
+      await openMenu(rows()[1]);
+      list.mockResolvedValue({ threads: [thread(1), thread(2)], page: 1, has_more: false });
+      await choose("Mark as read");
+
+      expect(messagesService.markRead).toHaveBeenCalledWith(3, 2);
+      expect(rows()[1].textContent).not.toContain("new repl");
+      expect(rows()[1].querySelector("[data-thread-new-divider]")).toBeNull();
+    });
+
+    it("turns the thread's notifications off and on", async () => {
+      list.mockResolvedValue({ threads: [thread(1, { muted: true })], page: 1, has_more: false });
+      await render();
+      await openMenu(rows()[0]);
+      await choose("Turn on thread notifications");
+
+      expect(messagesService.toggleThreadMute).toHaveBeenCalledWith(3, 1, false);
+      await openMenu(rows()[0]);
+      expect(menuItems()[0].textContent).toBe("Turn off thread notifications");
+    });
+
+    it("on a phone, a long press on the row or a tap on … opens the actions sheet", async () => {
+      onPhone();
+      await render();
+      const sheet = () => document.querySelector<HTMLElement>("[data-thread-actions]");
+
+      const link = rows()[1].querySelector("a")!;
+      const point = { clientX: 30, clientY: 100 };
+      const touch = (type: string) =>
+        act(() => {
+          link.dispatchEvent(
+            Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+              touches: type === "touchend" ? [] : [point],
+              changedTouches: [point],
+            })
+          );
+        });
+      touch("touchstart");
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
+      touch("touchend");
+      await settle();
+
+      expect(sheet()?.getAttribute("role")).toBe("dialog");
+      expect(sheet()?.textContent).toContain("Thread in #general");
+      const labels = Array.from(sheet()!.querySelectorAll("button")).map(
+        (b) => b.getAttribute("aria-label") ?? b.textContent
+      );
+      expect(labels).toEqual([
+        "Close",
+        "Mark as read",
+        "Turn off thread notifications",
+        "Unfollow thread",
+      ]);
+
+      const unfollow = Array.from(sheet()!.querySelectorAll("button")).find(
+        (b) => b.textContent === "Unfollow thread"
+      );
+      // A real tap: its touchstart ends the guard against the long press's click
+      await act(async () => {
+        unfollow?.dispatchEvent(new Event("touchstart", { bubbles: true }));
+        unfollow?.click();
+      });
+      await settle();
+      expect(messagesService.unfollowThread).toHaveBeenCalledWith(3, 2);
+      expect(rows().map((row) => row.getAttribute("data-thread-row"))).toEqual(["1"]);
+
+      await act(async () => more(rows()[0]).click());
+      await settle();
+      expect(sheet()?.textContent).toContain("Unfollow thread");
+      // No desktop menu on a phone
+      expect(menu()).toBeNull();
+    });
   });
 });
