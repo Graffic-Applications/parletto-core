@@ -16,6 +16,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - The Canvas tab is now Docs, and each channel's canvas is its first document, titled "Canvas", with its text, versions and history. Links with `?tab=canvas` open Docs. The upgrade runs 1 migration that moves every canvas, its saved versions and their text into documents and removes the canvas tables, so take a backup first (see UPGRADING). The `GET`/`PUT /api/v1/channels/:channel_id/canvas` and `…/canvas/revisions` routes are now legacy: they keep working, for bots too, on the channel's first document. The `canvas_update` event is now `document_update` (with `document_id`).
 
+### Fixed
+
+- Channels in the sidebar sort A–Z regardless of capitalization, the same on SQLite and PostgreSQL: "alpha" now comes before "General" on SQLite too, as in Slack. (PCORE-856)
+
 ## [0.1.35] - 2026-12-29
 
 A group DM can become a private channel, keeping everyone in it and its whole history, and on a phone a swipe to the right on a message replies in its thread, both as in Slack. Muted channels and DMs are dimmed in the sidebar and listed last in their section. Bots can create channels with their members in one call and read and save a channel's Canvas. You no longer get a desktop notification for your own message. Upgrading from v0.1.34 runs no migrations and needs no configuration changes, so the first boot takes no longer than usual; back up first anyway, as always. The API changes are additive: `POST /api/v1/channels` for bots with `member_ids`, `GET` and `PUT /api/v1/channels/:channel_id/canvas` and its revisions for bots, `POST /api/v1/channels/:id/convert_to_channel` (people only) with `can_convert_to_channel`, the `channel_converted` audit kind and push and the `system_converted` message kind, and `muted` in the channel lists' JSON. Neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0134--v0135).
