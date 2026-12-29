@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Bots API: a bot token can create a channel with `POST /api/v1/channels`, public or private (`channel[private]` "1" or `true`), with `member_ids` in the same call, for example a channel per new project. The bot is its creator and a member; the people added get it in their sidebar live and a "joined" line, as when a person creates one, and the audit log records `channel_created` with the bot as the actor. A taken name is a `422`, it counts as a write for the rate limit, and DMs stay out of reach (`create_dm` is still a `403`). See [Create a channel](docs/bots-api.md#create-a-channel) (PCORE-840).
 
+### Changed
+
+- Sidebar: a muted channel or DM now has a dimmed name and icon and is listed after the unmuted ones in its section (Starred, your own sections, Channels, Direct messages), as in Slack. A mention badge still shows, and screen readers hear "muted". Muting or unmuting from the row's menu, which now has Mute and Unmute, from the channel header or from the phone's actions sheet dims the row and moves it at once. The channel lists' JSON gains `muted`. No migration. (PCORE-841)
+
 ### Fixed
 
 - You no longer get a desktop notification for your own message. A Parletto tab in the background (another window, or your computer while you post from your phone) showed "New message in #channel" for every message you posted yourself, and so did a "Send later" message that went out while your tab was hidden. Your own posts and thread replies now notify none of your tabs or devices. That includes a reply in your own thread, one also sent to the channel, and a scheduled one. Web Push and the phone apps already left you out of your own messages. Regression tests now cover every one of these cases. No API change and no migration. The apps need no new build. (PCORE-852)

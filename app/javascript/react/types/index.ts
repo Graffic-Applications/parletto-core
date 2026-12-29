@@ -139,6 +139,8 @@ export interface Channel {
   updated_at: string;
   // Starred by the current user: listed under Starred in the sidebar
   starred?: boolean;
+  // Muted by the current user: dimmed and listed last in its sidebar section
+  muted?: boolean;
   // The current user's own sidebar section it is listed under
   sidebar_section_id?: number | null;
   // Direct messages only: the other members, for their online dot

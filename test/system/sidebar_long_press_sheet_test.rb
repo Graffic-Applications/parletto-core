@@ -96,7 +96,44 @@ class SidebarLongPressSheetTest < ApplicationSystemTestCase
     assert_nil ChannelMembership.find_by(user: @user, channel: @quiet)
   end
 
+  # PCORE-841: a muted row is dimmed and goes below the unmuted ones
+  test "Mute from the sheet dims the row and moves it last; Unmute puts it back" do
+    open_sidebar_on_phone
+    assert_channel_names %w[General busy-room quiet-room]
+
+    open_sheet(row(@busy))
+    tap(find(SHEET).find("button", exact_text: "Mute channel"))
+    assert_no_selector SHEET
+    assert_selector "nav a[data-sidebar-muted]", text: "busy-room"
+    assert_channel_names %w[General quiet-room busy-room]
+    # Its mention badge stays
+    assert_selector "nav a[data-sidebar-muted]:has(span.sr-only)", text: /busy-room\s*, muted\s*1/
+    save_screenshot_if_requested("sidebar-muted-row-phone")
+
+    open_sheet(row(@busy))
+    tap(find(SHEET).find("button", exact_text: "Unmute channel"))
+    assert_no_selector SHEET
+    assert_no_selector "nav a[data-sidebar-muted]"
+    assert_channel_names %w[General busy-room quiet-room]
+    assert_equal "all", @user.channel_memberships.find_by(channel: @busy).reload.notification_level
+  end
+
   private
+
+  # The Channels rows top to bottom, waiting for them to match
+  def assert_channel_names(expected)
+    names = nil
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      loop do
+        names = section("Channels").all("[data-sidebar-label]", wait: false).map(&:text)
+        break if names == expected
+
+        sleep 0.1
+      end
+    end
+  rescue Timeout::Error
+    assert_equal expected, names
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)

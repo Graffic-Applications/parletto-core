@@ -422,12 +422,14 @@ describe("Custom sidebar sections", () => {
         document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
       });
     press("ArrowDown");
+    expect(document.activeElement?.textContent).toBe("Mute channel");
+    press("ArrowDown");
     expect(document.activeElement?.textContent).toBe("Move to section...");
     press("ArrowDown");
     expect(document.activeElement?.textContent).toBe("Star");
     press("End");
     expect(document.activeElement?.textContent).toBe("Move to section...");
     press("ArrowUp");
-    expect(document.activeElement?.textContent).toBe("Star");
+    expect(document.activeElement?.textContent).toBe("Mute channel");
   });
 });

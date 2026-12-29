@@ -16,7 +16,10 @@ import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
-import { useCloseConversation } from "../../lib/hooks/useChannelMembershipMutations";
+import {
+  useCloseConversation,
+  useSetChannelNotificationLevel,
+} from "../../lib/hooks/useChannelMembershipMutations";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { useActivitySectionCollapsed } from "../../lib/hooks/useActivitySectionCollapsed";
 import { useSidebarPreferences } from "../../lib/hooks/useSidebarPreferences";
@@ -54,6 +57,8 @@ import {
   ArrowDownAZ,
   ArrowUp,
   AtSign,
+  Bell,
+  BellOff,
   Bookmark,
   CheckCheck,
   Clock,
@@ -231,6 +236,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       }
     },
   });
+  // Mute and Unmute in a row's menu
+  const setNotificationLevel = useSetChannelNotificationLevel();
   // The user's own sections and the dialogs that manage them
   const sidebarSections = useSidebarSections();
   const { sections: customSections } = sidebarSections;
@@ -261,8 +268,8 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
 
   // Right click or long press on a row offers "Mark as read" while it has
   // unread, the same mark_as_read as opening the channel,
-  // "Star" or "Unstar", and "Move to section..." and "Remove from
-  // section", and on a DM "Close conversation"
+  // "Star" or "Unstar", "Mute" or "Unmute", and "Move to section..." and
+  // "Remove from section", and on a DM "Close conversation"
   const rowMenu = (channel: Channel, unreadCount: number) => [
     ...(unreadCount > 0
       ? [
@@ -287,6 +294,17 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           icon: Star,
           onSelect: () => starChannel(channel.id, true),
         },
+    {
+      label: `${channel.muted ? "Unmute" : "Mute"} ${
+        channel.kind === "direct_message" ? "conversation" : "channel"
+      }`,
+      icon: channel.muted ? Bell : BellOff,
+      onSelect: () =>
+        setNotificationLevel.mutate({
+          channelId: channel.id,
+          level: channel.muted ? "all" : "muted",
+        }),
+    },
     {
       label: "Move to section...",
       icon: FolderInput,
@@ -333,6 +351,12 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     0
   );
 
+  // A row's icon: plum while open, dimmed when muted (PCORE-841)
+  const iconTone = (channel: Channel, isActive: boolean) =>
+    isActive
+      ? "text-parletto-plum"
+      : `text-gray-400 ${channel.muted ? "opacity-60" : ""}`;
+
   const channelItems = channels.map((channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
@@ -340,18 +364,20 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     const icon =
       channel.kind === "private_channel" ? (
         <span
-          className={`mr-2 w-4 h-4 leading-none flex items-center justify-center ${
-            isActive ? "text-parletto-plum" : "text-gray-400"
-          }`}
+          className={`mr-2 w-4 h-4 leading-none flex items-center justify-center ${iconTone(
+            channel,
+            isActive
+          )}`}
           style={{ verticalAlign: "baseline" }}
         >
           <Lock className="w-4 h-4" />
         </span>
       ) : (
         <span
-          className={`font-bold mr-2 text-sm w-4 h-4 flex items-center justify-center ${
-            isActive ? "text-parletto-plum font-semibold" : "text-gray-400"
-          }`}
+          className={`font-bold mr-2 text-sm w-4 h-4 flex items-center justify-center ${iconTone(
+            channel,
+            isActive
+          )} ${isActive ? "font-semibold" : ""}`}
         >
           <Hash className="w-4 h-4" />
         </span>
@@ -366,6 +392,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       // As in Slack: unread makes the name bold, only mentions are counted
       unread: unreadCount > 0,
+      muted: !!channel.muted,
       badge: mentions > 0 ? (mentions > 99 ? "99+" : mentions) : undefined,
       mentions: true,
       menuItems: rowMenu(channel, unreadCount),
@@ -384,9 +411,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     return {
       icon: (
         <span
-          className={`relative mr-2 text-sm h-4 w-4 flex items-center justify-center ${
-            isActive ? "text-parletto-plum font-semibold" : "text-gray-400"
-          }`}
+          className={`relative mr-2 text-sm h-4 w-4 flex items-center justify-center ${iconTone(
+            channel,
+            isActive
+          )} ${isActive ? "font-semibold" : ""}`}
         >
           <AtSign className="w-4 h-4" />
           {otherUserId !== null && isOnline(otherUserId) && (
@@ -408,6 +436,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         pathname.includes(`/channels/${channel.id}`),
       badge:
         unreadCount > 0 ? (unreadCount > 99 ? "99+" : unreadCount) : undefined,
+      muted: !!channel.muted,
       menuItems: rowMenu(channel, unreadCount),
       onPhoneLongPress: () => setActionsChannel(channel),
     };
