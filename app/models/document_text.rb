@@ -5,34 +5,49 @@
 #
 # A thread's quote is wrapped in <mark data-comment-id="<thread id>"> in the
 # stored HTML where it sits inside one text node (.wrap_marks), so its anchor
-# follows edits that keep the mark. Action Text's sanitizer keeps the <mark>
-# but drops its data attribute, so the rendered marks are matched to the
-# stored ones by their order. The rendered HTML handed out has no marks.
+# follows edits that keep the mark. Nobody sees the marks: the body is
+# rendered from the HTML without them (.without_marks), since an element can
+# change the rendered layout's whitespace and with it the offsets. Where the
+# marks are is read from a rendering in which each one is private-use
+# characters around its text instead (.with_sentinels), which leaves the
+# layout as it is.
 class DocumentText
   MARK_SELECTOR = "mark"
+  # [OPEN]<thread id>[ID_END]quoted text[CLOSE]
+  OPEN = "\u{E000}"
+  ID_END = "\u{E001}"
+  CLOSE = "\u{E002}"
+  SENTINELS = /[#{OPEN}#{ID_END}#{CLOSE}]/
 
-  attr_reader :html, :text, :marks
+  attr_reader :text, :marks
 
-  # +stored_html+: the body as saved; +rendered_html+: as rendered
+  # +stored_html+: the body as saved; the block renders HTML as the API does
   # (ChannelDocument.render_html)
-  def self.build(stored_html, rendered_html)
-    ids = stored_html.to_s.include?("<mark") ? mark_ids(stored_html) : []
-    new(rendered_html.to_s, ids)
+  def self.build(stored_html, &render)
+    stored_html = stored_html.to_s
+    return new(render.call(stored_html)) unless stored_html.include?("<mark")
+
+    new(render.call(with_sentinels(stored_html)))
   end
 
-  # The rendered HTML without the comment marks, for the API
-  def self.strip_marks(html)
-    html = html.to_s
-    return html unless html.include?("<mark")
-
-    fragment = Nokogiri::HTML5.fragment(html)
+  # The stored HTML without the comment marks, for rendering
+  def self.without_marks(stored_html)
+    fragment = parse(stored_html)
     fragment.css(MARK_SELECTOR).each { |mark| unwrap(mark) }
-    fragment.to_html
+    serialize(fragment)
   end
 
-  def self.mark_ids(stored_html)
-    Nokogiri::HTML::DocumentFragment.parse(stored_html).css(MARK_SELECTOR)
-      .map { |mark| Integer(mark["data-comment-id"].to_s, 10, exception: false) }
+  def self.with_sentinels(stored_html)
+    fragment = parse(stored_html)
+    fragment.css(MARK_SELECTOR).each do |mark|
+      id = Integer(mark["data-comment-id"].to_s, 10, exception: false)
+      if id
+        mark.prepend_child(Nokogiri::XML::Text.new("#{OPEN}#{id}#{ID_END}", fragment.document))
+        mark.add_child(Nokogiri::XML::Text.new(CLOSE, fragment.document))
+      end
+      unwrap(mark)
+    end
+    serialize(fragment)
   end
 
   # The length of +string+ in UTF-16 code units
@@ -46,7 +61,7 @@ class DocumentText
   # Marks of the same threads already there are unwrapped first. Returns the
   # new HTML, or nil if nothing changed.
   def self.wrap_marks(stored_html, anchors)
-    fragment = Nokogiri::HTML::DocumentFragment.parse(stored_html.to_s)
+    fragment = parse(stored_html)
     ids = anchors.map { |id, _, _| id.to_s }
     fragment.css(MARK_SELECTOR).each { |mark| unwrap(mark) if ids.include?(mark["data-comment-id"]) }
 
@@ -80,8 +95,18 @@ class DocumentText
       node.replace(mark)
     end
 
-    html = fragment.to_html
+    html = serialize(fragment)
     html == stored_html.to_s ? nil : html
+  end
+
+  # Parsed as Action Text parses it
+  def self.parse(html)
+    Nokogiri::HTML::DocumentFragment.parse(html.to_s)
+  end
+
+  # Unformatted: the default adds line breaks, which would change the text
+  def self.serialize(fragment)
+    fragment.to_html(save_with: Nokogiri::XML::Node::SaveOptions::AS_HTML)
   end
 
   def self.text_nodes(node)
@@ -93,18 +118,29 @@ class DocumentText
     mark.remove
   end
 
-  def initialize(rendered_html, mark_ids)
-    fragment = Nokogiri::HTML5.fragment(rendered_html)
-    rendered_marks = fragment.css(MARK_SELECTOR).to_a
-    # Matched by order only while the counts agree
-    by_node = rendered_marks.size == mark_ids.size ? rendered_marks.zip(mark_ids).to_h : {}
-
+  # +rendered_html+: as the browser gets it, sentinels and all
+  def initialize(rendered_html)
     @text = +""
     @length = 0
     @marks = {}
-    walk(fragment, by_node)
-    rendered_marks.each { |mark| self.class.unwrap(mark) }
-    @html = rendered_marks.empty? ? rendered_html : fragment.to_html
+    pending = nil
+    Nokogiri::HTML5.fragment(rendered_html.to_s).xpath(".//text()").each do |node|
+      content = node.content
+      next append(content) unless content.match?(SENTINELS)
+
+      content.scan(/#{OPEN}(\d+)#{ID_END}|#{CLOSE}|[^#{OPEN}#{ID_END}#{CLOSE}]+/o) do
+        match = Regexp.last_match
+        if match[1]
+          pending = [ match[1].to_i, @length ]
+        elsif match[0] == CLOSE
+          id, start = pending
+          pending = nil
+          @marks[id] = [ start, @length ] if id && !@marks.key?(id)
+        else
+          append(match[0])
+        end
+      end
+    end
   end
 
   # Where +quoted_text+ is now: its mark, else the occurrence nearest
@@ -127,17 +163,8 @@ class DocumentText
 
   private
 
-  def walk(node, by_node)
-    node.children.each do |child|
-      if child.text?
-        @text << child.content
-        @length += self.class.utf16_length(child.content)
-      elsif child.element?
-        start = @length
-        walk(child, by_node)
-        id = by_node[child]
-        @marks[id] = [ start, @length ] if id && !@marks.key?(id)
-      end
-    end
+  def append(string)
+    @text << string
+    @length += self.class.utf16_length(string)
   end
 end

@@ -48,6 +48,6 @@ module ChannelDocumentJson
   # comment marks: the document API, the old canvas API and bots get the
   # HTML as it was written
   def render_body(rich_text)
-    DocumentText.strip_marks(ChannelDocument.render_html(rich_text, current_organization))
+    ChannelDocument.render_html(rich_text, current_organization)
   end
 end

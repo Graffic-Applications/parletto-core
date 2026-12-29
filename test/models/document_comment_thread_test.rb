@@ -35,14 +35,29 @@ class DocumentCommentThreadTest < ActiveSupport::TestCase
 
   test "the quote is marked in the stored HTML without a new version, and nobody else sees the mark" do
     start = at("the beta", 1)
+    text = @document.document_text.text
     thread = comment_on("the beta", near: start)
+
+    assert_equal text, @document.document_text.text, "the mark leaves the text as it was"
 
     assert_includes stored_html, %(Then ship <mark data-comment-id="#{thread.id}">the beta</mark> to everyone)
     assert_equal 1, @document.reload.lock_version
     assert_equal [ start, start + 8 ], thread.locate(@document.document_text)
-    html = @document.document_text.html
+    html = ChannelDocument.render_html(@document.reload.body, @organization)
     assert_not_includes html, "<mark"
     assert_includes html, "Then ship the beta to everyone"
+  end
+
+  test "a mark at the start of a paragraph changes neither the rendered body nor its text" do
+    before = ChannelDocument.render_html(@document.body, @organization)
+    text = @document.document_text.text
+    start = at("Ship the beta")
+    thread = comment_on("Ship the beta", near: start)
+
+    assert_includes stored_html, %(<div><mark data-comment-id="#{thread.id}">Ship the beta</mark>)
+    assert_equal before, ChannelDocument.render_html(@document.reload.body, @organization)
+    assert_equal text, @document.document_text.text
+    assert_equal [ start, start + 13 ], thread.locate(@document.document_text)
   end
 
   test "after an edit the anchor follows the quote nearest where it was, and is marked again" do

@@ -12,6 +12,7 @@ import { MessageSearchOverlay } from "../search/MessageSearch";
 import {
   CHANNEL_VIEW_PARAM,
   ChannelView,
+  COMMENT_PARAM,
   DOCUMENT_PARAM,
   ChannelViewTabs,
   channelViewPanelId,
@@ -375,18 +376,22 @@ const ChannelShowPageContent: React.FC = () => {
       : "messages";
   const openDocumentId =
     Number.parseInt(searchParams.get(DOCUMENT_PARAM) ?? "", 10) || null;
+  const openCommentThreadId =
+    Number.parseInt(searchParams.get(COMMENT_PARAM) ?? "", 10) || null;
   const showView = (next: ChannelView) =>
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
       if (next === "docs") params.set(CHANNEL_VIEW_PARAM, "docs");
       else params.delete(CHANNEL_VIEW_PARAM);
       params.delete(DOCUMENT_PARAM);
+      params.delete(COMMENT_PARAM);
       return params;
     });
   const openDocument = (documentId: number | null) =>
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
       params.set(CHANNEL_VIEW_PARAM, "docs");
+      params.delete(COMMENT_PARAM);
       if (documentId === null) params.delete(DOCUMENT_PARAM);
       else params.set(DOCUMENT_PARAM, String(documentId));
       return params;
@@ -906,6 +911,7 @@ const ChannelShowPageContent: React.FC = () => {
                 channelId={channelId}
                 organizationId={channel.organization_id}
                 openDocumentId={openDocumentId}
+                openThreadId={openCommentThreadId}
                 onOpenDocument={openDocument}
                 readOnly={channel.archived || previewing}
                 readOnlyNote={

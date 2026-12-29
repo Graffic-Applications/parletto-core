@@ -118,18 +118,31 @@ class ChannelDocument < ApplicationRecord
     manages_channel.nil? ? self.class.channel_managed_by?(channel, user) : manages_channel
   end
 
-  # A document's body as the API and the Docs tab show it: Action Text's
-  # sanitizer, then files and mentions as the message list shows them. The
-  # comment marks are still in it (DocumentText takes them out).
+  # A body (a document's or a revision's) as the API and the Docs tab show
+  # it: Action Text's sanitizer, then files and mentions as the message list
+  # shows them. Without the comment marks (DocumentText).
   def self.render_html(rich_text, organization)
     return "" if rich_text&.body.blank?
+
+    html = rich_text.body.to_html
+    return render_stored_html(html, organization) if html.include?("<mark")
 
     ApplicationController.helpers.highlight_mentions(rich_text, organization: organization).to_s
   end
 
+  def self.render_stored_html(html, organization)
+    html = DocumentText.without_marks(html) if html.include?("<mark")
+    ApplicationController.helpers.highlight_mentions(ActionText::RichText.new(body: html), organization: organization).to_s
+  end
+
   # Its text as people see it, where comment anchors are (DocumentText)
   def document_text
-    DocumentText.build(stored_body_html, self.class.render_html(body, organization))
+    stored = stored_body_html
+    return DocumentText.new("") if stored.blank?
+
+    DocumentText.build(stored) do |html|
+      ApplicationController.helpers.highlight_mentions(ActionText::RichText.new(body: html), organization: organization).to_s
+    end
   end
 
   # Puts each comment thread's mark ([thread id, quoted text, offset near

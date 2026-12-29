@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 import { BrowserNotifications } from "../utils/browserNotifications";
 import { messagePath } from "../utils/messageLinks";
 import {
@@ -53,6 +54,7 @@ const clickData = (data: NotificationData, rootMessageId?: number) =>
  */
 export const useBrowserNotifications = () => {
   const location = useLocation();
+  const navigate = useNavigate();
   const currentChannelIdRef = useRef<number | null>(null);
   const { openThreadId, channelId: contextChannelId } = useThreadPanel();
 
@@ -187,6 +189,44 @@ export const useBrowserNotifications = () => {
     [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
   );
 
+  // A comment on a document of theirs, in a thread they wrote in, or
+  // mentioning them: a browser notification while the page is hidden
+  // (tagged by the thread, like its push, DocumentCommentPushJob), else a
+  // toast with Open, unless that document is open already
+  const showDocumentCommentNotification = useCallback(
+    (data: NotificationData) => {
+      const url = `/organizations/${data.organization_id}/channels/${data.channel_id}?tab=docs&doc=${data.document_id}&comment=${data.thread_id}`;
+      const sender = data.sender_name || "Someone";
+      const documentTitle = (data.document_title as string) || "a document";
+      const title = data.is_mention
+        ? `${sender} mentioned you in ${documentTitle}`
+        : `${sender} commented on ${documentTitle}`;
+      const preview = (data.preview as string) || "";
+
+      if (!isPageInFocus()) {
+        if (!areBrowserNotificationsEnabled()) return;
+        BrowserNotifications.showNotification(title, {
+          body: preview,
+          tag: `document-comment-${data.thread_id}`,
+          data: { url },
+        });
+        return;
+      }
+
+      const params = new URLSearchParams(location.search);
+      const viewingDocument =
+        currentChannelIdRef.current === data.channel_id &&
+        params.get("doc") === String(data.document_id);
+      if (viewingDocument) return;
+      toast(title, {
+        id: `document-comment-${data.thread_id}`,
+        description: preview,
+        action: { label: "Open", onClick: () => navigate(url) },
+      });
+    },
+    [areBrowserNotificationsEnabled, isPageInFocus, location.search, navigate]
+  );
+
   // Handle browser notifications based on notification type
   const handleBrowserNotification = useCallback(
     (data: NotificationData) => {
@@ -199,6 +239,8 @@ export const useBrowserNotifications = () => {
         // own post or reply never notifies them, on another tab or device,
         // or for one sent later (PCORE-852)
         showNewMessageNotification(data);
+      } else if (data.type === "document_comment_notification") {
+        showDocumentCommentNotification(data);
       } else if (data.type === "notifications_read") {
         // A channel or thread was read, by any route, here or on another
         // device: its notifications on this one close (PCORE-617)
@@ -210,6 +252,7 @@ export const useBrowserNotifications = () => {
       showMentionNotification,
       showThreadReplyNotification,
       showNewMessageNotification,
+      showDocumentCommentNotification,
     ]
   );
 

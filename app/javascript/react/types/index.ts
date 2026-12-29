@@ -288,6 +288,35 @@ export interface ChannelDocument {
   body?: string;
 }
 
+// A comment in a document's comment thread
+export interface DocumentComment {
+  id: number;
+  body: string;
+  author: { id: number; name: string } | null;
+  created_at: string;
+  // Its author, the channel's creator and owners
+  can_delete: boolean;
+}
+
+// Comments anchored to a stretch of a document's text. The offsets count
+// UTF-16 code units in the textContent of the document's body as the API
+// hands it out; anchored is false once the quoted text was changed or
+// deleted.
+export interface DocumentCommentThread {
+  id: number;
+  document_id: number;
+  quoted_text: string;
+  start_offset: number;
+  end_offset: number;
+  anchored: boolean;
+  resolved: boolean;
+  resolved_at: string | null;
+  resolved_by: { id: number; name: string } | null;
+  author: { id: number; name: string } | null;
+  created_at: string;
+  comments: DocumentComment[];
+}
+
 // One save in a document's history; body only when one is opened
 export interface ChannelDocumentRevision {
   id: number;

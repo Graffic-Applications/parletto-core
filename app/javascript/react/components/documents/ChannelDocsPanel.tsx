@@ -26,6 +26,8 @@ interface ChannelDocsPanelProps {
   // The document open under the tab (?doc=<id>), null for the list
   openDocumentId: number | null;
   onOpenDocument: (documentId: number | null) => void;
+  // The comment thread to open in it (?comment=<id>)
+  openThreadId?: number | null;
   // Archived, or previewed by someone who hasn't joined: shown, not edited
   readOnly?: boolean;
   readOnlyNote?: string;
@@ -42,6 +44,7 @@ export const ChannelDocsPanel: React.FC<ChannelDocsPanelProps> = ({
   organizationId,
   openDocumentId,
   onOpenDocument,
+  openThreadId = null,
   readOnly = false,
   readOnlyNote,
 }) => {
@@ -104,6 +107,7 @@ export const ChannelDocsPanel: React.FC<ChannelDocsPanelProps> = ({
         startInEditor={openDocumentId === createdId}
         readOnly={readOnly}
         readOnlyNote={readOnlyNote}
+        openThreadId={openThreadId}
       />
     );
   }

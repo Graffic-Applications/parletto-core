@@ -278,6 +278,12 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         // A member made, saved or deleted one of the channel's documents
         // (ChannelDocsPanel, ChannelDocumentPanel)
         data.type === "document_update" ||
+        // A comment thread on a document was made, replied to, resolved,
+        // reopened or deleted (ChannelDocumentPanel refetches its comments)
+        data.type === "document_comment" ||
+        // A comment for this user: on their document or thread, or
+        // mentioning them (BrowserNotificationsListener)
+        data.type === "document_comment_notification" ||
         data.type === "message_edit" ||
         data.type === "message_delete" ||
         data.type === "link_preview" ||
