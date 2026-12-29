@@ -7,5 +7,13 @@ export function inNativeShell(userAgent: string = navigator.userAgent): boolean 
   return /\bParlettoApp\//.test(userAgent);
 }
 
+/**
+ * The iOS app, whose web view has its own swipe back from the left edge
+ * (ParlettoServer.swift). An iPad's web view says "Macintosh".
+ */
+export function inIOSShell(userAgent: string = navigator.userAgent): boolean {
+  return inNativeShell(userAgent) && /\b(iPhone|iPad|iPod|Macintosh)\b/.test(userAgent);
+}
+
 /** The shell intercepts this navigation and shows its connect page. */
 export const CHANGE_SERVER_URL = "parletto-shell://change-server";

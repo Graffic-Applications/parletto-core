@@ -738,6 +738,7 @@ export const MessageSearchOverlay: React.FC<MessageSearchOverlayProps> = ({
   return createPortal(
     <div
       data-search-overlay
+      data-back-swipe-surface
       className="fixed inset-0 bottom-[var(--keyboard-inset,0px)] z-[60] bg-white text-gray-900 p-safe flex flex-col"
     >
       <MessageSearch organizationId={organizationId} initialQuery={initialQuery} onClose={onClose} />

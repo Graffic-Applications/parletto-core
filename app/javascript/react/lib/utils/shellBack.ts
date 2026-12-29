@@ -48,6 +48,46 @@ export function handleShellBack(): boolean {
   return true;
 }
 
+// A phone screen's own back control (the channel header's arrow, a
+// document's "All docs"), for the edge swipe to press
+export const PHONE_BACK_ATTRIBUTE = "data-phone-back";
+
+const visible = (element: Element) => element.getClientRects().length > 0;
+
+// The innermost back control on screen: the last in the page's order
+const phoneBackButton = (): HTMLElement | null => {
+  const buttons = Array.from(
+    document.querySelectorAll<HTMLElement>(`[${PHONE_BACK_ATTRIBUTE}]`)
+  ).filter(visible);
+  return buttons[buttons.length - 1] ?? null;
+};
+
+/** The open dialog or sheet on top, if any */
+export function topOverlay(): HTMLElement | null {
+  const overlays = Array.from(
+    document.querySelectorAll<HTMLElement>(OVERLAY_SELECTOR)
+  ).filter(visible);
+  return overlays[overlays.length - 1] ?? null;
+}
+
+/**
+ * What the phone's edge swipe goes back from (PCORE-867): what the app's
+ * back button closes (a dialog or sheet, the thread panel), or else the
+ * screen's own back control, which takes a channel back to the sidebar.
+ */
+export function canGoBack(): boolean {
+  return !!topOverlay() || closers.length > 0 || !!phoneBackButton();
+}
+
+/** Goes back one level. False when there was nothing to go back from. */
+export function goBack(): boolean {
+  if (handleShellBack()) return true;
+  const button = phoneBackButton();
+  if (!button) return false;
+  button.click();
+  return true;
+}
+
 declare global {
   interface Window {
     parlettoShellBack?: () => boolean;
