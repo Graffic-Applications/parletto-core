@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
 import { BrowserNotifications } from "../utils/browserNotifications";
+import { playNotificationSound } from "../utils/notificationSound";
+import { inNativeShell } from "../utils/nativeShell";
 import { messagePath } from "../utils/messageLinks";
 import {
   dismissReadNotifications,
@@ -11,6 +13,7 @@ import {
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
 import { useThreadPanel } from "../../contexts/ThreadPanelContext";
+import { useOptionalAuth } from "./useOptionalAuth";
 
 /**
  * The tag of a mention's notification. The Web Push for the same message
@@ -50,11 +53,17 @@ const clickData = (data: NotificationData, rootMessageId?: number) =>
  * - User is not viewing the channel/thread
  * - Page is not in focus
  * - Browser notifications are enabled
+ * and plays the notification sound for the same messages (PCORE-846).
  */
 export const useBrowserNotifications = () => {
   const location = useLocation();
   const currentChannelIdRef = useRef<number | null>(null);
   const { openThreadId, channelId: contextChannelId } = useThreadPanel();
+  // "Play a sound for notifications", on unless turned off. A ref, so
+  // changing it doesn't resubscribe the handler.
+  const user = useOptionalAuth()?.user;
+  const soundOnRef = useRef(true);
+  soundOnRef.current = user?.notification_sound !== false;
 
   // Update current channel ID from URL
   useEffect(() => {
@@ -103,18 +112,38 @@ export const useBrowserNotifications = () => {
     return "Notification" in window && Notification.permission === "granted";
   }, []);
 
+  // The sound, for a message that notifies: not while notifications are
+  // paused, nor for the channel or thread in view in a visible tab, nor in
+  // the phone apps, whose native push plays the system sound. Unlike the
+  // popup it needs no permission, and a visible tab on another channel
+  // plays it too (as Slack does).
+  const playSound = useCallback(
+    (data: NotificationData, rootMessageId?: number) => {
+      if (!soundOnRef.current) return;
+      if (inNativeShell()) return;
+      if (BrowserNotifications.isPaused()) return;
+      if (isPageInFocus() && isViewingChannelOrThread(data, rootMessageId))
+        return;
+      playNotificationSound();
+    },
+    [isPageInFocus, isViewingChannelOrThread]
+  );
+
   // Show browser notification for new message
   const showNewMessageNotification = useCallback(
     (data: NotificationData) => {
-      if (!areBrowserNotificationsEnabled()) return;
       // "Only mentions": plain messages count as unread but
       // don't pop up. Mentions come as type "mention" and still do.
-      // "Nothing": neither does.
+      // "Nothing": neither does. A muted channel's plain messages
+      // aren't sent at all.
       if (
         data.notification_level === "mentions" ||
-        data.notification_level === "nothing"
+        data.notification_level === "nothing" ||
+        data.notification_level === "muted"
       )
         return;
+      playSound(data);
+      if (!areBrowserNotificationsEnabled()) return;
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
 
@@ -132,18 +161,23 @@ export const useBrowserNotifications = () => {
         data: clickData(data),
       });
     },
-    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+    [
+      areBrowserNotificationsEnabled,
+      isViewingChannelOrThread,
+      isPageInFocus,
+      playSound,
+    ]
   );
 
   // Show browser notification for mention
   const showMentionNotification = useCallback(
     (data: NotificationData) => {
+      // Mentions pop up even in a muted channel, but not on "Nothing"
+      if (data.notification_level === "nothing") return;
+      playSound(data);
       if (!areBrowserNotificationsEnabled()) return;
       if (isViewingChannelOrThread(data)) return;
       if (isPageInFocus()) return;
-
-      // Mentions pop up even in a muted channel, but not on "Nothing"
-      if (data.notification_level === "nothing") return;
 
       const title = `${data.sender_name || "Someone"} mentioned you in ${
         data.channel_name || "Channel"
@@ -156,12 +190,19 @@ export const useBrowserNotifications = () => {
         data: clickData(data),
       });
     },
-    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+    [
+      areBrowserNotificationsEnabled,
+      isViewingChannelOrThread,
+      isPageInFocus,
+      playSound,
+    ]
   );
 
-  // Show browser notification for thread reply
+  // Show browser notification for thread reply. A muted thread's replies
+  // come as own_thread_reply, unless they mention the user.
   const showThreadReplyNotification = useCallback(
     (data: NotificationData) => {
+      playSound(data, data.root_message_id);
       if (!areBrowserNotificationsEnabled()) return;
       if (isViewingChannelOrThread(data, data.root_message_id)) return;
       if (isPageInFocus()) return;
@@ -184,7 +225,12 @@ export const useBrowserNotifications = () => {
         data: clickData(data, data.root_message_id),
       });
     },
-    [areBrowserNotificationsEnabled, isViewingChannelOrThread, isPageInFocus]
+    [
+      areBrowserNotificationsEnabled,
+      isViewingChannelOrThread,
+      isPageInFocus,
+      playSound,
+    ]
   );
 
   // Handle browser notifications based on notification type

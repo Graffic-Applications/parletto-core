@@ -62,6 +62,8 @@ export interface User {
   notification_keywords?: string[];
   // The skin tone emoji are picked and reacted in: a tone code or "neutral"
   skin_tone?: SkinTone;
+  // A desktop/web tab plays a sound for a message that notifies; on unless false
+  notification_sound?: boolean;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages

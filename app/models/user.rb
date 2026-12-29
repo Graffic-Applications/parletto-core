@@ -377,6 +377,7 @@ class User < ApplicationRecord
         otp_recovery_code_digests: [],
         recent_emoji: [],
         skin_tone: nil,
+        notification_sound: nil,
         deleted_at: Time.current
       )
     end

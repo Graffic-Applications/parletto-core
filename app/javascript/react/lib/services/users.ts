@@ -41,6 +41,8 @@ export interface User {
   notification_keywords?: string[];
   // The skin tone emoji are picked and reacted in: a tone code or "neutral"
   skin_tone?: SkinTone;
+  // A desktop/web tab plays a sound for a message that notifies; on unless false
+  notification_sound?: boolean;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -65,6 +67,7 @@ export const usersService = {
   // 12-hour or 24-hour times; null is Auto (the device's locale)
   time_format?: TimeFormatPreference | null;
   skin_tone?: SkinTone;
+  notification_sound?: boolean;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears

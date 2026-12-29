@@ -16,6 +16,7 @@ import { NotificationKeywordsSection } from "../forms/NotificationKeywordsSectio
 import { WebPushSection } from "../forms/WebPushSection";
 import { NativePushSection } from "../forms/NativePushSection";
 import { NotificationScheduleSection } from "../forms/NotificationScheduleSection";
+import { playNotificationSound } from "../../lib/utils/notificationSound";
 
 export const UserSettingsNotificationsPage: React.FC = () => {
   const navigate = useNavigate();
@@ -27,6 +28,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
   const [savingPresence, setSavingPresence] = useState(false);
   const [savingAwayDigest, setSavingAwayDigest] = useState(false);
+  const [savingSound, setSavingSound] = useState(false);
   // No SMTP on the server: the away email is never sent (AwayDigestJob)
   const mailOff = user?.mail_configured === false;
   const {
@@ -129,6 +131,24 @@ export const UserSettingsNotificationsPage: React.FC = () => {
       toast.error("Failed to update the setting. Please try again.");
     } finally {
       setSavingPresence(false);
+    }
+  };
+
+  const updateNotificationSound = async (enabled: boolean) => {
+    setSavingSound(true);
+    try {
+      await usersService.update({ notification_sound: enabled });
+      await refreshUser();
+      toast.success(
+        enabled
+          ? "Notifications will play a sound"
+          : "Notifications won't play a sound"
+      );
+    } catch (error) {
+      console.error("Error updating sound setting:", error);
+      toast.error("Failed to update the setting. Please try again.");
+    } finally {
+      setSavingSound(false);
     }
   };
 
@@ -289,6 +309,54 @@ export const UserSettingsNotificationsPage: React.FC = () => {
 
             {/* Web Push on this device */}
             <WebPushSection />
+
+            {/* The notification sound (useBrowserNotifications). The apps
+                play the system sound with their push. */}
+            <section
+              aria-labelledby="notification-sound-heading"
+              className="bg-white border border-gray-200 rounded-lg p-6 mt-6"
+            >
+              <h3
+                id="notification-sound-heading"
+                className="text-lg font-semibold text-gray-900 mb-4"
+              >
+                Sound
+              </h3>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <label
+                  htmlFor="user_notification_sound"
+                  className="flex flex-1 min-w-0 items-start gap-3"
+                >
+                  <input
+                    type="checkbox"
+                    id="user_notification_sound"
+                    name="user[notification_sound]"
+                    checked={user?.notification_sound !== false}
+                    disabled={!user || savingSound}
+                    onChange={(e) => updateNotificationSound(e.target.checked)}
+                    className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+                  />
+                  <span className="text-sm">
+                    <span className="block font-medium text-gray-700">
+                      Play a sound for notifications
+                    </span>
+                    <span className="block text-gray-500">
+                      A short chime in this browser for mentions, direct
+                      messages and channels set to All messages. Not while
+                      notifications are paused, or for the conversation
+                      you're looking at.
+                    </span>
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  onClick={playNotificationSound}
+                  className="border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium py-2 px-4 rounded-md transition-colors"
+                >
+                  Preview
+                </button>
+              </div>
+            </section>
           </>
         )}
 
