@@ -352,7 +352,7 @@ class UserTest < ActiveSupport::TestCase
     Pin.create!(message: message, channel: channel, pinned_by: @user)
     dm = Channel.find_or_create_dm([ @user.id, teammate.id ], @organization)
     @user.photo.attach(io: StringIO.new("fake"), filename: "me.png", content_type: "image/png")
-    @user.update!(description: "About me")
+    @user.update!(description: "About me", quick_reactions: [ "👀" ])
 
     @user.anonymize!
     @user.reload
@@ -360,6 +360,7 @@ class UserTest < ActiveSupport::TestCase
     assert @user.deleted?
     assert_equal "Deleted user", @user.name
     assert_nil @user.description
+    assert_nil @user.quick_reactions
     assert_not @user.photo.attached?
     assert_equal "Deleted user", message.reload.user.name
     assert Pin.exists?(message: message)

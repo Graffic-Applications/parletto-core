@@ -15,6 +15,11 @@ export const RECENT_EMOJI_MAX = 20;
 export const SHEET_QUICK_REACTIONS = 6;
 export const TOOLBAR_QUICK_REACTIONS = 3;
 
+// The slots of "My own" quick reactions in Settings → Appearance: the
+// sheet's row, the toolbar showing the first ones (the server keeps up to 8,
+// User::QUICK_REACTIONS_MAX)
+export const QUICK_REACTION_SLOTS = SHEET_QUICK_REACTIONS;
+
 // Fired on the window with the emoji as detail; AuthContext updates the user
 export const RECENT_EMOJI_EVENT = "parletto:recent-emoji";
 

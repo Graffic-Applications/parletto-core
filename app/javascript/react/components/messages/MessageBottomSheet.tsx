@@ -76,6 +76,8 @@ interface MessageBottomSheetProps {
   onViewThread?: (messageId: number) => Promise<void>;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   onMarkUnread?: (messageId: number) => void;
+  // Given when the message shows a link preview the user may remove
+  onRemoveLinkPreview?: () => void;
 }
 
 // Tab moves between these, and stays inside the sheet
@@ -98,6 +100,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onViewThread,
   onThreadMuteChange,
   onMarkUnread,
+  onRemoveLinkPreview,
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   // The organization's own emoji, in a "Custom" group
@@ -266,6 +269,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleRemind = (preset: ReminderPreset) => {
     void messageReminders?.remind(message, preset);
+    closeSheet();
+  };
+
+  const handleRemoveLinkPreview = () => {
+    onRemoveLinkPreview?.();
     closeSheet();
   };
 
@@ -898,6 +906,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Pencil}
                 label="Edit message"
                 onClick={handleEdit}
+              />
+            )}
+
+            {onRemoveLinkPreview && !message.deleted && (
+              <MenuItem
+                icon={X}
+                label="Remove preview"
+                onClick={handleRemoveLinkPreview}
               />
             )}
 

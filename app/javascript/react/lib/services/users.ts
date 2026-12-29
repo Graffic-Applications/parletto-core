@@ -48,6 +48,9 @@ export interface User {
   message_display?: MessageDisplay;
   // The composer turns typed emoticons into emoji; on unless false
   convert_emoticons?: boolean;
+  // The one-click reactions the user chose, before the recent ones; null
+  // shows the most recent
+  quick_reactions?: string[] | null;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -75,6 +78,8 @@ export const usersService = {
   notification_sound?: boolean;
   message_display?: MessageDisplay;
   convert_emoticons?: boolean;
+    // Up to 8 emoji ("👍" or ":name:"); null is "Most recent"
+    quick_reactions?: string[] | null;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears

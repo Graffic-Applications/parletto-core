@@ -57,6 +57,8 @@ class MessagePresenter
     result[:buttons] = message.deleted? ? nil : message.buttons
     result[:button_choices] = message.deleted? ? [] : message.button_choices
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
+    # The author (or an owner) removed the link preview; people only
+    result[:link_preview_removed] = true if message.link_preview_removed_url.present? && !viewer&.bot?
     # Whether the message @mentions the bot reading it, so it can
     # tell what is addressed to it. Only a bot's reads have it.
     result[:mentions_bot] = mentions_viewer? if viewer&.bot?

@@ -40,8 +40,17 @@ jest.mock("sonner", () => ({
   toast: { success: jest.fn(), error: jest.fn() },
 }));
 
+// What Message hands its menus
+const mockMenus: {
+  contextMenu?: { onRemoveLinkPreview?: () => void };
+  bottomSheet?: { onRemoveLinkPreview?: () => void };
+} = {};
+
 jest.mock("../../../app/javascript/react/components/messages/MessageContextMenu", () => ({
-  MessageContextMenu: () => null,
+  MessageContextMenu: (props: { onRemoveLinkPreview?: () => void }) => {
+    mockMenus.contextMenu = props;
+    return null;
+  },
 }));
 
 jest.mock("../../../app/javascript/react/components/ui/UserPopover", () => ({
@@ -49,7 +58,10 @@ jest.mock("../../../app/javascript/react/components/ui/UserPopover", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/components/messages/MessageBottomSheet", () => ({
-  MessageBottomSheet: () => null,
+  MessageBottomSheet: (props: { onRemoveLinkPreview?: () => void }) => {
+    mockMenus.bottomSheet = props;
+    return null;
+  },
 }));
 
 const preview: LinkPreview = {
@@ -96,6 +108,8 @@ describe("link previews", () => {
     mockUser.current = { show_link_previews: true };
     mockOrganization.current = null;
     (messagesService.removeLinkPreview as jest.Mock).mockReset();
+    delete mockMenus.contextMenu;
+    delete mockMenus.bottomSheet;
   });
 
   afterEach(() => {
@@ -260,6 +274,45 @@ describe("link previews", () => {
       });
 
       expect(card()).not.toBeNull();
+    });
+
+    it("gives an organization owner the ×, on anyone's message and an app's", () => {
+      render(<Message message={message} currentUserId={2} isOrganizationOwner />);
+      expect(removeButton()).not.toBeNull();
+
+      render(
+        <Message message={{ ...message, app: { name: "Deploys" } }} currentUserId={2} isOrganizationOwner />
+      );
+      expect(removeButton()).not.toBeNull();
+    });
+
+    it("puts Remove preview in both menus for the author, and it removes the card", async () => {
+      (messagesService.removeLinkPreview as jest.Mock).mockResolvedValue({ success: true });
+      render(<Message message={message} currentUserId={1} />);
+
+      expect(mockMenus.bottomSheet?.onRemoveLinkPreview).toBeInstanceOf(Function);
+      await act(async () => {
+        mockMenus.contextMenu!.onRemoveLinkPreview!();
+      });
+
+      expect(messagesService.removeLinkPreview).toHaveBeenCalledWith(3, 7);
+      expect(card()).toBeNull();
+      // No card left to remove
+      expect(mockMenus.contextMenu?.onRemoveLinkPreview).toBeUndefined();
+      expect(mockMenus.bottomSheet?.onRemoveLinkPreview).toBeUndefined();
+    });
+
+    it("leaves Remove preview out for anyone else, without a card, or with previews off", () => {
+      render(<Message message={message} currentUserId={2} />);
+      expect(mockMenus.contextMenu?.onRemoveLinkPreview).toBeUndefined();
+      expect(mockMenus.bottomSheet?.onRemoveLinkPreview).toBeUndefined();
+
+      render(<Message message={{ ...message, link_preview: null }} currentUserId={1} />);
+      expect(mockMenus.contextMenu?.onRemoveLinkPreview).toBeUndefined();
+
+      mockUser.current = { show_link_previews: false };
+      render(<Message message={{ ...message }} currentUserId={1} />);
+      expect(mockMenus.contextMenu?.onRemoveLinkPreview).toBeUndefined();
     });
 
     it("hides the preview of a deleted message", () => {

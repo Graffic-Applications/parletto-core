@@ -69,6 +69,9 @@ export interface User {
   message_display?: MessageDisplay;
   // The composer turns typed emoticons into emoji; on unless false
   convert_emoticons?: boolean;
+  // The one-click reactions the user chose, before the recent ones; null
+  // shows the most recent
+  quick_reactions?: string[] | null;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages
@@ -219,6 +222,8 @@ export interface Message {
   deleted?: boolean;
   deleted_at?: string;
   link_preview?: LinkPreview | null;
+  // Its author (or an owner) removed the preview; only sent when true
+  link_preview_removed?: true;
   // Its first link when that is a link to a message: only the link, each
   // viewer fetches the card (MessageUnfurl) under their own access
   message_unfurl_url?: string | null;

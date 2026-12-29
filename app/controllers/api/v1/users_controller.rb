@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_format skin_tone notification_sound message_display convert_emoticons time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
+      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_format skin_tone notification_sound message_display convert_emoticons quick_reactions time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy, :record_recent_emoji ]
       # The account itself, read by every page and edited in Settings → About Me
@@ -90,7 +90,22 @@ module Api
       private
 
       def user_params
-        params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :skin_tone, :notification_sound, :message_display, :convert_emoticons, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
+        attributes = params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :skin_tone, :notification_sound, :message_display, :convert_emoticons, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
+        # Taken as sent, so the model can refuse a string or a hash instead
+        # of permit dropping it: an array of emoji, or null for "Most recent"
+        if params[:user].key?(:quick_reactions)
+          attributes[:quick_reactions] = plain_param(params[:user][:quick_reactions])
+        end
+        attributes
+      end
+
+      # A parameter as plain Ruby: hashes, arrays and scalars
+      def plain_param(value)
+        case value
+        when ActionController::Parameters then value.to_unsafe_h
+        when Array then value.map { |item| plain_param(item) }
+        else value
+        end
       end
 
       def user_json(user)
@@ -120,6 +135,9 @@ module Api
           message_display: user.message_display || User::MESSAGE_DISPLAY_DEFAULT,
           # The composer turns ":)" into 🙂 (PCORE-865): on unless turned off
           convert_emoticons: user.convert_emoticons != false,
+          # The one-click reactions the user chose, or null for the most recent
+          # ones (PCORE-866)
+          quick_reactions: user.quick_reactions,
           time_zone: user.time_zone,
           title: user.title,
           pronouns: user.pronouns,

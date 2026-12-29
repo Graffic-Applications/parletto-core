@@ -212,6 +212,14 @@ class User < ApplicationRecord
   RECENT_EMOJI_MAX = 20
   RECENT_EMOJI_LENGTH_MAX = 64
 
+  # One-click reactions the user chose (PCORE-866), as Slack's "Show my
+  # custom set": the hover bar's and the long-press sheet's first slots,
+  # "👍" or ":name:", recent emoji filling the rest. Nil is "Most recent".
+  # A JSON array in a string column.
+  QUICK_REACTIONS_MAX = 8
+  serialize :quick_reactions, coder: JSON
+  validate :quick_reactions_is_a_list_of_emoji
+
   def record_recent_emoji!(emoji)
     return false unless emoji.is_a?(String)
 
@@ -392,6 +400,7 @@ class User < ApplicationRecord
         notification_sound: nil,
         message_display: nil,
         convert_emoticons: nil,
+        quick_reactions: nil,
         deleted_at: Time.current
       )
     end
@@ -594,6 +603,17 @@ class User < ApplicationRecord
       COMMON_PASSWORDS.include?(candidate) ||
       (address.present? && [ address, address.split("@").first ].include?(candidate))
     errors.add(:password, PASSWORD_REQUIREMENT) if weak
+  end
+
+  # Nil, or at most QUICK_REACTIONS_MAX emoji, each a non-blank string as
+  # short as a recent emoji
+  def quick_reactions_is_a_list_of_emoji
+    return if quick_reactions.nil?
+
+    unless quick_reactions.is_a?(Array) && quick_reactions.all? { |e| e.is_a?(String) && e.strip.present? && e.length <= RECENT_EMOJI_LENGTH_MAX }
+      return errors.add(:quick_reactions, "must be a list of emoji")
+    end
+    errors.add(:quick_reactions, "can have at most #{QUICK_REACTIONS_MAX} emoji") if quick_reactions.length > QUICK_REACTIONS_MAX
   end
 
   def broadcast_presence_visibility

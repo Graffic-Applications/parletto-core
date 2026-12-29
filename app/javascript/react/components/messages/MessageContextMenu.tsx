@@ -27,6 +27,7 @@ import {
   MoreHorizontal,
   Flag,
   Ban,
+  X,
 } from "lucide-react";
 import {
   SidebarRowMenu,
@@ -79,6 +80,8 @@ interface MessageContextMenuProps {
   onViewThread?: (messageId: number) => Promise<void>;
   onThreadMuteChange?: (muted: boolean) => Promise<void>;
   onMarkUnread?: (messageId: number) => void;
+  // Given when the message shows a link preview the user may remove
+  onRemoveLinkPreview?: () => void;
   // "corner": over the top right of the message, for one grouped under
   // the message before it, which has no header time to sit beside
   placement?: "after-time" | "corner";
@@ -96,6 +99,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onViewThread,
   onThreadMuteChange,
   onMarkUnread,
+  onRemoveLinkPreview,
   placement = "after-time",
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
@@ -361,6 +365,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       label: "Edit message",
       icon: Pencil,
       onSelect: () => onEdit?.(message.id),
+    });
+  }
+  // Slack's "Remove preview", as the × on the card
+  if (onRemoveLinkPreview && !message.deleted) {
+    moreItems.push({
+      label: "Remove preview",
+      icon: X,
+      onSelect: onRemoveLinkPreview,
     });
   }
   if (message.edited) {

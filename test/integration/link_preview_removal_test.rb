@@ -1,7 +1,8 @@
 require "test_helper"
 
 # Slack's × on a link preview: DELETE /api/v1/channels/:channel_id/messages/:id/link_preview,
-# for the message's author only. And the organization's "Show link previews"
+# for the message's author (a bot's token on its own message too) and an
+# organization owner. And the organization's "Show link previews"
 # switch in Settings → Details.
 class LinkPreviewRemovalTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
@@ -56,12 +57,53 @@ class LinkPreviewRemovalTest < ActionDispatch::IntegrationTest
     assert @message.reload.link_preview
   end
 
-  test "an organization owner who didn't write it gets 403 too" do
+  test "an organization owner removes it from someone else's message" do
     log_in_as @user
     delete preview_path, as: :json
 
+    assert_response :success
+    assert_nil @message.reload.link_preview
+    assert_equal "https://example.com/post", @message.link_preview_removed_url
+  end
+
+  test "an owner removes it from an app's message, which its author can't" do
+    @message.update_columns(app_name: "Deploys")
+    log_in_as @author
+    delete preview_path, as: :json
+    assert_response :forbidden
+
+    log_in_as @user
+    delete preview_path, as: :json
+    assert_response :success
+    assert_nil @message.reload.link_preview
+  end
+
+  test "people's message JSON has link_preview_removed only once it is removed" do
+    log_in_as @member
+    assert_not listed_message.key?("link_preview_removed")
+
+    @message.remove_link_preview!
+    assert_equal true, listed_message["link_preview_removed"]
+    assert_nil listed_message["link_preview"]
+  end
+
+  test "a bot removes the preview from its own message, not from anyone else's" do
+    bot = Bot.build_for(organization: @organization, created_by: @user, name: "Preview bot")
+    bot.save!
+    bot.user.ensure_membership_in(@channel)
+    auth = { "Authorization" => "Bearer #{bot.token}" }
+    own = @channel.messages.create!(user: bot.user, content: "<div>Build: https://example.com/build</div>")
+    own.create_link_preview!(url: "https://example.com/build", title: "Build", fetched_at: Time.current)
+
+    delete preview_path, headers: auth, as: :json
     assert_response :forbidden
     assert @message.reload.link_preview
+
+    delete "/api/v1/channels/#{@channel.id}/messages/#{own.id}/link_preview", headers: auth, as: :json
+    assert_response :success
+    assert_equal true, response.parsed_body["success"]
+    assert_nil own.reload.link_preview
+    assert_equal "https://example.com/build", own.link_preview_removed_url
   end
 
   test "someone outside the channel gets 404" do
@@ -136,6 +178,12 @@ class LinkPreviewRemovalTest < ActionDispatch::IntegrationTest
   end
 
   private
+
+  def listed_message
+    get "/api/v1/channels/#{@channel.id}/messages", as: :json
+    assert_response :success
+    response.parsed_body["messages"].find { |m| m["id"] == @message.id }
+  end
 
   def message_path
     "/api/v1/channels/#{@channel.id}/messages/#{@message.id}"

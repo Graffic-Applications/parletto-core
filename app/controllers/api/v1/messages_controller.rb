@@ -171,13 +171,15 @@ module Api
         end
       end
 
-      # The × on a message's link preview. Only its author removes it, as in
-      # Slack; the message isn't marked edited.
+      # The × on a message's link preview. Its author removes it, as in
+      # Slack, a bot from its own messages too, and an organization owner
+      # from anyone's; the message isn't marked edited.
       def destroy_link_preview
         message = @channel.messages.find(params[:id])
 
         return not_found if message.deleted?
-        unless message.user_id == current_user.id && !message.app_message?
+        own_message = message.user_id == current_user.id && !message.app_message?
+        unless own_message || (!current_bot && current_user.owner_of?(@channel.organization))
           return render json: { errors: [ "You can only remove the link preview from your own messages." ] }, status: :forbidden
         end
         return render json: { errors: [ "This message has no link preview." ] }, status: :not_found unless message.remove_link_preview!

@@ -56,6 +56,18 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
     assert_equal "", evaluate_script("document.body.style.overflow")
   end
 
+  # Settings → Appearance → Quick reactions → My own (PCORE-866): the
+  # chosen emoji lead the sheet's row, recent and the fixed three after
+  test "the quick reactions the user chose come first on the sheet" do
+    @user.update!(quick_reactions: %w[👀 🎉], recent_emoji: %w[🚀])
+    open_channel_on_phone
+
+    open_sheet(text_of(@theirs))
+    labels = find(SHEET).all("button[aria-label^='React with ']", count: 6).map { |button| button["aria-label"] }
+    assert_equal [ "React with 👀", "React with 🎉", "React with 🚀", "React with 👍", "React with ❤️", "React with 😂" ], labels
+    save_screenshot_if_requested("long-press-sheet-quick-reactions")
+  end
+
   # The sheet covers the pressed message, so, as in Slack, its header
   # says which one it is: the author and the first line, on one line
   # (PCORE-747)
