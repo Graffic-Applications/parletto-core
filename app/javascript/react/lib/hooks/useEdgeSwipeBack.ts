@@ -54,11 +54,13 @@ const motionReduced = () =>
  * any earlier and it snaps back. A move that starts mostly vertical is left
  * to the browser, and nothing moves when there is nowhere to go back to.
  *
- * Touch events on the document, as in usePullToRefresh: the swipe may
- * start over anything (a message, a dialog in a portal), and a touchmove
- * that is not passive holds back the scroll and the browser's own
- * overscroll back while it swipes. The offset goes in the CSS translate
- * property, so it adds to the slide-in's and a dialog's own transform.
+ * Touch events on the document: the swipe may start over anything (a
+ * message, a dialog in a portal). They are passive, as a listener that
+ * isn't would hold every touch on the page for the main thread; the
+ * browser locks a sideways drag to its axis, so nothing scrolls under the
+ * swipe, and overscroll-behavior-x keeps the browser's own swipe back out
+ * of it. The offset goes in the CSS translate property, so it adds to the
+ * slide-in's and a dialog's own transform.
  */
 export const useEdgeSwipeBack = ({
   enabled,
@@ -72,6 +74,9 @@ export const useEdgeSwipeBack = ({
   useEffect(() => {
     if (!enabled) return;
     installed += 1;
+    const root = document.documentElement;
+    const overscroll = root.style.overscrollBehaviorX;
+    root.style.overscrollBehaviorX = "none";
 
     let start: { x: number; y: number } | null = null;
     let target: HTMLElement | null = null;
@@ -127,7 +132,6 @@ export const useEdgeSwipeBack = ({
         ticked = false;
       }
 
-      if (event.cancelable) event.preventDefault();
       offset = Math.max(0, Math.min(EDGE_BACK_MAX_PX, dx));
       place(target, offset, false);
       // Once per swipe, not again when the finger comes back over it
@@ -140,12 +144,14 @@ export const useEdgeSwipeBack = ({
     const onTouchEnd = () => finish(true);
     const onTouchCancel = () => finish(false);
 
-    document.addEventListener("touchstart", onTouchStart, { passive: true, capture: true });
-    document.addEventListener("touchmove", onTouchMove, { passive: false, capture: true });
-    document.addEventListener("touchend", onTouchEnd, { capture: true });
-    document.addEventListener("touchcancel", onTouchCancel, { capture: true });
+    const listening = { passive: true, capture: true };
+    document.addEventListener("touchstart", onTouchStart, listening);
+    document.addEventListener("touchmove", onTouchMove, listening);
+    document.addEventListener("touchend", onTouchEnd, listening);
+    document.addEventListener("touchcancel", onTouchCancel, listening);
     return () => {
       installed -= 1;
+      root.style.overscrollBehaviorX = overscroll;
       if (target) place(target, 0, false);
       document.removeEventListener("touchstart", onTouchStart, { capture: true });
       document.removeEventListener("touchmove", onTouchMove, { capture: true });

@@ -75,9 +75,8 @@ describe("useEdgeSwipeBack", () => {
   const swipe = (dx: number, { from = 8, dy = 0, end = true } = {}) => {
     touch("touchstart", [{ x: from }]);
     touch("touchmove", [{ x: from + 12, y: 300 + dy / 4 }]);
-    const last = touch("touchmove", [{ x: from + dx, y: 300 + dy }]);
+    touch("touchmove", [{ x: from + dx, y: 300 + dy }]);
     if (end) touch("touchend");
-    return last;
   };
 
   beforeEach(() => {
@@ -97,9 +96,9 @@ describe("useEdgeSwipeBack", () => {
 
   it("follows the finger, capped, and goes back past the threshold", () => {
     render();
-    const move = swipe(EDGE_BACK_MAX_PX + 60, { end: false });
+    swipe(EDGE_BACK_MAX_PX + 60, { end: false });
 
-    expect(move.defaultPrevented).toBe(true);
+    expect(document.documentElement.style.overscrollBehaviorX).toBe("none");
     expect(content().style.translate).toBe(`${EDGE_BACK_MAX_PX}px 0`);
     expect(onBack).not.toHaveBeenCalled();
 
@@ -143,18 +142,16 @@ describe("useEdgeSwipeBack", () => {
 
   it("leaves a touch that starts further in to what is under it", () => {
     render();
-    const move = swipe(EDGE_BACK_THRESHOLD_PX + 10, { from: 120 });
+    swipe(EDGE_BACK_THRESHOLD_PX + 10, { from: 120 });
 
-    expect(move.defaultPrevented).toBe(false);
     expect(onBack).not.toHaveBeenCalled();
     expect(content().style.translate).toBe("");
   });
 
   it("leaves a mostly vertical move to the scroll", () => {
     render();
-    const move = swipe(EDGE_BACK_THRESHOLD_PX + 10, { dy: 200 });
+    swipe(EDGE_BACK_THRESHOLD_PX + 10, { dy: 200 });
 
-    expect(move.defaultPrevented).toBe(false);
     expect(onBack).not.toHaveBeenCalled();
     expect(content().style.translate).toBe("");
   });
@@ -162,9 +159,8 @@ describe("useEdgeSwipeBack", () => {
   it("does nothing with nowhere to go back to", () => {
     backable = false;
     render();
-    const move = swipe(EDGE_BACK_THRESHOLD_PX + 10);
+    swipe(EDGE_BACK_THRESHOLD_PX + 10);
 
-    expect(move.defaultPrevented).toBe(false);
     expect(onBack).not.toHaveBeenCalled();
     expect(content().style.translate).toBe("");
   });
@@ -175,6 +171,7 @@ describe("useEdgeSwipeBack", () => {
 
     expect(onBack).not.toHaveBeenCalled();
     expect(startsAtBackEdge(EDGE_BACK_ZONE_PX - 4)).toBe(false);
+    expect(document.documentElement.style.overscrollBehaviorX).toBe("");
   });
 
   it("claims the edge from swipe to reply while on", () => {
