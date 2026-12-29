@@ -183,14 +183,18 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     list.find("[data-date-divider] button", text: label, exact_text: true)
   end
 
-  # Waits until a scrolling list isn't loading an older page and its scroll
-  # position and height are the same three frames in a row
+  # Waits until a message list isn't loading an older page, nor about to
+  # (its top sentinel is within MessageList's 80px of view, which a busy
+  # browser can take several frames to act on), and its scroll position and
+  # height are the same three frames in a row
   def wait_until_list_still(list)
     evaluate_async_script(<<~JS, list)
       const [list, done] = arguments;
       let last = "", still = 0;
       const tick = () => {
-        const loading = /Loading older messages/.test(list.textContent);
+        const sentinel = list.querySelector("[data-testid='older-messages-sentinel']");
+        const loading = /Loading older messages/.test(list.textContent) || (sentinel &&
+          sentinel.getBoundingClientRect().bottom >= list.getBoundingClientRect().top - 80);
         const state = [list.scrollTop, list.scrollHeight].join();
         still = !loading && state === last ? still + 1 : 0;
         last = state;
