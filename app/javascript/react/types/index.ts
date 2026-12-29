@@ -1,6 +1,7 @@
 import type { ThemePreference } from "../lib/utils/theme";
 import type { TimeFormatPreference } from "../lib/utils/timeFormat";
 import type { SkinTone } from "../lib/utils/skinTone";
+import type { MessageDisplay } from "../lib/utils/messageDisplay";
 import type { NotificationScheduleHours } from "../lib/utils/notificationSchedule";
 
 // =============================================================================
@@ -64,6 +65,8 @@ export interface User {
   skin_tone?: SkinTone;
   // A desktop/web tab plays a sound for a message that notifies; on unless false
   notification_sound?: boolean;
+  // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
+  message_display?: MessageDisplay;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages

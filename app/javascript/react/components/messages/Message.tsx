@@ -84,17 +84,20 @@ export const longPressOpensSheet = (e: TouchEvent | MouseEvent): boolean => {
   return !hasTextSelection();
 };
 
-const SystemMessageLine: React.FC<{ message: MessageType; time: string }> = ({
-  message,
-  time,
-}) => {
+const SystemMessageLine: React.FC<{
+  message: MessageType;
+  time: string;
+  compact: boolean;
+}> = ({ message, time, compact }) => {
   const text = useMemo(() => systemMessageText(message.content), [message.content]);
   return (
     // Lined up with the text of the messages around it (p-4, a 36px avatar
-    // and a 12px gap)
+    // and a 12px gap); Compact has no avatars, so at the left
     <article
       aria-label={`${text}, ${time}`}
-      className="pl-16 pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 min-w-0 break-words [overflow-wrap:anywhere]"
+      className={`${
+        compact ? "pl-4" : "pl-16"
+      } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 min-w-0 break-words [overflow-wrap:anywhere]`}
       data-message-id={message.id}
       {...{ [SYSTEM_MESSAGE_MARKER]: message.kind }}
     >
@@ -300,6 +303,9 @@ export const Message: React.FC<MessageProps> = ({
   // one above it may still be collapsed
   const continuation =
     isContinuation && !blockedUsers?.isBlocked(message.user_id);
+  // Settings → Appearance → Message display: no avatars, the name and time
+  // inline before the text, and tighter rows, as Slack's Compact
+  const compact = contextUser?.message_display === "compact";
 
   // Set up image click handlers
   useEffect(() => {
@@ -348,7 +354,9 @@ export const Message: React.FC<MessageProps> = ({
   // or thread, so a run of joins stacks up compactly
   if (isSystemMessage(message)) {
     if (message.deleted) return null;
-    return <SystemMessageLine message={message} time={time} />;
+    return (
+      <SystemMessageLine message={message} time={time} compact={compact} />
+    );
   }
 
   // From someone the viewer blocked: one muted line, no name, avatar,
@@ -362,7 +370,9 @@ export const Message: React.FC<MessageProps> = ({
     return (
       <article
         aria-label={`Message from a blocked user, ${time}`}
-        className="pl-16 pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2"
+        className={`${
+          compact ? "pl-4" : "pl-16"
+        } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2`}
         data-message-id={message.id}
         data-blocked-message
       >
@@ -400,6 +410,17 @@ export const Message: React.FC<MessageProps> = ({
     />
   );
 
+  // A thread reply also sent to the channel
+  const broadcastLine = message.also_in_channel &&
+    message.thread_root_id &&
+    !inThreadPanel && (
+      <ThreadBroadcastLine
+        channelId={message.channel_id}
+        messageId={message.id}
+        threadRootId={message.thread_root_id}
+      />
+    );
+
   const savedMarker = isSaved && (
     <span
       className="ml-1 inline-flex items-center text-parletto-plum"
@@ -420,8 +441,15 @@ export const Message: React.FC<MessageProps> = ({
           screen reader can step through the log one message at a time */}
       <article
         aria-label={`${authorName}, ${time}`}
-        className={`flex gap-3 px-4 ${continuation ? "pt-1" : "pt-4"} ${
-          hasContinuation ? "pb-1" : "pb-4"
+        // Compact: 2px between grouped rows instead of 8px
+        className={`flex px-4 ${
+          compact
+            ? `gap-2 ${continuation ? "pt-px" : "pt-1.5"} ${
+                hasContinuation ? "pb-px" : "pb-1.5"
+              }`
+            : `gap-3 ${continuation ? "pt-1" : "pt-4"} ${
+                hasContinuation ? "pb-1" : "pb-4"
+              }`
         } group relative hover:bg-gray-100 pointer-coarse:touch-pan-y pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default] pointer-coarse:[&_img]:[-webkit-touch-callout:default] ${
           isHighlighted ? "bg-gray-100" : pin ? "bg-yellow-50" : ""
         }`}
@@ -460,7 +488,7 @@ export const Message: React.FC<MessageProps> = ({
               {formatGutterTime(message.created_at)}
             </time>
           </div>
-        ) : (
+        ) : compact ? null : (
           <div className="shrink-0">
             {app ? (
               <div
@@ -504,104 +532,107 @@ export const Message: React.FC<MessageProps> = ({
               Pinned by {pin.pinned_by.name}
             </div>
           )}
-          {!continuation && (
-            <div className="flex items-center gap-2 mb-1">
-              {/* On a phone a long name ends in "…" and the time stays on one
-                  line, as in Slack; on a computer the name wraps */}
-              {/* The name opens their profile too, as the avatar does */}
-              {!app && message.user ? (
-                <UserPopover
-                  user={message.user}
-                  openOnClick
-                  // The popover's trigger div must shrink for the name to truncate
-                  className="inline-flex min-w-0 max-sm:*:min-w-0"
-                >
-                  <button
-                    type="button"
-                    className="text-left hover:underline max-sm:max-w-full max-sm:truncate"
-                    data-author-name
-                  >
-                    <strong className="text-gray-900 text-sm font-semibold">
-                      {authorName}
-                    </strong>
-                  </button>
-                </UserPopover>
-              ) : (
-                <strong className="text-gray-900 text-sm font-semibold max-sm:min-w-0 max-sm:truncate">
-                  {authorName}
-                </strong>
-              )}
-              {app && (
-                <span
-                  className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
-                  data-testid="app-badge"
-                >
-                  APP
-                </span>
-              )}
-              {/* Posted with a bot token */}
-              {!app && message.user?.bot && (
-                <span
-                  className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
-                  data-testid="bot-badge"
-                >
-                  BOT
-                </span>
-              )}
-              <span
-                className="text-gray-500 text-xs relative inline-flex items-center max-sm:shrink-0 max-sm:whitespace-nowrap"
-                data-message-time
+          {compact && broadcastLine}
+          {/* Compact: the header floats, so the text starts on its line */}
+          <div className={compact ? "flow-root" : undefined}>
+            {!continuation && (
+              <div
+                className={
+                  compact
+                    ? "float-left mr-2 h-6 max-w-full flex items-center gap-2"
+                    : "flex items-center gap-2 mb-1"
+                }
               >
-                {time}
-                {message.edited && (
-                  <span className="ml-1 text-gray-400" title="Edited">
-                    (edited)
+                {/* On a phone a long name ends in "…" and the time stays on one
+                    line, as in Slack; on a computer the name wraps */}
+                {/* The name opens their profile too, as the avatar does */}
+                {!app && message.user ? (
+                  <UserPopover
+                    user={message.user}
+                    openOnClick
+                    // The popover's trigger div must shrink for the name to truncate
+                    className="inline-flex min-w-0 max-sm:*:min-w-0"
+                  >
+                    <button
+                      type="button"
+                      className="text-left hover:underline max-sm:max-w-full max-sm:truncate"
+                      data-author-name
+                    >
+                      <strong className="text-gray-900 text-sm font-semibold">
+                        {authorName}
+                      </strong>
+                    </button>
+                  </UserPopover>
+                ) : (
+                  <strong className="text-gray-900 text-sm font-semibold max-sm:min-w-0 max-sm:truncate">
+                    {authorName}
+                  </strong>
+                )}
+                {app && (
+                  <span
+                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                    data-testid="app-badge"
+                  >
+                    APP
                   </span>
                 )}
-                {/* Only the user who saved it sees this */}
-                {savedMarker}
-                {contextMenu}
-              </span>
-            </div>
-          )}
-          {/* A thread reply also sent to the channel */}
-          {message.also_in_channel && message.thread_root_id && !inThreadPanel && (
-            <ThreadBroadcastLine
-              channelId={message.channel_id}
-              messageId={message.id}
-              threadRootId={message.thread_root_id}
-            />
-          )}
-          <div className="message-prose min-w-0 break-words [overflow-wrap:anywhere]">
-            {message.deleted ? (
-              // Show deleted chip for everyone, but make it clickable for owners
-              isOrganizationOwner ? (
-                <button
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setShowDeletedDialog(true);
-                  }}
-                  className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded hover:bg-gray-200 cursor-pointer transition-colors"
+                {/* Posted with a bot token */}
+                {!app && message.user?.bot && (
+                  <span
+                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                    data-testid="bot-badge"
+                  >
+                    BOT
+                  </span>
+                )}
+                <span
+                  className="text-gray-500 text-xs relative inline-flex items-center max-sm:shrink-0 max-sm:whitespace-nowrap"
+                  data-message-time
                 >
-                  This message was deleted
-                </button>
-              ) : (
-                <div className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded">
-                  This message was deleted
-                </div>
-              )
-            ) : message.poll ? (
-              // The message text only repeats the question; the card shows it
-              <PollCard poll={message.poll} channelId={message.channel_id} />
-            ) : (
-              <div
-                ref={messageContentRef}
-                className="prose prose-sm max-w-none"
-                dangerouslySetInnerHTML={{ __html: contentHtml }}
-              />
+                  {time}
+                  {message.edited && (
+                    <span className="ml-1 text-gray-400" title="Edited">
+                      (edited)
+                    </span>
+                  )}
+                  {/* Only the user who saved it sees this */}
+                  {savedMarker}
+                  {contextMenu}
+                </span>
+              </div>
             )}
-            {audioPlayers}
+            {!compact && broadcastLine}
+            <div className="message-prose min-w-0 break-words [overflow-wrap:anywhere]">
+              {message.deleted ? (
+                // Show deleted chip for everyone, but make it clickable for owners
+                isOrganizationOwner ? (
+                  <button
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setShowDeletedDialog(true);
+                    }}
+                    className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded hover:bg-gray-200 cursor-pointer transition-colors"
+                  >
+                    This message was deleted
+                  </button>
+                ) : (
+                  <div className="inline-flex items-center px-3 py-1.5 bg-gray-100 text-gray-500 text-sm italic rounded">
+                    This message was deleted
+                  </div>
+                )
+              ) : message.poll ? (
+                // The message text only repeats the question; the card shows it
+                <PollCard poll={message.poll} channelId={message.channel_id} />
+              ) : (
+                <div
+                  ref={messageContentRef}
+                  className="prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: contentHtml }}
+                />
+              )}
+              {audioPlayers}
+            </div>
           </div>
           {continuation && (message.edited || isSaved) && (
             <div className="text-xs">
@@ -645,11 +676,15 @@ export const Message: React.FC<MessageProps> = ({
               channelId={message.channel_id}
             />
           )}
-          {/* Empty, it would only space out a group */}
-          {(!hasContinuation ||
+          {/* Empty, it would only space out a group (and in Compact, any row) */}
+          {((!hasContinuation && !compact) ||
             (hasThread && !inThreadPanel) ||
             !!message.reactions?.length) && (
-            <div className="mt-2 flex items-center gap-2 flex-wrap">
+            <div
+              className={`${
+                compact ? "mt-1" : "mt-2"
+              } flex items-center gap-2 flex-wrap`}
+            >
               {hasThread && !inThreadPanel && (
                 <button
                   data-thread-replies
