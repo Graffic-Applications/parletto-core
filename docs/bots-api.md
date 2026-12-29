@@ -8,7 +8,7 @@ The rule is: in a channel, a bot can do what a member of that channel can do, as
 
 - **Read and follow** its channels, messages, threads, edits and files, in one channel or through its [event feed](#polling-all-of-the-bots-channels-at-once): [Endpoints](#endpoints), [Following your channels](#following-your-channels).
 - **Post** messages and [thread replies](#reply-in-a-thread), [react](#react-to-a-message), [forward](#forward-a-message), and [edit or delete its own messages](#edit-or-delete-a-message): [Post a message](#post-a-message).
-- **Work with the channel**: [pin](#pin-a-message), [bookmark](#bookmarks), [create polls](#create-a-poll) and [vote](#vote-in-a-poll), and [set the description](#set-a-channels-description).
+- **Work with the channel**: [pin](#pin-a-message), [bookmark](#bookmarks), [create polls](#create-a-poll) and [vote](#vote-in-a-poll), [set the description](#set-a-channels-description), and write [documents](#documents) under its Docs tab and answer [comments on them](#comments-on-documents).
 - **Keep its own lists**: [schedule messages](#schedule-a-message) and send them now, [save messages](#save-a-message) and [set reminders](#set-a-reminder).
 - **Catch up**: [its mentions](#list-the-bots-mentions), [its threads](#threads-you-are-in) and how many have new replies, [all its unreads](#unreads-in-all-of-the-bots-channels), [mark everything read](#mark-everything-read), [mark a message unread](#mark-a-message-unread), and [search one channel](#search-a-channel) or [all of them](#search-all-of-the-bots-channels).
 - **Choose its channels**: [find](#find-a-channel-to-join), [join](#join-a-channel) and [leave](#leave-a-channel) public channels, and [create](#create-a-channel) public or private ones with their members.
@@ -35,6 +35,8 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/pins` | `index create destroy` | [Pin, unpin and list pins](#pin-a-message): `POST /api/v1/channels/:channel_id/pins`, `DELETE …/pins/:message_id`, `GET …/pins` |
 | `api/v1/channel_bookmarks` | `index create update destroy` | [Bookmarks](#bookmarks): `GET` and `POST /api/v1/channels/:channel_id/bookmarks`, `PATCH` and `DELETE …/bookmarks/:id` |
 | `api/v1/channel_canvases` | `show update revisions revision` | [Canvas](#canvas) (legacy: the channel's first document): `GET` and `PUT /api/v1/channels/:channel_id/canvas`, `GET …/canvas/revisions`, `GET …/canvas/revisions/:revision_id` |
+| `api/v1/channel_documents` | `index show create update destroy revisions revision` | [Documents](#documents) under the Docs tab: `GET` and `POST /api/v1/channels/:channel_id/documents`, `GET`, `PUT` and `DELETE …/documents/:id`, `GET …/documents/:id/revisions`, `GET …/documents/:id/revisions/:revision_id` |
+| `api/v1/document_comments` | `index create replies update` | [Comments on documents](#comments-on-documents): `GET` and `POST /api/v1/channels/:channel_id/documents/:document_id/comments`, reply: `POST …/comments/:thread_id/replies`, resolve and reopen: `PATCH …/comments/:thread_id` (deleting a comment is for people only) |
 | `api/v1/message_forwards` | `create` | [Forward](#forward-a-message): `POST /api/v1/messages/:message_id/forward` |
 | `api/v1/polls` | `create vote` | [Create a poll](#create-a-poll): `POST /api/v1/channels/:channel_id/polls`; [vote](#vote-in-a-poll): `POST …/polls/:poll_id/vote` |
 | `api/v1/custom_emojis` | `index` | [List custom emoji](#custom-emoji): `GET /api/v1/custom_emojis` |
@@ -55,7 +57,7 @@ One row per key of `Api::V1::BaseController::BOT_ACTIONS`, with its actions as t
 | `api/v1/content_reports` | `create` | [Report a message or a person](#block-or-report-someone): `POST /api/v1/reports` |
 | `api/v1/not_found` | `show` | Not a member action: any unknown `/api/v1` path is a JSON `404`, not a `403` (see [Errors](#errors)) |
 
-These `POST`s take an [`Idempotency-Key`](#retries): posting, replying, reacting, forwarding, pinning, creating a poll and voting, scheduling a message, saving one, setting a reminder, creating a sidebar section and adding a keyword. Anything not in the table is a `403` for a bot (see [What a bot can't do](#what-a-bot-cant-do)).
+These `POST`s take an [`Idempotency-Key`](#retries): posting, replying, reacting, forwarding, pinning, creating a poll and voting, scheduling a message, saving one, setting a reminder, creating a sidebar section, adding a keyword, creating a document, and commenting on one or replying to a comment. Anything not in the table is a `403` for a bot (see [What a bot can't do](#what-a-bot-cant-do)).
 
 ## Create a bot
 
@@ -158,6 +160,7 @@ A bot that runs for days keeps one cursor per kind of change and sends them all 
 | `edits_after` | `edits_cursor` | never: always take the new one |
 | `deletions_after` | `deletions_cursor` | never: always take the new one |
 | `reactions_after` | `reactions_cursor` | never: always take the new one |
+| `document_comments_after` | `document_comments_cursor` | never: always take the new one |
 | thread `after_id`, per thread root | the thread read's `newest_id` | `null` (no new replies): keep the old one |
 
 Start with only `after_id` (the newest `id` of a plain channel read). That first answer gives the other three event-feed cursors; from then on send all four: `GET /api/v1/bot/events?after_id=43&edits_after=…&deletions_after=…&reactions_after=118`. URL-encode the two string cursors. Save the cursors after handling the page: if the bot stops in between, it handles the page again, so make each step safe to repeat (an `Idempotency-Key` on posts, `"action": "add"` on reactions).
@@ -169,6 +172,7 @@ A page lists new messages, then edits, deletions and reactions. Each event's `ev
 - `"deleted"`: stop acting on that `id`, and forget its thread cursor. An id the bot never handled is safe to skip.
 - `"reaction"`: someone `"added"` or `"removed"` an `emoji` on the bot's message `message_id`, for example ✅ to approve it.
 - `"button_click"` (with [`clicks_after`](#clicks)): someone clicked the button `button_id` under the bot's message `message_id`.
+- `"document.comment.created"` and `"document.comment.replied"` (with [`document_comments_after`](#document-comments)): someone commented on a passage of a document in one of the bot's channels, or replied in a comment thread. [Reply in the thread](#comments-on-documents) with its `thread_id`.
 
 The feed doesn't replay what came before the bot heard a thread. When the bot joins a thread (an @mention in it), [read it](#following-a-thread) with `?after_id=` its thread cursor for that root (`0` the first time) and `limit=100`, and keep `newest_id` as the new thread cursor. Later, compare a top-level message's `last_reply_id`, on an `"edited"` event or any read, with that cursor: equal means the bot has read every reply, so it skips the thread read. Different means read again from the cursor.
 
@@ -412,7 +416,7 @@ A bot in several channels, or one that needs to hear replies in threads, should 
 
 Paging works as for `after_id` above: keep `newest_id` and pass it as the next `after_id`, ask again at once while `has_more` is `true`, and keep your old cursor when `events` is empty and `newest_id` is `null`. A deleted message's id works as a cursor too. Message ids grow across all channels, so to start, take the newest `id` from a plain read of any of the bot's channels. Messages after it in its other channels then come in the first poll. `after_id=0` starts from the oldest message instead. Without `after_id` the answer is a `400`. Only bots can use this endpoint: with a browser session it is a `403` with `{"success":false,"errors":["Only bots can use this endpoint"]}`. Each poll counts as one read.
 
-To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, with `reminders_after` the [reminders](#reminders) list, with `commands_after` the [commands](#commands) list, and with `clicks_after` the [clicks](#clicks) list.
+To catch up faster after downtime, add `limit` (`&limit=100`): it works as on channel reads, up to 100 events a page, and a missing, non-numeric, `0` or negative value gives 20. `has_more` and `newest_id` follow the page. With `edits_after` it sizes the [edits](#edits) list too, with `deletions_after` the [deletions](#deletions) list, with `reactions_after` the [reactions](#reactions) list, with `reminders_after` the [reminders](#reminders) list, with `commands_after` the [commands](#commands) list, with `clicks_after` the [clicks](#clicks) list, and with `document_comments_after` the [document comments](#document-comments) list.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -437,7 +441,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ##### Long polling
 
-Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after` and `clicks_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
+Add `wait` (`&wait=25`) and the feed answers as soon as there is something to answer with, instead of the bot asking every few seconds. With nothing new on any cursor the poll sent (`after_id` and whichever of `edits_after`, `deletions_after`, `reactions_after`, `reminders_after`, `commands_after`, `clicks_after` and `document_comments_after` it has), the request is held for up to `wait` seconds. Something that arrives in that time comes back within about half a second, in the same answer as an ordinary poll. If nothing arrives, the answer is the usual empty page, with fresh cursors, after `wait` seconds. Something already waiting comes back at once.
 
 - `wait` is whole seconds, up to `25`. A bigger value counts as `25`, and `0`, a missing value or anything that isn't a whole number means no wait, as before.
 - Use `wait=25` and ask again as soon as each answer is handled, with no delay of your own. An idle bot then makes about 2 requests a minute instead of 12 or more, and still hears a message within a second. Each request is still one read (see [Rate limits](#rate-limits)).
@@ -572,6 +576,41 @@ With `clicks_after`, the answer lists, after the other events, up to 20 (or `lim
 - A click doesn't move `after_id`: `newest_id` is `null` when a page has only clicks, and `has_more` is `true` while any kind of event remains.
 - The first `clicks_cursor`, from a poll without `clicks_after`, starts at the newest click so far, so older ones never come back. `clicks_after=0` lists every current choice. Without `clicks_after` there are no click events.
 - `clicks_after` that isn't a whole number is a `400` `["clicks_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one; a message's current choices are its `button_choices` in [the message](#read-one-message).
+
+##### Document comments
+
+When someone comments on a passage of a [document](#documents) in one of the bot's channels, or replies in a comment thread, the feed tells it. Every answer has `document_comments_cursor`, a number like `reactions_cursor`. Pass it back as `document_comments_after` with the next poll, next to `after_id` (and the other cursors the bot uses), and keep the new `document_comments_cursor` from each answer, empty page or not:
+
+```bash
+curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  "$PARLETTO_URL/api/v1/bot/events?after_id=$NEWEST_ID&document_comments_after=$COMMENTS_CURSOR"
+```
+
+With `document_comments_after`, the answer lists, after the other events, up to 20 (or `limit`) comments since that cursor, oldest first:
+
+```json
+{
+  "event": "document.comment.created",
+  "document_id": 7,
+  "document_title": "Release plan",
+  "channel_id": 1,
+  "thread_id": 12,
+  "comment_id": 31,
+  "quoted_text": "We ship the beta in May.",
+  "text": "Is May realistic, @Docs bot?",
+  "author": { "id": 3, "name": "Ada" },
+  "url": "https://chat.example.com/organizations/1/channels/1?tab=docs&doc=7&comment=12#comment-12",
+  "created_at": "2026-12-29T10:12:03.204518Z"
+}
+```
+
+- `"document.comment.created"` is the comment that opened a thread on `quoted_text`, the passage the person selected; `"document.comment.replied"` is a later comment in the thread `thread_id`, by anyone but the bot. `text` is the comment, plain text, where `@Full Name` mentions a channel member.
+- `url` opens the document on that thread in the web app. `author` is `null` for a comment whose author has since been deleted.
+- The bot's own comments are never listed. Comments on documents of every channel the bot is in now are, whoever wrote the document, and whether or not the thread is resolved.
+- Resolving, reopening and deleting comments aren't events. [Read the threads](#comments-on-documents) for their state.
+- A comment doesn't move `after_id`: `newest_id` is `null` when a page has only comments, and `has_more` is `true` while any kind of event remains.
+- The first `document_comments_cursor`, from a poll without `document_comments_after`, starts at the newest comment so far, so older ones never come back. `document_comments_after=0` lists every comment. Without `document_comments_after` there are no comment events.
+- `document_comments_after` that isn't a whole number is a `400` `["document_comments_after is invalid"]`. If the bot loses the cursor, poll once without it for a fresh one.
 
 ### Read one message
 
@@ -917,7 +956,7 @@ curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/
 ```
 
 - The same request again with the same key within 24 hours posts nothing. It gets the first response back, with the same status and body, plus the header `Idempotent-Replayed: true`, and doesn't count against the [rate limit](#rate-limits).
-- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [forwards](#forward-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message), [saves](#save-a-message), [reminders](#set-a-reminder), [new sidebar sections](#file-a-channel-under-a-section) and [keywords](#watch-for-keywords). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
+- It works for posts, [thread replies](#reply-in-a-thread), [reactions](#react-to-a-message), [forwards](#forward-a-message), [pins](#pin-a-message), [polls](#create-a-poll), [votes](#vote-in-a-poll), [scheduled messages](#schedule-a-message), [saves](#save-a-message), [reminders](#set-a-reminder), [new sidebar sections](#file-a-channel-under-a-section), [keywords](#watch-for-keywords), [new documents](#documents), and [comments and replies on documents](#comments-on-documents). Retrying a reaction with neither a key nor `"action": "add"` would remove it again, because without `action` reactions toggle.
 - Keys belong to the bot: another bot's same key is a separate request.
 - The same key with a different path or body is a `422` `{"success":false,"errors":["Idempotency-Key reused with a different request"]}`. Use a new key for each new message.
 - A retry that arrives while the first request is still running is a `409`. Retry again a moment later to get the first response.
@@ -1230,9 +1269,7 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
 
 ### Canvas
 
-> **Legacy.** A channel now has several documents under its Docs tab, and these `canvas` routes work on the channel's first one (by creation; an upgraded canvas became a document titled "Canvas"). They keep working as described here. A bot API for all of a channel's documents is coming: see Documents in PCORE-851.
->
-> Comments on a document's text (`/api/v1/channels/:channel_id/documents/:document_id/comments` and its replies, resolve and delete routes) exist for people, but are not open to bots yet: a bot token gets a `403` until the bot step (PCORE-851). The Canvas `body` never carries the comment highlights.
+> **Legacy.** A channel now has several documents under its Docs tab, and these `canvas` routes work on the channel's first one (by creation; an upgraded canvas became a document titled "Canvas"). They keep working as described here. New bots should use [Documents](#documents), which work on all of them. The Canvas `body` never carries the comment highlights.
 
 The Canvas is the channel's first document under its Docs tab. A bot can read it and its edit history, and save it, in a channel or DM it is in, as any member can. Members with the document open see the new version right away. Use it to keep a plan, a runbook or a report in one place and post a one-line message pointing at it.
 
@@ -1268,6 +1305,132 @@ curl -X PUT -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/j
 - A channel the bot isn't in, public or not, and another organization's channel are a `404`.
 - `GET …/canvas/revisions` lists the history newest first, 20 at a time, as `{ "success": true, "revisions": [ { "id", "version", "created_at", "editor": { "id", "name" } } ], "has_more": false }`; pass `?before=<version>` for the next page. `GET …/canvas/revisions/:revision_id` reads one, with its `body`.
 - Reading is a read and saving a [write](#rate-limits).
+
+### Documents
+
+A channel's Docs tab holds as many documents as its members make, each a title and a shared rich-text body, like Slack's canvases in a channel. A bot lists, makes, reads, saves and deletes them in a channel or DM it is in, as any member can, and reads their edit history. Members with a document open see each save right away. Use one for a plan, a runbook or a report, and post a one-line message pointing at it.
+
+`GET /api/v1/channels/:channel_id/documents` lists them, oldest first, without their bodies:
+
+```json
+{
+  "success": true,
+  "documents": [
+    {
+      "id": 7,
+      "channel_id": 1,
+      "title": "Release plan",
+      "version": 1,
+      "created_by": { "id": 5, "name": "Docs bot" },
+      "last_edited_by": { "id": 5, "name": "Docs bot" },
+      "created_at": "2026-12-29T10:00:00Z",
+      "updated_at": "2026-12-29T10:00:00Z",
+      "can_delete": true
+    }
+  ]
+}
+```
+
+`POST /api/v1/channels/:channel_id/documents` with a `title` (up to 120 characters; "Untitled" without one) and a body makes one at `version` `1`, and answers `201` with the document, `body` included. Send the body as Trix (Action Text) HTML in `body`, like a message's `content`, or as Markdown in `body_markdown`:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: release-plan-v2" \
+  -d '{"title": "Release plan", "body_markdown": "# Release plan\n\nWe ship the **beta** in May.\n\n- QA\n- Docs"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/documents"
+```
+
+```json
+{
+  "success": true,
+  "document": {
+    "id": 7,
+    "channel_id": 1,
+    "title": "Release plan",
+    "version": 1,
+    "body": "<div class=\"trix-content\">\n  <h1>Release plan</h1>\n<div>We ship the <strong>beta</strong> in May.</div>\n<ul>\n<li>QA</li>\n<li>Docs</li>\n</ul>\n</div>\n",
+    …
+  }
+}
+```
+
+`body_markdown` covers what the document editor can show: `#` headings at any level become its one heading size, `-`, `*` or `+` bullet lists and `1.` numbered lists (one level), `>` quotes, fenced ` ``` ` code blocks, `**bold**`, `*italic*`, `~~strike~~`, `` `code` `` and `[links](https://…)` (`http`, `https` and `mailto` only). Every other line is a paragraph. Anything that looks like HTML is shown as text. Sending both `body` and `body_markdown` is a `422`.
+
+`GET …/documents/:id` reads one with its `body`. The body never carries the comment highlights.
+
+`PUT …/documents/:id` with the `version` the edit started from saves it, and answers with the document at the next version. Send a new `title`, a new whole body (`body` or `body_markdown`) or both; what you leave out stays as it is. Each save writes a revision with the bot's user as its editor:
+
+```bash
+curl -X PUT -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" \
+  -d '{"body_markdown": "# Release plan\n\nWe ship the **beta** in June.", "version": 1}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/documents/7"
+```
+
+- If someone saved since that `version`, the save changes nothing and is a `409` with `{"success":false,"errors":["Someone else saved this document since you started editing"]}`. `GET` the document again, apply your change to its body and save with its `version`. A retry of a save that went through is a `409` too, so a retry never saves twice.
+- A missing or negative `version`, a save with neither a title nor a body, a blank title or one over 120 characters, and a body over 256 KB are a `422`.
+- Comment threads follow the text they quote through a save. A thread whose text the save removed stays, shown as "Original text changed".
+- `DELETE …/documents/:id` deletes a document the bot made, with its history and comments. Someone else's is a `403` with `{"success":false,"errors":["Only whoever made this document, the channel's creator or an owner can delete it"]}`; `can_delete` says which.
+- `GET …/documents/:id/revisions` lists the history newest first, 20 at a time, as `{ "success": true, "revisions": [ { "id", "version", "created_at", "editor": { "id", "name" } } ], "has_more": false }`; pass `?before=<version>` for the next page. `GET …/documents/:id/revisions/:revision_id` reads one, with its `body`.
+- An archived channel's documents can be read but not made, saved or deleted: that is a `403` with `{"success":false,"errors":["This channel is archived, so its documents can't be changed"]}`.
+- A channel the bot isn't in, public or not, another organization's channel, and a document of another channel are a `404`.
+- `POST` takes an [`Idempotency-Key`](#retries). Reading is a read; making, saving and deleting are [writes](#rate-limits).
+
+### Comments on documents
+
+People comment on a passage of a document as in Google Docs: they select text, comment, and others reply in the thread, then resolve it. A bot in the channel reads the threads, comments, replies and resolves, as any member can; it hears of each new comment in its [event feed](#document-comments) or through an [outgoing webhook](#document-comments-to-outgoing-webhooks). The routes are under `/api/v1/channels/:channel_id/documents/:document_id/comments`.
+
+`GET …/comments` lists the open threads, newest first, with their comments oldest first; `?resolved=true` adds the resolved ones:
+
+```json
+{
+  "success": true,
+  "threads": [
+    {
+      "id": 12,
+      "document_id": 7,
+      "quoted_text": "We ship the beta in May.",
+      "start_offset": 13,
+      "end_offset": 37,
+      "anchored": true,
+      "resolved": false,
+      "resolved_at": null,
+      "resolved_by": null,
+      "author": { "id": 3, "name": "Ada" },
+      "created_at": "2026-12-29T10:12:03Z",
+      "comments": [
+        { "id": 31, "body": "Is May realistic, @Docs bot?", "author": { "id": 3, "name": "Ada" }, "created_at": "2026-12-29T10:12:03Z", "can_delete": false }
+      ]
+    }
+  ]
+}
+```
+
+`anchored` is `false` once the quoted text has been changed or deleted; `start_offset` and `end_offset` are where the quote sits in the document's text as a browser shows it, in UTF-16 code units.
+
+`POST …/comments/:thread_id/replies` with `{"body": "…"}` replies in a thread, and answers `201` with the whole thread:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
+  -H "Content-Type: application/json" -H "Idempotency-Key: reply-31" \
+  -d '{"body": "Yes: QA starts Monday, @Ada"}' \
+  "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/documents/7/comments/12/replies"
+```
+
+- The body is plain text, up to 4,000 characters. `@Full Name` of a channel member mentions them. The document's creator and last editor, everyone who wrote in the thread and whoever it mentions are notified (a toast, a desktop notification or a push), never the bot.
+- `POST …/comments` with `{"quoted_text", "start_offset", "end_offset", "body"}` opens a new thread on a passage. `quoted_text` must be in the document's text; take the offsets from where it sits in the text of the `body` the API gives (UTF-16 code units). A quote that isn't there is a `422`.
+- `PATCH …/comments/:thread_id` with `{"resolved": true}` resolves a thread, and `false` reopens it.
+- Deleting a comment is for people only: a bot token gets a `403`.
+- A missing or blank `body` is a `422`. An archived channel's comments can be read but not changed (`403`), and a channel the bot isn't in is a `404`.
+- `POST`s take an [`Idempotency-Key`](#retries). Reading is a read; commenting, replying and resolving are [writes](#rate-limits).
+
+#### Example: the bot writes, a person comments, the bot replies
+
+1. The bot makes the document with `POST /api/v1/channels/1/documents` and `{"title": "Release plan", "body_markdown": "…We ship the **beta** in May…"}`, and posts a message linking it.
+2. Ada selects "We ship the beta in May." on her phone and comments "Is May realistic, @Docs bot?".
+3. The bot's next poll, `GET /api/v1/bot/events?after_id=$NEWEST_ID&document_comments_after=$COMMENTS_CURSOR`, has a `"document.comment.created"` event with `document_id` `7`, `thread_id` `12`, the `quoted_text` and Ada's `text`. It keeps the new `document_comments_cursor`.
+4. The bot replies with `POST /api/v1/channels/1/documents/7/comments/12/replies` and `{"body": "Yes: QA starts Monday, @Ada"}`, with `Idempotency-Key: reply-31` (the event's `comment_id`) so handling the event twice replies once. Ada is notified.
+5. When Ada answers in the thread, the bot gets a `"document.comment.replied"` event for the same `thread_id`; its own reply never comes back. If the plan changes, it saves the document with `PUT /api/v1/channels/1/documents/7` from the `version` it read, and resolves the thread with `PATCH …/comments/12` and `{"resolved": true}`.
 
 ### Create a poll
 
@@ -1873,6 +2036,7 @@ When the bot is revoked, it leaves its DMs and they are archived. The person sti
   - adding and deleting custom emoji, and creating, editing and deleting user groups;
   - managing bots, incoming webhooks and [outgoing webhooks](#outgoing-webhooks);
   - listing and resolving [reports](#block-or-report-someone), and deleting a reported message through one.
+  - deleting a comment on a [document](#comments-on-documents), even its own.
 
   Pages outside `/api/v1`, such as Settings and data exports, need a browser session and never take a bot token.
 - **Logging in.** A bot's user has no password anyone knows and can't sign in.
@@ -2007,6 +2171,7 @@ Only organization owners manage outgoing webhooks. Guests and members can't see 
    - The URL must be `https` on the default port, with no user name or password, and on the public internet. `localhost`, private and loopback addresses are refused when you create it. Every delivery resolves the host again and refuses it if any of its addresses is private, loopback, link-local or reserved.
    - You can pick public channels you are in. Private channels and DMs are never sent, and a channel made private later stops being sent.
    - Trigger words are comma-separated, up to 10 of up to 40 characters each. With trigger words, only messages that start with one of them (ignoring case) are sent. Without them, every message is sent.
+   - Under "Comments on documents", tick "New comments" and "Replies to comments" to also send people's [comments on these channels' documents](#document-comments-to-outgoing-webhooks). They are kept as the trigger words `document.comment.created` and `document.comment.replied`, so a webhook with only those gets only comments.
 3. The token is shown once, with Copy. Every request carries it in its `token` field. Check it on your server to tell that the request comes from Parletto.
 
 "Delete" in the webhook's row stops it at once. Deliveries already queued are dropped. The audit log records "created the outgoing webhook …" and "deleted the outgoing webhook …".
@@ -2047,6 +2212,27 @@ It is the same request as for a message, with these differences:
 | `message_id`, `thread_root_id`, `thread_ts` | Not sent: no message is posted |
 
 [Replying](#replying) and [Failures](#failures) work as for messages: a JSON `text` is posted in the channel the command was run in, and failed command deliveries count towards disabling the webhook.
+
+### Document comments to outgoing webhooks
+
+When someone comments on a passage of a document in one of the webhook's channels, or replies in a comment thread, it is sent to the webhook if its trigger words include the event's name (ignoring case): `document.comment.created` for a comment that opens a thread, `document.comment.replied` for a reply. Tick them under "Comments on documents" when you create the webhook, or send them in `trigger_words` through the [API](#api-for-owners). Comments by bots and apps are never sent, and nor are comments in a channel made private. The bot itself hears the same comments in its [event feed](#document-comments).
+
+The request is the same `POST` with the same `Content-Type`, `User-Agent` and `token`. Its fields are the [event's](#document-comments), as form fields, with the webhook's:
+
+| Field | Value |
+|---|---|
+| `token`, `team_id`, `team_domain`, `service_id` | As for a message |
+| `channel_id`, `channel_name` | The document's channel |
+| `event`, `trigger_word` | `document.comment.created` or `document.comment.replied` |
+| `document_id`, `document_title` | The document |
+| `thread_id`, `comment_id` | The comment thread and the new comment |
+| `quoted_text` | The passage the thread is on |
+| `text` | The comment, plain text |
+| `author[id]`, `author[name]` | Who wrote it (Rack, Express and PHP read them as `author`) |
+| `url` | The document open on the thread, like `https://chat.example.com/organizations/1/channels/1?tab=docs&doc=7&comment=12#comment-12` |
+| `created_at` | When it was written, ISO 8601 with microseconds |
+
+A JSON `text` in the answer is not posted anywhere: reply in the thread with [the API](#comments-on-documents) and a bot token. [Failures](#failures) count as for messages.
 
 ### Replying
 
