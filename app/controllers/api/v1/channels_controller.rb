@@ -875,6 +875,8 @@ module Api
           } : nil,
           # Starred by the current user, shown in the sidebar's Starred section
           starred: (membership || own_membership(channel))&.starred_at.present? || false,
+          # Muted by the current user: dimmed and listed last in the sidebar
+          muted: (membership || own_membership(channel))&.muted? || false,
           # The current user's own sidebar section it is listed under
           sidebar_section_id: (membership || own_membership(channel))&.sidebar_section_id
         }

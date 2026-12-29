@@ -28,6 +28,9 @@ export interface SidebarNavItem {
   mentions?: boolean;
   // A bold label, for something new to look at, e.g. Threads with new replies
   unread?: boolean;
+  // A channel or DM the user muted: a dimmed name, listed after the
+  // section's other rows as in Slack (PCORE-841)
+  muted?: boolean;
   // Only on phones (hidden from md up)
   mobileOnly?: boolean;
   // Opened by a right click or a long press on the row, e.g. "Mark as read".
@@ -303,12 +306,20 @@ function SectionToggle({ section }: { section: SidebarSection }) {
   );
 }
 
+// Muted rows go last, each part keeping its order
+function mutedLast(items: SidebarNavItem[]) {
+  return [
+    ...items.filter((item) => !item.muted),
+    ...items.filter((item) => item.muted),
+  ];
+}
+
 function SectionItems({ items }: { items: SidebarNavItem[] }) {
   const location = useLocation();
 
   return (
     <ul className="space-y-1 flex-1">
-      {items.map((item) => (
+      {mutedLast(items).map((item) => (
         <SidebarRow
           key={item.to}
           item={item}
@@ -386,6 +397,7 @@ function SidebarRow({
         to={item.to}
         reloadDocument={item.reloadDocument}
         data-sidebar-row
+        data-sidebar-muted={item.muted || undefined}
         aria-current={isActive ? "page" : undefined}
         className={`flex items-center px-4 py-2 min-h-11 md:min-h-0 text-sm transition-colors ${
           isActive
@@ -399,16 +411,23 @@ function SidebarRow({
       >
         {renderIcon(item.icon, "w-5 h-5 mr-3 max-md:shrink-0")}
         {/* On a phone a long name ends in an ellipsis on one line, as in
-            Slack, leaving room for the badge; the desktop sidebar wraps it */}
+            Slack, leaving room for the badge; the desktop sidebar wraps it.
+            Muted is one step lighter than read; a muted one with a mention
+            is bold like any unread one, and keeps its badge. */}
         <span
           data-sidebar-label
           data-sidebar-unread={item.unread || undefined}
           className={`max-md:min-w-0 max-md:truncate ${
-            item.unread ? `font-bold ${isActive ? "" : "text-gray-900"}` : ""
+            item.unread
+              ? `font-bold ${isActive ? "" : "text-gray-900"}`
+              : item.muted && !isActive
+                ? "text-gray-500"
+                : ""
           }`}
         >
           {item.label}
         </span>
+        {item.muted && <span className="sr-only">, muted</span>}
         {item.afterLabel}
         {/* Nothing to count is no badge, never a pill reading 0 */}
         {item.badge !== undefined && item.badge !== 0 && item.badge !== "" && (

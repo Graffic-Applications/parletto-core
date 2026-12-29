@@ -73,6 +73,31 @@ class NotificationLevelTest < ActionDispatch::IntegrationTest
     assert_equal 1, nothing.unread_counts_for_channels[@channel.id]
   end
 
+  test "the sidebar's channel and DM lists say which the user muted (PCORE-841)" do
+    dm = Channel.find_or_create_dm([ @user.id, @everyone.id ], @organization)
+    muted = ->(path) do
+      get path, as: :json
+      assert_response :success
+      response.parsed_body["channels"].to_h { |c| [ c["id"], c["muted"] ] }
+    end
+
+    assert_equal false, muted.("/api/v1/channels")[@channel.id]
+    assert_equal false, muted.("/api/v1/channels/direct_messages")[dm.id]
+
+    membership.update!(notification_level: "muted")
+    ChannelMembership.find_by!(user: @user, channel: dm).update!(notification_level: "muted")
+
+    assert_equal true, muted.("/api/v1/channels")[@channel.id]
+    assert_equal true, muted.("/api/v1/channels/direct_messages")[dm.id]
+    # Only mentions isn't the mute
+    membership.update!(notification_level: "mentions")
+    assert_equal false, muted.("/api/v1/channels")[@channel.id]
+    # Another member's mute isn't the user's
+    assert ChannelMembership.find_by!(user: @muted, channel: @channel).muted?
+    get "/api/v1/channels/#{@channel.id}", as: :json
+    assert_equal false, response.parsed_body.dig("channel", "muted")
+  end
+
   test "rejects an unknown level and a channel the user is not in" do
     patch "/api/v1/channels/#{@channel.id}/notification_level", params: { level: "loud" }, as: :json
     assert_response :unprocessable_entity
