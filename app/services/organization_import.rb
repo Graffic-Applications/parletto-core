@@ -17,9 +17,9 @@
 # Messages keep their plain text, author, time, thread, reactions and pin.
 # Attachments are only URLs in the export, so they are counted and skipped, and
 # a message with nothing but attachments is skipped. A channel's documents
-# keep their formatted text and history, without their files (an export from
-# before documents has one canvas per channel, which becomes a "Canvas"
-# document).
+# keep their formatted text, history and comment threads, without their files
+# (an export from before documents has one canvas per channel, which becomes
+# a "Canvas" document).
 #
 # The message retention period is taken only when the organization
 # has none, so it never shortens one an owner already picked. The welcome
@@ -48,7 +48,8 @@ class OrganizationImport
 
   attr_reader :created_users, :users_reused, :owners_kept, :owners_demoted, :channels_created, :channels_reused,
               :messages, :replies, :reactions, :pins, :already_imported, :skipped, :channel_errors,
-              :emojis_created, :emojis_existing, :bookmarks, :documents, :document_revisions, :message_retention_days,
+              :emojis_created, :emojis_existing, :bookmarks, :documents, :document_revisions, :document_comment_threads,
+              :document_comments, :message_retention_days,
               :welcome_message_imported
 
   def initialize(organization:, path:, keep_owners: false)
@@ -73,6 +74,8 @@ class OrganizationImport
     @bookmarks = 0
     @documents = 0
     @document_revisions = 0
+    @document_comment_threads = 0
+    @document_comments = 0
   end
 
   def run
@@ -102,6 +105,7 @@ class OrganizationImport
     lines << "Pins: #{@pins}"
     lines << "Bookmarks: #{@bookmarks}"
     lines << "Documents: #{@documents} (#{@document_revisions} saved versions)"
+    lines << "Document comments: #{@document_comments} in #{@document_comment_threads} threads"
     lines << "Custom emoji: #{@emojis_created} created, #{@emojis_existing} already there"
     lines << "Message retention set to #{@message_retention_days} days from the export" if @message_retention_days
     lines << "Welcome message taken from the export" if @welcome_message_imported
@@ -549,14 +553,72 @@ class OrganizationImport
       end
     end
     @documents += 1
+    import_comment_threads(document, Array(exported_document["comments"]).select { |entry| entry.is_a?(Hash) })
+  end
+
+  # A document's comment threads, resolved ones too, by the new accounts.
+  # Each is anchored again in the imported text by its quote, the occurrence
+  # nearest its exported offset, and marked there as a new comment would be;
+  # one whose quote isn't in the text keeps its offsets and shows as
+  # "original text changed". A thread none of whose comments can be stored
+  # is skipped, since a thread goes with its last comment.
+  def import_comment_threads(document, exported_threads)
+    threads = exported_threads.filter_map { |entry| import_comment_thread(document, entry) }
+    return if threads.empty?
+
+    text = document.document_text
+    anchors = threads.filter_map do |thread|
+      range = thread.locate(text)
+      next unless range
+
+      thread.update_columns(start_offset: range[0], end_offset: range[1]) unless [ thread.start_offset, thread.end_offset ] == range
+      [ thread.id, thread.quoted_text, range[0] ]
+    end
+    document.wrap_comment_marks!(anchors) if anchors.any?
+  end
+
+  def import_comment_thread(document, entry)
+    created_at = time(entry["created_at"]) || document.updated_at
+    resolved_at = time(entry["resolved_at"])
+    thread = document.comment_threads.build(quoted_text: entry["quoted_text"].to_s,
+      start_offset: integer(entry["start_offset"]), end_offset: integer(entry["end_offset"]),
+      author: @users_by_export_id[entry["author_id"]], resolved_at: resolved_at,
+      resolved_by: resolved_at && @users_by_export_id[entry["resolved_by_id"]],
+      created_at: created_at, updated_at: time(entry["updated_at"]) || created_at)
+    Array(entry["comments"]).select { |comment| comment.is_a?(Hash) }.each do |exported_comment|
+      comment = thread.comments.build(author: @users_by_export_id[exported_comment["author_id"]],
+        body: exported_comment["body"].to_s, created_at: time(exported_comment["created_at"]) || created_at)
+      next if comment.valid?
+
+      thread.comments.delete(comment)
+      @skipped["document comments Parletto can't store (#{comment.errors.full_messages.to_sentence})"] += 1
+    end
+    if thread.comments.empty?
+      @skipped["document comment threads without a comment Parletto can store"] += 1
+      return
+    end
+    unless thread.save
+      @skipped["document comment threads Parletto can't store (#{thread.errors.full_messages.to_sentence})"] += 1
+      return
+    end
+
+    @document_comment_threads += 1
+    @document_comments += thread.comments.size
+    thread
   end
 
   # The exported HTML without any attachment element, since those point at
-  # records on the server it came from
+  # records on the server it came from, nor comment marks, which hold its
+  # thread ids (exports from v0.1.36 have them)
   def document_html(entry, count_files: true)
     @skipped["attachments (uploads are not in the export)"] += Array(entry["attachments"]).size if count_files
-    ActionText::Fragment.from_html(entry["body_html"].to_s)
+    html = ActionText::Fragment.from_html(entry["body_html"].to_s)
       .replace(ActionText::Attachment.tag_name) { "" }.to_html
+    html.include?("<mark") ? DocumentText.without_marks(html) : html
+  end
+
+  def integer(value)
+    Integer(value.to_s, 10, exception: false)
   end
 
   def time(value)
