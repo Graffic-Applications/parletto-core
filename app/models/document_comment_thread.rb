@@ -33,6 +33,7 @@ class DocumentCommentThread < ApplicationRecord
 
   # Who hears of a new comment in it: whoever wrote in it, by id
   def participant_ids
-    comments.where.not(author_id: nil).distinct.pluck(:author_id)
+    # Unordered: PostgreSQL refuses DISTINCT with the association's order
+    comments.unscope(:order).where.not(author_id: nil).distinct.pluck(:author_id)
   end
 end
