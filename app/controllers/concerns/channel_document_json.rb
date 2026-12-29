@@ -44,11 +44,10 @@ module ChannelDocumentJson
     user && { id: user.id, name: user.name }
   end
 
-  # Rendered like a message: Action Text's sanitizer, then files and
-  # mentions as the message list shows them
+  # Rendered like a message (ChannelDocument.render_html), without the
+  # comment marks: the document API, the old canvas API and bots get the
+  # HTML as it was written
   def render_body(rich_text)
-    return "" if rich_text&.body.blank?
-
-    ApplicationController.helpers.highlight_mentions(rich_text, organization: current_organization)
+    DocumentText.strip_marks(ChannelDocument.render_html(rich_text, current_organization))
   end
 end

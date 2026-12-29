@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_130000) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -220,6 +220,31 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
     t.index ["created_by_id"], name: "index_custom_emojis_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_custom_emojis_on_organization_id_and_name", unique: true
     t.index ["organization_id"], name: "index_custom_emojis_on_organization_id"
+  end
+
+  create_table "document_comment_threads", force: :cascade do |t|
+    t.integer "channel_document_id", null: false
+    t.integer "author_id"
+    t.text "quoted_text", null: false
+    t.integer "start_offset", null: false
+    t.integer "end_offset", null: false
+    t.datetime "resolved_at"
+    t.integer "resolved_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_document_comment_threads_on_author_id"
+    t.index ["channel_document_id"], name: "index_document_comment_threads_on_channel_document_id"
+    t.index ["resolved_by_id"], name: "index_document_comment_threads_on_resolved_by_id"
+  end
+
+  create_table "document_comments", force: :cascade do |t|
+    t.integer "document_comment_thread_id", null: false
+    t.integer "author_id"
+    t.text "body", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["author_id"], name: "index_document_comments_on_author_id"
+    t.index ["document_comment_thread_id"], name: "index_document_comments_on_document_comment_thread_id"
   end
 
   create_table "drafts", force: :cascade do |t|
@@ -718,6 +743,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_120000) do
   add_foreign_key "content_reports", "users", column: "resolved_by_id", on_delete: :nullify
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
+  add_foreign_key "document_comment_threads", "channel_documents"
+  add_foreign_key "document_comment_threads", "users", column: "author_id"
+  add_foreign_key "document_comment_threads", "users", column: "resolved_by_id"
+  add_foreign_key "document_comments", "document_comment_threads"
+  add_foreign_key "document_comments", "users", column: "author_id"
   add_foreign_key "drafts", "channels"
   add_foreign_key "drafts", "messages", column: "parent_message_id"
   add_foreign_key "drafts", "organizations"

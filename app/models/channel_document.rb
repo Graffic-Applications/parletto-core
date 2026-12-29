@@ -23,6 +23,8 @@ class ChannelDocument < ApplicationRecord
   belongs_to :created_by, class_name: "User", optional: true
   belongs_to :last_edited_by, class_name: "User", optional: true
   has_many :revisions, class_name: "ChannelDocumentRevision", dependent: :destroy
+  # Comments anchored to its text (DocumentCommentThread)
+  has_many :comment_threads, class_name: "DocumentCommentThread", dependent: :destroy
 
   has_rich_text :body
 
@@ -82,6 +84,7 @@ class ChannelDocument < ApplicationRecord
       changes = { body: body, title: title }.compact
       update!(changes) if changes.any?
       record_revision!(user)
+      relocate_comment_threads! if body
       self
     end
   end
@@ -113,6 +116,63 @@ class ChannelDocument < ApplicationRecord
     return true if created_by_id == user.id
 
     manages_channel.nil? ? self.class.channel_managed_by?(channel, user) : manages_channel
+  end
+
+  # A document's body as the API and the Docs tab show it: Action Text's
+  # sanitizer, then files and mentions as the message list shows them. The
+  # comment marks are still in it (DocumentText takes them out).
+  def self.render_html(rich_text, organization)
+    return "" if rich_text&.body.blank?
+
+    ApplicationController.helpers.highlight_mentions(rich_text, organization: organization).to_s
+  end
+
+  # Its text as people see it, where comment anchors are (DocumentText)
+  def document_text
+    DocumentText.build(stored_body_html, self.class.render_html(body, organization))
+  end
+
+  # Puts each comment thread's mark ([thread id, quoted text, offset near
+  # which it is]) around its quote in the stored body, without a new
+  # version: the marks aren't an edit. Not over a save that landed since it
+  # was read; the next read finds the quote by its text instead.
+  def wrap_comment_marks!(anchors)
+    rich_text = body
+    return if rich_text.nil? || rich_text.new_record?
+
+    stored = stored_body_html
+    html = DocumentText.wrap_marks(stored, anchors)
+    return unless html
+
+    ActionText::RichText.where(id: rich_text.id).where("body = ?", stored).update_all(body: html)
+    rich_text.reload
+  end
+
+  # After a save: each open thread's anchor is found again in the new text
+  # (by its mark, else its quote) and marked again, since the editor drops
+  # the marks. One whose text is gone keeps its offsets and shows as
+  # "original text changed".
+  def relocate_comment_threads!
+    threads = comment_threads.unresolved.to_a
+    return if threads.empty?
+
+    text = document_text
+    anchors = threads.filter_map do |thread|
+      range = thread.locate(text)
+      next unless range
+
+      thread.update_columns(start_offset: range[0], end_offset: range[1]) unless [ thread.start_offset, thread.end_offset ] == range
+      # One whose mark came through the edit keeps it
+      [ thread.id, thread.quoted_text, range[0] ] unless text.marks.key?(thread.id)
+    end
+    wrap_comment_marks!(anchors) if anchors.any?
+  end
+
+  # The body's HTML exactly as stored
+  def stored_body_html
+    return "" if body.nil? || body.new_record?
+
+    ActionText::RichText.where(id: body.id).pick(Arel.sql("body AS stored_html")).to_s
   end
 
   def body_bytesize

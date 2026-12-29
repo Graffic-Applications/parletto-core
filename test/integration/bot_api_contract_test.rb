@@ -196,6 +196,41 @@ class BotApiContractTest < ActionDispatch::IntegrationTest
     assert problems.empty?, "Bot API contract broken:\n#{problems.join("\n")}"
   end
 
+  # Routes people use that bots get later: until then a valid bot token
+  # gets a 403 in the bot error shape. Document comments are for bots in
+  # PCORE-851, when they move to BOT_ACTIONS and SCENARIOS.
+  PEOPLE_ONLY = %w[
+    api/v1/document_comments#index
+    api/v1/document_comments#create
+    api/v1/document_comments#replies
+    api/v1/document_comments#update
+    api/v1/document_comments#destroy_comment
+  ].freeze
+
+  test "people-only routes answer a bot 403 in the bot error shape" do
+    document = ChannelDocument.create_for!(channel: @channel, user: @user, title: "Plan", body: "<div>Plan</div>")
+    path_params = { channel_id: @channel.id, document_id: document.id, thread_id: 1, id: 1 }
+    problems = []
+    (PEOPLE_ONLY & bot_actions).each { |key| problems << "#{key} is in BOT_ACTIONS: move it to SCENARIOS" }
+
+    PEOPLE_ONLY.each do |key|
+      routes = routes_for(key)
+      problems << "#{key}: no route" if routes.empty?
+      routes.each do |route|
+        path = route.format(path_params)
+        verb = route.verb.downcase
+        send(verb, path, headers: { "Authorization" => "Bearer #{@bot.token}" }, params: { body: "Hi" }, as: :json)
+        label = "#{key} (#{verb.upcase} #{path})"
+        problems << "#{label}: status #{response.status}, expected 403" unless response.status == 403
+        body = (JSON.parse(response.body) rescue nil)
+        problems << "#{label}: body #{response.body.truncate(200)}" unless body.is_a?(Hash) && body["success"] == false &&
+          body["errors"].is_a?(Array) && body["errors"].any?
+      end
+    end
+
+    assert problems.empty?, problems.join("\n")
+  end
+
   private
 
   def contract_problems(label, status, key)
