@@ -110,11 +110,15 @@ class Client
   end
 end
 
+MOVED_TABLES = { "channel_canvases" => "channel_documents", "channel_canvas_revisions" => "channel_document_revisions" }.freeze
+
 check "row counts kept in every table" do
   before = manifest.fetch("counts")
   # Moved from SQLite (bin/upgrade-test sqlite-to-pg): message search's FTS5
   # table and its shadow tables are SQLite's; PostgreSQL indexes messages instead
   before = before.reject { |table, _| table.start_with?(Message::TextSearchIndex::TABLE) } if connection.adapter_name == "PostgreSQL"
+  # Canvases became documents (PCORE-849): their rows are in the new tables
+  before = before.transform_keys { |table| MOVED_TABLES.fetch(table, table) }
   missing = before.keys.reject { |table| connection.table_exists?(table) }
   expect!(missing.empty?, "tables gone: #{missing.join(", ")}")
   changes = before.filter_map do |table, count|
@@ -270,6 +274,22 @@ check "read points kept" do
 end
 
 alice = Client.new
+canvas = manifest["canvas"]
+check "the canvas is the town square's \"Canvas\" document, with its versions and text" do
+  next "not in the old release" unless canvas
+
+  document = ChannelDocument.find_by(id: canvas["id"])
+  expect!(document, "document #{canvas["id"]} is missing")
+  expect!(document.channel_id == canvas["channel_id"] && document.title == "Canvas",
+    "#{document.id} is #{document.title.inspect} in channel #{document.channel_id}")
+  expect!(document.lock_version == canvas["version"] && document.last_edited_by_id == canvas["last_edited_by_id"],
+    "#{document.id} is at version #{document.lock_version}, last edited by #{document.last_edited_by_id}")
+  expect!(document.revisions.order(:version).pluck(:id) == canvas["revision_ids"], "revisions #{document.revisions.pluck(:id)}")
+  expect!(document.body.to_plain_text.include?("step 2"), "body is #{document.body.to_s.inspect}")
+  expect!(document.revisions.order(:version).first.body.to_plain_text.include?("Upgrade runbook"), "first revision lost its text")
+  nil
+end
+
 check "member logs in over HTTP" do
   alice.log_in(manifest.dig("users", "alice", "email"))
   current = alice.json("/api/v1/users/current")
@@ -293,6 +313,18 @@ check "API lists the DM and group DM" do
   ids = alice.json("/api/v1/channels/direct_messages").fetch("channels").map { |c| c["id"] }
   wanted = manifest.fetch("channels").values_at("dm", "group_dm")
   expect!((wanted - ids).empty?, "missing DM ids #{wanted - ids} in #{ids}")
+  nil
+end
+
+check "API reads the canvas, now a document, on the documents and legacy canvas routes" do
+  next "not in the old release" unless canvas
+
+  documents = alice.json("/api/v1/channels/#{canvas["channel_id"]}/documents").fetch("documents")
+  expect!(documents.map { |d| [ d["id"], d["title"] ] } == [ [ canvas["id"], "Canvas" ] ], "documents are #{documents}")
+  legacy = alice.json("/api/v1/channels/#{canvas["channel_id"]}/canvas").fetch("canvas")
+  expect!(legacy["version"] == canvas["version"] && legacy["body"].include?("<strong>step 2</strong>"), "canvas is #{legacy}")
+  revisions = alice.json("/api/v1/channels/#{canvas["channel_id"]}/documents/#{canvas["id"]}/revisions").fetch("revisions")
+  expect!(revisions.map { |r| r["version"] } == [ 2, 1 ], "revisions are #{revisions}")
   nil
 end
 
