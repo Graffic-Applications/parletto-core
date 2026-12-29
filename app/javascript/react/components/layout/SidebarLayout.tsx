@@ -11,6 +11,12 @@ import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
 import { PullToRefresh, PULL_TO_REFRESH_QUERY } from "../ui/PullToRefresh";
 import { CANCEL_PULL_EVENT } from "../../lib/hooks/usePullToRefresh";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import { useEdgeSwipeBack } from "../../lib/hooks/useEdgeSwipeBack";
+import { inIOSShell } from "../../lib/utils/nativeShell";
+
+// Touch screens in the phone layout, where the content slides over the
+// sidebar: a swipe from the left edge goes back (PCORE-867)
+const EDGE_SWIPE_QUERY = "(max-width: 767px) and (pointer: coarse)";
 
 export interface SidebarNavItem {
   icon: React.ComponentType<{ className?: string }> | ReactNode;
@@ -127,6 +133,14 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
   // navigation (a search result, a header link, a redirect) slides it in on
   // mobile, not only a tap on a sidebar row
   const showContent = shouldShowContent();
+
+  // Not in the iOS app, whose web view swipes back from the edge itself
+  const contentRef = useRef<HTMLElement>(null);
+  const touchPhone = useMediaQuery(EDGE_SWIPE_QUERY);
+  useEdgeSwipeBack({
+    enabled: touchPhone && showContent && !inIOSShell(),
+    contentRef,
+  });
 
   // Slide forward when the content appears, back when the sidebar returns.
   // Set while rendering so the first frame of the slide already uses it.
@@ -249,6 +263,7 @@ export const SidebarLayout: React.FC<SidebarLayoutProps> = ({
         {showContent || isDesktop ? (
           <AnimatePresence mode="wait" custom={direction}>
             <motion.main
+              ref={contentRef}
               key={location.pathname}
               custom={direction}
               variants={slideVariants}
