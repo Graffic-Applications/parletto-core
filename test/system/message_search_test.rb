@@ -320,6 +320,45 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     assert linked.reload.has_link
   end
 
+  # Slack's search start screen: the searches run before, kept on the device
+  # (PCORE-845), so a phone needn't retype one
+  test "on a phone, a recent search runs again from the empty box and its results load" do
+    emulate_phone
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    find("main button[aria-label='Search']").click
+    within("[data-search-overlay]") do
+      find("button[aria-label='Clear search']").click
+      fill_in "Search (in:, from:)", with: "offsite"
+      within("[aria-label='Search results']") { assert_text "Kickoff agenda for the offsite" }
+      find_field("Search (in:, from:)").send_keys(:enter)
+      find("button[aria-label='Close search']").click
+    end
+    assert_no_selector "[data-search-overlay]"
+
+    # Later, the search opens again
+    find("main button[aria-label='Search']").click
+    within("[data-search-overlay]") do
+      find("button[aria-label='Clear search']").click
+      assert_selector "[aria-label='Search shortcuts'] button", text: "has:link"
+      within("[aria-label='Recent searches']") do
+        recent = find("button", text: "offsite")
+        assert_operator recent.evaluate_script("this.getBoundingClientRect().height"), :>=, 44
+        recent.click
+      end
+
+      assert_field "Search (in:, from:)", with: "offsite"
+      assert_no_selector "[aria-label='Recent searches']"
+      within("[aria-label='Search results']") do
+        assert_text "Kickoff agenda for the offsite"
+        assert_text "Offsite moved to Thursday"
+      end
+    end
+  ensure
+    clear_phone_emulation
+  end
+
   test "on a phone, tapping has:image narrows to messages with an image, and its chip takes it out again" do
     photo = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("png"), filename: "venue.png",
       content_type: "image/png", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.png")
