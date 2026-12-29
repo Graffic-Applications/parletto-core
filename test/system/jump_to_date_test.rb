@@ -41,7 +41,7 @@ class JumpToDateTest < ApplicationSystemTestCase
     within("#messages") { assert_text "Today line 59" }
     assert_no_text "Yesterday, first"
 
-    find("[data-date-divider] button", text: "Today").click
+    find_date_divider("Today").click
     within("[role='menu'][aria-label='Jump to date']") do
       find("[role='menuitem']", exact_text: "Yesterday").click
     end
@@ -63,7 +63,7 @@ class JumpToDateTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     within("#messages") { assert_text "Today line 59" }
 
-    divider_button = find("[data-date-divider] button", text: "Today")
+    divider_button = find_date_divider("Today")
     assert_operator rect(divider_button)["height"], :>=, 44
     divider_button.click
 
