@@ -561,6 +561,8 @@ export const ChannelDocumentPanel: React.FC<ChannelDocumentPanelProps> = ({
                 uploadUrl={`/organizations/${organizationId}/files`}
                 deleteUrl={`/organizations/${organizationId}/files/__BLOB_ID__`}
                 showSendButton={false}
+                // The setting is for messages, as Slack's
+                emoticons={false}
                 className="chat-trix-editor min-h-48"
               />
               <div className="flex gap-2 justify-end">

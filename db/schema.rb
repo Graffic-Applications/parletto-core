@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_29_163712) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_29_171742) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -709,6 +709,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_163712) do
     t.string "skin_tone"
     t.boolean "notification_sound"
     t.string "message_display"
+    t.boolean "convert_emoticons"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"
   end

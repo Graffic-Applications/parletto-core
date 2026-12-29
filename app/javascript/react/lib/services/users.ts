@@ -46,6 +46,8 @@ export interface User {
   notification_sound?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
+  // The composer turns typed emoticons into emoji; on unless false
+  convert_emoticons?: boolean;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -72,6 +74,7 @@ export const usersService = {
   skin_tone?: SkinTone;
   notification_sound?: boolean;
   message_display?: MessageDisplay;
+  convert_emoticons?: boolean;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears
