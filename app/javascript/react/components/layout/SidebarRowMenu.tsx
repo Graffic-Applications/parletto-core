@@ -39,7 +39,9 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
-  // Keep the whole menu on screen, e.g. a long press near the bottom of a phone
+  // Keep the whole menu on screen, e.g. a long press near the bottom of a
+  // phone. Its items don't wrap, so near the right edge it moves left rather
+  // than narrowing (a Threads row's "…", PCORE-871)
   useLayoutEffect(() => {
     const menu = menuRef.current;
     if (!menu) return;
@@ -106,7 +108,7 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
       aria-label={label}
       data-sidebar-row-menu
       style={style}
-      className="fixed z-50 min-w-48 py-1 bg-white border border-gray-200 rounded-lg shadow-lg"
+      className="fixed z-50 min-w-48 py-1 bg-white border border-gray-200 rounded-lg shadow-lg whitespace-nowrap"
       onContextMenu={(e) => e.preventDefault()}
     >
       {items.map((item) => {
