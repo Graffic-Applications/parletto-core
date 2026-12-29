@@ -303,13 +303,14 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.35 runs 3 migrations"
   end
 
-  test "the v0.1.36 -> main note in UPGRADING.md says it has 3 migrations" do
-    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.36 → main\n\n.*$/]
-    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.36 → main note"
+  test "the v0.1.36 -> v0.1.37 notes in UPGRADING.md and CHANGELOG.md say it has 3 migrations" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.36 → v0\.1\.37\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.36 → v0.1.37 note"
     assert_includes upgrading, "It has 3 new migrations,"
     assert_includes upgrading, "20261229150000_add_notification_sound_to_users.rb"
     assert_includes upgrading, "20261229160000_add_message_display_to_users.rb"
     assert_includes upgrading, "20261229163712_add_following_to_thread_participations.rb"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.36 runs 3 migrations"
   end
 
   private
