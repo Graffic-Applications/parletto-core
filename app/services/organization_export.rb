@@ -6,8 +6,8 @@
 #
 # Attachments are listed with an absolute download URL; the file bytes are not in
 # the export. Custom emoji images are small, so their bytes are (base64). Polls
-# are not exported yet. A channel's documents come with their history, their
-# files listed the same way.
+# are not exported yet. A channel's documents come with their history and
+# comment threads, their files listed the same way.
 class OrganizationExport
   def initialize(organization:, user:, base_url:)
     @organization = organization
@@ -133,7 +133,8 @@ class OrganizationExport
 
     bookmarks = ChannelBookmark.where(channel_id: readable_channels.select(:id)).ordered.group_by(&:channel_id)
     documents = ChannelDocument.where(channel_id: readable_channels.select(:id)).ordered
-      .includes(rich_text_body: { embeds_attachments: :blob }, revisions: { rich_text_body: { embeds_attachments: :blob } })
+      .includes(rich_text_body: { embeds_attachments: :blob }, revisions: { rich_text_body: { embeds_attachments: :blob } },
+                comment_threads: :comments)
       .group_by(&:channel_id)
 
     readable_channels.order(:id).map do |channel|
@@ -168,19 +169,34 @@ class OrganizationExport
       revisions: document.revisions.sort_by(&:version).map do |revision|
         { version: revision.version, editor_id: revision.editor_id, created_at: revision.created_at,
           **rich_text_data(revision.body) }
+      end,
+      comments: document.comment_threads.sort_by { |thread| [ thread.created_at, thread.id ] }.map { |thread| comment_thread_data(thread) } }
+  end
+
+  # A comment thread on a document's text, oldest first: the quote and where
+  # it was, as offsets into the document's displayed text in UTF-16 code
+  # units (DocumentText), and its comments, the first one opening it
+  def comment_thread_data(thread)
+    { quoted_text: thread.quoted_text, start_offset: thread.start_offset, end_offset: thread.end_offset,
+      author_id: thread.author_id, created_at: thread.created_at, updated_at: thread.updated_at,
+      resolved_at: thread.resolved_at, resolved_by_id: thread.resolved_by_id,
+      comments: thread.comments.map do |comment|
+        { author_id: comment.author_id, body: comment.body, created_at: comment.created_at }
       end }
   end
 
   # Rich text as HTML another server can read: a mention becomes its "@Name"
-  # text, and files are left out of the HTML and listed like a message's
+  # text, files are left out of the HTML and listed like a message's, and so
+  # are the comment marks, which hold this server's thread ids
   def rich_text_data(rich_text)
     return { body_html: "", attachments: [] } unless rich_text&.body
 
     fragment = rich_text.body.fragment.replace(Message::MENTION_ATTACHMENT_SELECTOR) do |node|
       ERB::Util.html_escape(Nokogiri::HTML::DocumentFragment.parse(node["content"].to_s).text)
     end
-    fragment = fragment.replace(ActionText::Attachment.tag_name) { "" }
-    { body_html: fragment.to_html, attachments: rich_text.embeds.map { |attachment| blob_data(attachment.blob) } }
+    html = fragment.replace(ActionText::Attachment.tag_name) { "" }.to_html
+    html = DocumentText.without_marks(html) if html.include?("<mark")
+    { body_html: html, attachments: rich_text.embeds.map { |attachment| blob_data(attachment.blob) } }
   end
 
   # A channel bookmark, in bar order; created_by_id is a user id, as in members

@@ -263,6 +263,29 @@ class OrganizationExportTest < ActionDispatch::IntegrationTest
     assert_not_includes export_json, "sgid"
   end
 
+  test "a document's comment threads come with their quote, anchor, resolution and comments, and its text without the marks (PCORE-861)" do
+    document = ChannelDocument.create_for!(channel: @public, user: @ana, title: "Goals", body: "<div>Ship the plan on Friday</div>")
+    open = document.comment_threads.create!(author: @ana, quoted_text: "plan", start_offset: 9, end_offset: 13)
+    open.comments.create!(author: @ana, body: "Which plan?")
+    open.comments.create!(author: @user, body: "The launch one")
+    resolved = document.comment_threads.create!(author: @user, quoted_text: "Friday", start_offset: 17, end_offset: 23,
+      resolved_at: 1.hour.ago, resolved_by: @ana)
+    resolved.comments.create!(author: @user, body: "Or Monday?")
+    document.wrap_comment_marks!([ [ open.id, "plan", 9 ], [ resolved.id, "Friday", 17 ] ])
+    assert_includes document.stored_body_html, "<mark"
+
+    exported = export[:channels].find { |channel| channel[:id] == @public.id }[:documents].sole
+
+    assert_equal "<div>Ship the plan on Friday</div>", exported[:body_html].strip
+    assert_not_includes export_json, "data-comment-id"
+    threads = exported[:comments]
+    assert_equal [ [ "plan", 9, 13, @ana.id, nil, nil ], [ "Friday", 17, 23, @user.id, @ana.id, resolved.resolved_at.to_i ] ],
+      threads.map { |t| [ *t.values_at(:quoted_text, :start_offset, :end_offset, :author_id, :resolved_by_id), t[:resolved_at]&.to_i ] }
+    assert_equal [ [ @ana.id, "Which plan?" ], [ @user.id, "The launch one" ] ], threads.first[:comments].map { |c| c.values_at(:author_id, :body) }
+    assert threads.first[:comments].all? { |c| c[:created_at] }
+    assert_equal open.created_at.to_i, threads.first[:created_at].to_i
+  end
+
   # Saved messages are private to each user
   test "leaves out saved messages" do
     SavedMessage.create!(user: @user, message: @public_message)
