@@ -36,6 +36,10 @@ function fakeEditor(initialText = "") {
     insertLineBreak: () => {},
     loadHTML: () => {},
     deleteInDirection: () => {
+      // A collapsed selection deletes the character before it
+      if (selection[0] === selection[1] && selection[0] > 0) {
+        selection = [selection[0] - 1, selection[1]];
+      }
       calls.push(`delete ${selection[0]}-${selection[1]}`);
       text = text.slice(0, selection[0]) + text.slice(selection[1]);
       selection = [selection[0], selection[0]];
@@ -530,5 +534,168 @@ describe("attachMarkdownShortcutListener inline", () => {
     });
     fake.element.dispatchEvent(undo);
     expect(undo.defaultPrevented).toBe(true);
+  });
+});
+
+describe("attachMarkdownShortcutListener emoticons (PCORE-865)", () => {
+  const typeEach = async (
+    fake: ReturnType<typeof fakeEditor>,
+    keys: string
+  ) => {
+    for (const key of keys) {
+      type(fake, key);
+      await flush();
+    }
+  };
+
+  const converting = (initialText = "") => {
+    const fake = fakeEditor(initialText);
+    attachMarkdownShortcutListener(fake.element, { convertEmoticons: true });
+    return fake;
+  };
+
+  it("turns :) and a space into 🙂 and a space, the caret after it", async () => {
+    const fake = converting();
+    await typeEach(fake, "hi :) ");
+    expect(fake.text()).toBe("hi 🙂 ");
+    expect(fake.editor.getSelectedRange()).toEqual([6, 6]);
+    expect(fake.calls[0]).toBe('undo entry Emoticon at "hi :) "');
+  });
+
+  it.each([
+    [":D ", "😃 "],
+    ["<3 ", "❤️ "],
+    ["</3 ", "💔 "],
+    [";-) ", "😉 "],
+    [">:( ", "😠 "],
+    [":'( ", "😢 "],
+  ])("turns %p into %p", async (typed, expected) => {
+    const fake = converting();
+    await typeEach(fake, typed);
+    expect(fake.text()).toBe(expected);
+  });
+
+  it("converts an emoticon and the space after it typed in one change", async () => {
+    const fake = converting("ok ");
+    type(fake, ":) there", "insertCompositionText");
+    await flush();
+    expect(fake.text()).toBe("ok 🙂 there");
+    expect(fake.editor.getSelectedRange()).toEqual([11, 11]);
+  });
+
+  it("converts before a typed line break", async () => {
+    const fake = converting();
+    await typeEach(fake, "yes :)");
+    type(fake, "\n", "insertParagraph");
+    await flush();
+    expect(fake.text()).toBe("yes 🙂\n");
+  });
+
+  it("converts on Enter before the message is sent", () => {
+    const fake = converting();
+    for (const key of "thanks :)") type(fake, key);
+    let textWhenSent: string | null = null;
+    // Stands in for useTrixShortcuts, which submits on Enter
+    fake.element.addEventListener("keydown", () => {
+      textWhenSent = fake.text();
+    });
+    fake.element.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", cancelable: true })
+    );
+    expect(textWhenSent).toBe("thanks 🙂");
+  });
+
+  it("leaves Enter alone while a suggestion list is open", () => {
+    const fake = converting();
+    for (const key of ":D") type(fake, key);
+    fake.element.setAttribute("data-autocomplete-active", "");
+    fake.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    expect(fake.text()).toBe(":D");
+  });
+
+  it.each([
+    ["in a URL", "see https://example.com "],
+    ["in http://", "http:// "],
+    ["mid-word", "a:) "],
+    ["after a bracket", "f(:) "],
+    ["in a time", "at 10:30 "],
+    ["after an open backtick", "run `:) "],
+    ["not followed by a space", ":)x"],
+  ])("leaves an emoticon %s alone", async (_case, typed) => {
+    const fake = converting();
+    await typeEach(fake, typed);
+    expect(fake.text()).toBe(typed);
+  });
+
+  it("converts again after a closed code span", async () => {
+    const fake = converting();
+    fake.codeAt.add(0);
+    await typeEach(fake, "`x` :) ");
+    expect(fake.text()).toContain("🙂 ");
+  });
+
+  it("does not convert in a code block", async () => {
+    const fake = converting();
+    fake.active.add("code");
+    await typeEach(fake, ":) ");
+    expect(fake.text()).toBe(":) ");
+  });
+
+  it("does not convert inline code", async () => {
+    const fake = converting("x ");
+    fake.codeAt.add(2);
+    fake.codeAt.add(3);
+    await typeEach(fake, ":) ");
+    expect(fake.text()).toBe("x :) ");
+  });
+
+  it("does not convert a pasted emoticon", async () => {
+    const fake = converting();
+    type(fake, ":) ", "insertFromPaste");
+    await flush();
+    expect(fake.text()).toBe(":) ");
+  });
+
+  it("leaves an emoticon that was already there alone", async () => {
+    const fake = converting("old :) ");
+    await typeEach(fake, "x ");
+    expect(fake.text()).toBe("old :) x ");
+  });
+
+  it("undo brings back the typed characters and they stay", async () => {
+    const fake = converting();
+    await typeEach(fake, ":) ");
+    expect(fake.text()).toBe("🙂 ");
+
+    const undo = new InputEvent("beforeinput", {
+      inputType: "historyUndo",
+      cancelable: true,
+    });
+    fake.element.dispatchEvent(undo);
+    fake.editor.undo();
+    await flush();
+    expect(undo.defaultPrevented).toBe(true);
+    expect(fake.text()).toBe(":) ");
+    expect(fake.editor.getSelectedRange()).toEqual([3, 3]);
+
+    await typeEach(fake, "ok ");
+    expect(fake.text()).toBe(":) ok ");
+  });
+
+  it("does nothing with the setting off", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element, { convertEmoticons: false });
+    await typeEach(fake, ":) ");
+    type(fake, "\n", "insertParagraph");
+    fake.element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    await flush();
+    expect(fake.text()).toBe(":) \n");
+  });
+
+  it("is off by default", async () => {
+    const fake = fakeEditor();
+    attachMarkdownShortcutListener(fake.element);
+    await typeEach(fake, ":) ");
+    expect(fake.text()).toBe(":) ");
   });
 });

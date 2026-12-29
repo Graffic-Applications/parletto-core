@@ -709,6 +709,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_29_181437) do
     t.string "skin_tone"
     t.boolean "notification_sound"
     t.string "message_display"
+    t.boolean "convert_emoticons"
     t.string "quick_reactions"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["last_organization_id"], name: "index_users_on_last_organization_id"

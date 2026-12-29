@@ -93,6 +93,11 @@ interface TrixEditorProps {
    * attachment. Hidden where the browser can't record.
    */
   voiceClips?: boolean;
+  /**
+   * Turn typed emoticons into emoji (":) " → "🙂 "), as the user's setting
+   * says. On for message composers; off for documents.
+   */
+  emoticons?: boolean;
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -114,6 +119,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   slashCommands,
   toolbarActions,
   voiceClips = false,
+  emoticons = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canRecord] = React.useState(voiceRecordingSupported);
@@ -483,10 +489,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     disabled,
   });
 
-  // "```", "1. ", "* " and "- " start a code block or list
+  // "```", "1. ", "* " and "- " start a code block or list; ":) " → "🙂 "
   useTrixMarkdownShortcuts({
     editorRef: editorRef as React.RefObject<TrixEditorElement | null>,
     disabled,
+    emoticons,
   });
 
   return (

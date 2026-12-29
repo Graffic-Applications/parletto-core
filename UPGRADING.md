@@ -1079,19 +1079,20 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.37 → main
 
-Until the next release, this applies to an upgrade from v0.1.37 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). It changes no data, so the usual `bin/backup` before an upgrade is enough:
+Until the next release, this applies to an upgrade from v0.1.37 to `main`. It has 2 new migrations, applied on the first boot. `db/migrate/20261229171742_add_convert_emoticons_to_users.rb` adds a nullable `users.convert_emoticons` column for turning typed emoticons into emoji in the composer (no backfill; empty is on). `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
 docker compose pull        # or pin PARLETTO_IMAGE in .env
-docker compose up -d       # runs the migration, then starts the server
+docker compose up -d       # runs the migrations, then starts the server
 docker compose exec web bin/rails parletto:doctor
 ```
 
 The API changes:
 
+- **Emoticons:** `PATCH /api/v1/users/current` takes `convert_emoticons` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset.
 - **Quick reactions:** `PATCH /api/v1/users/current` takes `quick_reactions`, a list of up to 8 emoji (`"👍"`, or `":name:"` for a custom one), or `null` for the most recent; anything else is a `422`. `GET /api/v1/users/current` returns it, `null` when unset.
 
-Rolling back to v0.1.37 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.quick_reactions` (people who chose their own quick reactions get the most recent ones again).
+Rolling back to v0.1.37 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version. The first step drops `users.quick_reactions` (people who chose their own quick reactions get the most recent ones again), and the second drops `users.convert_emoticons` (people who turned the conversion off get it back on).
 
 Nothing else changes: no new settings in `.env`. The Android and iOS apps need a new build only for the haptic feedback (see CHANGELOG).
