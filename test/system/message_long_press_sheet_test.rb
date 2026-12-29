@@ -250,28 +250,53 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
 
   # A point on the message's first line of text, clear of any link
   def text_of(message)
-    evaluate_script(<<~JS)
-      (() => {
-        const prose = document.querySelector("#{message_selector(message)} .prose");
-        const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
-        let node = walker.nextNode();
-        while (node && node.textContent.trim() === "") node = walker.nextNode();
-        const range = document.createRange();
-        range.setStart(node, 0);
-        range.setEnd(node, 2);
-        const rect = range.getBoundingClientRect();
-        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
-      })()
-    JS
+    settled_point do
+      evaluate_script(<<~JS)
+        (() => {
+          const prose = document.querySelector("#{message_selector(message)} .prose");
+          const walker = document.createTreeWalker(prose, NodeFilter.SHOW_TEXT);
+          let node = walker.nextNode();
+          while (node && node.textContent.trim() === "") node = walker.nextNode();
+          const range = document.createRange();
+          range.setStart(node, 0);
+          range.setEnd(node, 2);
+          const rect = range.getBoundingClientRect();
+          return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+        })()
+      JS
+    end
   end
 
   def center_of(selector)
-    evaluate_script(<<~JS)
-      (() => {
-        const rect = document.querySelector("#{selector}").getBoundingClientRect();
-        return [rect.left + rect.width / 2, rect.top + rect.height / 2];
-      })()
-    JS
+    settled_point do
+      evaluate_script(<<~JS)
+        (() => {
+          const rect = document.querySelector("#{selector}").getBoundingClientRect();
+          return [rect.left + rect.width / 2, rect.top + rect.height / 2];
+        })()
+      JS
+    end
+  end
+
+  # The point once the page holds still. On a phone the channel or thread
+  # slides in from the right, and its text shows before the slide ends: a
+  # point measured mid-slide is off to the right by the time the finger
+  # lands, on the link (which keeps the browser's own long press) or past
+  # the text, and no sheet opens (PCORE-862). Waits for main's computed
+  # transform, as a Capybara style: wait can miss it, and then for two
+  # reads of the point that agree.
+  def settled_point
+    previous = nil
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      loop do
+        at_rest = evaluate_script("getComputedStyle(document.querySelector('main')).transform") == "none"
+        current = at_rest ? yield : nil
+        return current if current && current == previous
+
+        previous = current
+        sleep 0.1
+      end
+    end
   end
 
   def touch(type, x, y)
@@ -294,10 +319,16 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
   end
 
   # Long-press, then wait for the sheet to finish sliding up, so taps land
-  # where its buttons end up
-  def open_sheet(point)
-    long_press(point)
-    sheet = find("#{SHEET}[style*='translateY(0']")
+  # where its buttons end up. The finger stays down until the sheet is
+  # there: under load useLongPress's 500ms timer can run late, and a lift
+  # before it does makes the press a tap.
+  def open_sheet((x, y))
+    touch("touchStart", x, y)
+    begin
+      sheet = find("#{SHEET}[style*='translateY(0']")
+    ensure
+      touch("touchEnd", x, y)
+    end
     Timeout.timeout(Capybara.default_max_wait_time) do
       sleep 0.05 until evaluate_script("arguments[0].getAnimations().length", sheet).zero?
     end
