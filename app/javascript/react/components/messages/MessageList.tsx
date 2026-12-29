@@ -56,6 +56,12 @@ import {
 } from "../../lib/utils/unreadDivider";
 import { findLastEditableMessage } from "../../lib/utils/editLastMessage";
 import { groupMessages } from "../../lib/utils/messageGrouping";
+import {
+  onPendingMessageSent,
+  pendingConversation,
+  usePendingMessages,
+} from "../../lib/pendingMessages";
+import { PendingMessageRows } from "./PendingMessageRow";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
@@ -356,6 +362,36 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
 
     // Subscribe to notifications
     useNotificationSubscription(handleNotification);
+
+    // Your messages on their way (PCORE-874): shown after the loaded ones
+    // until the server has them
+    const pendingSends = usePendingMessages(
+      pendingConversation("channel", channelId),
+    );
+    const pendingCountRef = useRef(pendingSends.length);
+    useEffect(() => {
+      if (pendingSends.length > pendingCountRef.current) scrollDelayed(100);
+      pendingCountRef.current = pendingSends.length;
+    }, [pendingSends.length, scrollDelayed]);
+    // The POST's reply, for when the cable is down and its broadcast
+    // doesn't come
+    useEffect(
+      () =>
+        onPendingMessageSent(
+          pendingConversation("channel", channelId),
+          (message) => {
+            if (hasNewerRef.current) {
+              jumpToLatestRef.current();
+              return;
+            }
+            setMessages((prev) =>
+              prev.some((m) => m.id === message.id) ? prev : [...prev, message],
+            );
+            followNewest(message);
+          },
+        ),
+      [channelId, setMessages, followNewest],
+    );
 
     // "Mark unread": the divider moves above the message, and
     // the channel stays unread while it is open
@@ -855,10 +891,11 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }
 
     if (messages.length === 0) {
-      if (intro) {
+      if (intro || pendingSends.length > 0) {
         return (
           <div className="flex-1 overflow-y-auto overflow-x-hidden flex flex-col justify-end">
             {intro}
+            <PendingMessageRows pending={pendingSends} />
           </div>
         );
       }
@@ -959,6 +996,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
               </Fragment>
             ))}
           </div>
+          {!hasNewer && <PendingMessageRows pending={pendingSends} />}
           {hasNewer && (
             <div className="sticky bottom-0 flex justify-center py-2 pointer-events-none">
               <button
