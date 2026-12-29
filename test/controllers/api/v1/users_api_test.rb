@@ -371,6 +371,32 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the notification sound defaults to on, turns off and back on" do
+    assert_nil @user.notification_sound
+    get "/api/v1/users/current", as: :json
+    assert_equal true, response.parsed_body.dig("user", "notification_sound")
+
+    patch "/api/v1/users/current", params: { notification_sound: false }, as: :json
+
+    assert_response :success
+    assert_equal false, @user.reload.notification_sound
+    assert_equal false, response.parsed_body.dig("user", "notification_sound")
+
+    get "/api/v1/users/current", as: :json
+    assert_equal false, response.parsed_body.dig("user", "notification_sound")
+
+    patch "/api/v1/users/current", params: { user: { notification_sound: true } }, as: :json
+    assert_response :success
+    assert_equal true, @user.reload.notification_sound
+    assert_equal true, response.parsed_body.dig("user", "notification_sound")
+
+    # Cleared, it is the default again
+    patch "/api/v1/users/current", params: { notification_sound: nil }, as: :json
+    assert_response :success
+    assert_nil @user.reload.notification_sound
+    assert_equal true, response.parsed_body.dig("user", "notification_sound")
+  end
+
   test "the time zone round-trips, shows on message authors, and clears" do
     get "/api/v1/users/current", as: :json
     assert_nil response.parsed_body.dig("user", "time_zone")

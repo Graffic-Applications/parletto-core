@@ -1043,3 +1043,22 @@ The API changes:
 Rolling back to v0.1.35 needs the backup, or first `docker compose exec web bin/rails db:rollback:primary STEP=3` on this version (`db:rollback:primary`: a plain `db:rollback` refuses in production, which has separate cache, queue and cable databases): the first step removes the comment tables (and the comments), the second drops `users.skin_tone` (people's skin tones are lost), the third moves each channel's document back into its canvas, and refuses while any channel has more than one document (delete the extra ones first). Titles are not kept.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.36 → main
+
+Until v0.1.37 is released, this applies to an upgrade from v0.1.36 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). It changes no data, so the usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Notification sound:** `PATCH /api/v1/users/current` takes `notification_sound` (`true` or `false`), and `GET /api/v1/users/current` returns it, `true` when unset. Nothing else in the API changes.
+
+Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_sound` (people who turned the sound off get it back on).
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
