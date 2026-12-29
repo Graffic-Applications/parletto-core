@@ -1046,7 +1046,7 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.36 → v0.1.37
 
-It has 3 new migrations, applied on the first boot. This also applies to an upgrade to `main` from v0.1.36. `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). `db/migrate/20261229160000_add_message_display_to_users.rb` adds a nullable `users.message_display` column for the Clean/Compact message display (no backfill; empty is Clean). `db/migrate/20261229163712_add_following_to_thread_participations.rb` adds a nullable `thread_participations.following` column for following a thread without replying (no backfill; empty follows a thread by writing or mentions, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
+It has 3 new migrations, applied on the first boot. An upgrade from v0.1.36 to `main` also runs these, then the ones in [v0.1.37 → main](#v0137--main). `db/migrate/20261229150000_add_notification_sound_to_users.rb` adds a nullable `users.notification_sound` column for the desktop/web notification sound (no backfill; empty is on). `db/migrate/20261229160000_add_message_display_to_users.rb` adds a nullable `users.message_display` column for the Clean/Compact message display (no backfill; empty is Clean). `db/migrate/20261229163712_add_following_to_thread_participations.rb` adds a nullable `thread_participations.following` column for following a thread without replying (no backfill; empty follows a thread by writing or mentions, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
@@ -1076,3 +1076,22 @@ The API changes:
 Rolling back to v0.1.36 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=3` on this version. The first step drops `thread_participations.following` (threads followed or unfollowed by hand go back to following by writing or mentions), the second drops `users.message_display` (everyone is back on Clean), and the third drops `users.notification_sound` (people who turned the sound off get it back on).
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.37 → main
+
+Until the next release, this applies to an upgrade from v0.1.37 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). It changes no data, so the usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Quick reactions:** `PATCH /api/v1/users/current` takes `quick_reactions`, a list of up to 8 emoji (`"👍"`, or `":name:"` for a custom one), or `null` for the most recent; anything else is a `422`. `GET /api/v1/users/current` returns it, `null` when unset.
+
+Rolling back to v0.1.37 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.quick_reactions` (people who chose their own quick reactions get the most recent ones again).
+
+Nothing else changes: no new settings in `.env`. The Android and iOS apps need a new build only for the haptic feedback (see CHANGELOG).

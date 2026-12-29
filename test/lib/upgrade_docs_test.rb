@@ -313,6 +313,14 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.36 runs 3 migrations"
   end
 
+  test "the v0.1.37 -> main notes in UPGRADING.md and CHANGELOG.md list the quick reactions migration" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.37 → main\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.37 → main note"
+    assert_includes upgrading, "It has 1 new migration,"
+    assert_includes upgrading, "20261229181437_add_quick_reactions_to_users.rb"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "The upgrade runs 1 migration, `db/migrate/20261229181437_add_quick_reactions_to_users.rb`"
+  end
+
   private
 
   def migration_versions
