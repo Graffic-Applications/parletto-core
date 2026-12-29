@@ -19,6 +19,8 @@ import { UserPopover } from "../ui/UserPopover";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { MessageUnfurlCard } from "./MessageUnfurlCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
+import { useSwipeToReply } from "../../lib/hooks/useSwipeToReply";
+import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import {
   formatGutterTime,
   formatMessageTime,
@@ -29,7 +31,7 @@ import { PollCard } from "./PollCard";
 import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
 import { ThreadBroadcastLine } from "./ThreadBroadcastLine";
-import { Bookmark, Pin, Webhook } from "lucide-react";
+import { Bookmark, MessageSquareReply, Pin, Webhook } from "lucide-react";
 import { useSavedMessages } from "../../contexts/SavedMessagesContext";
 import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
@@ -202,6 +204,23 @@ export const Message: React.FC<MessageProps> = ({
       if (readOnly || !longPressOpensSheet(e)) return;
       e.preventDefault();
       setShowBottomSheet(true);
+    },
+  });
+
+  // On a touch screen, a swipe to the right replies in the message's
+  // thread, as "Reply in thread" in the sheet does: the thread opens with
+  // its reply composer focused. In the channel only, and not while the
+  // long press's sheet is up.
+  const swipeToReply = useSwipeToReply({
+    enabled:
+      !inThreadPanel &&
+      !readOnly &&
+      !!onViewThread &&
+      !message.deleted &&
+      !showBottomSheet,
+    onReply: () => {
+      holdKeyboardForThreadReply(message.thread_root_id ?? message.id);
+      void onViewThread?.(message.id);
     },
   });
 
@@ -403,13 +422,30 @@ export const Message: React.FC<MessageProps> = ({
         aria-label={`${authorName}, ${time}`}
         className={`flex gap-3 px-4 ${continuation ? "pt-1" : "pt-4"} ${
           hasContinuation ? "pb-1" : "pb-4"
-        } group relative hover:bg-gray-100 pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default] pointer-coarse:[&_img]:[-webkit-touch-callout:default] ${
+        } group relative hover:bg-gray-100 pointer-coarse:touch-pan-y pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default] pointer-coarse:[&_img]:[-webkit-touch-callout:default] ${
           isHighlighted ? "bg-gray-100" : pin ? "bg-yellow-50" : ""
         }`}
         data-message-id={message.id}
         data-pinned={pin ? "" : undefined}
+        ref={swipeToReply.rowRef}
         {...longPressHandlers}
+        {...swipeToReply.handlers}
       >
+        {/* Behind the row as it slides, kept at the left edge */}
+        <span
+          ref={swipeToReply.iconRef}
+          data-swipe-reply-icon={swipeToReply.phase}
+          aria-hidden="true"
+          className={`absolute left-3 inset-y-0 my-auto w-9 h-9 rounded-full flex items-center justify-center pointer-events-none ${
+            swipeToReply.phase === "idle"
+              ? "invisible"
+              : swipeToReply.phase === "ready"
+                ? "bg-parletto-plum text-off-white"
+                : "bg-gray-200 text-gray-600"
+          }`}
+        >
+          <MessageSquareReply className="w-5 h-5" />
+        </span>
         {continuation ? (
           // The time, on hover or while the long-press sheet is open
           <div className="shrink-0 w-9 pt-0.5 text-right">
