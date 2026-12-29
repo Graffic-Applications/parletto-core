@@ -258,6 +258,30 @@ class ThreadReplyAudienceTest < ActionDispatch::IntegrationTest
     assert_includes recipients(deliveries, "own_thread_reply"), @replier.id
   end
 
+  # The root's author replying in their own thread gets only the count-only
+  # own_thread_reply, on every device, whether the reply goes out in the
+  # request or from MessageFanoutJob, and also sent to the channel only the
+  # timeline's channel_reply, which notifies nobody (PCORE-852)
+  test "the root's author replying in their own thread gets no thread_reply or unread count" do
+    participation = ThreadParticipation.find_by!(user: @root_author, root_message: @root)
+    unread = participation.unread_count
+    own_reply = lambda do |text, also: false|
+      record_deliveries do
+        ThreadReplyService.create(message: Message.new(content: "<div>#{text}</div>", also_in_channel: also),
+          user: @root_author, channel: @channel, root_message: @root, organization: @organization)
+        perform_enqueued_jobs(only: MessageFanoutJob)
+      end.select { |user_id, _| user_id == @root_author.id }.map(&:last)
+    end
+
+    assert_equal [ "own_thread_reply" ], own_reply.call("Plain")
+    assert_equal [ "own_thread_reply", "channel_reply" ], own_reply.call("Also in channel", also: true)
+    assert_equal [ "own_thread_reply" ], own_reply.call("@channel note to self")
+    MessageNotificationService.stub(:fan_out_later?, true) do
+      assert_equal [ "own_thread_reply" ], own_reply.call("Fanned out")
+    end
+    assert_equal unread, participation.reload.unread_count, "their own replies add nothing to their count"
+  end
+
   test "a member who unmuted a thread they never wrote in is still not a participant" do
     ThreadParticipation.find_by!(user: @lurker, root_message: @root).update!(muted: true)
     log_in_as @lurker
