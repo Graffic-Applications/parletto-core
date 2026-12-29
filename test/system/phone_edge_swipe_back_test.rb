@@ -38,12 +38,16 @@ class PhoneEdgeSwipeBackTest < ApplicationSystemTestCase
     on_phone { visit organization_organization_channel_path(@organization, @channel) }
     assert_text "Swipe me from the middle"
     wait_for_settled_main
-    # On the message's row: the edge is the swipe back's, not the reply's
+    # On the message's row: the edge is the swipe back's, not the reply's.
+    # 12px in, as a CDP touch at 4px lands on <html>, not on the row
     _, y = text_of(@message)
 
-    swipe(4, y, 140) do
+    swipe(12, y, 140) do
       # Mid-swipe: the channel follows the finger, up to the cap
       assert_main_translate "96px"
+      # ...and the message row stays put, with no reply icon behind it
+      assert_selector "article[data-message-id='#{@message.id}'] [data-swipe-reply-icon='idle']", visible: :all, wait: 0
+      assert_equal "", evaluate_script("document.querySelector(\"article[data-message-id='#{@message.id}']\").style.transform")
       save_screenshot_if_requested("edge-swipe-back-mid")
     end
 
@@ -58,7 +62,7 @@ class PhoneEdgeSwipeBackTest < ApplicationSystemTestCase
     assert_text "A reply in the thread"
     wait_for_settled_main
 
-    swipe(4, HEIGHT / 2, 140)
+    swipe(12, HEIGHT / 2, 140)
 
     assert_current_path organization_organization_channel_path(@organization, @channel)
     assert_no_text "A reply in the thread"
@@ -70,7 +74,7 @@ class PhoneEdgeSwipeBackTest < ApplicationSystemTestCase
     assert_text "Swipe me from the middle"
     wait_for_settled_main
 
-    swipe(4, HEIGHT / 2, 50)
+    swipe(12, HEIGHT / 2, 50)
 
     assert_main_translate ""
     assert_equal organization_organization_channel_path(@organization, @channel), current_path
