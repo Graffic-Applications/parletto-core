@@ -296,6 +296,13 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.34 runs no migrations"
   end
 
+  test "the v0.1.35 -> v0.1.36 notes in UPGRADING.md and CHANGELOG.md say it has 3 migrations" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.35 → v0\.1\.36\n\n.*$/]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.35 → v0.1.36 note"
+    assert_includes upgrading, "It has 3 new migrations"
+    assert_includes Rails.root.join("CHANGELOG.md").read, "Upgrading from v0.1.35 runs 3 migrations"
+  end
+
   private
 
   def migration_versions

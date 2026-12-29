@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.36] - 2026-12-29
+
+A channel can now have many documents, as Slack has canvases in a channel: the Canvas tab is now Docs, each channel's canvas becomes its first document, titled "Canvas", with its text and history, and members comment on a document's text in threads anchored to it, as in Google Docs. Pick an emoji skin tone once and every picker and quick reaction uses it. An empty search box shows your recent searches and filter shortcuts. The sidebar sorts channels A–Z regardless of capitalization on SQLite too. Upgrading from v0.1.35 runs 3 migrations: one moves every canvas into the new documents tables and removes the canvas tables, one adds a nullable `users.skin_tone`, and one creates the empty comment tables. Because the first moves data and removes tables, take a backup first (`bin/backup`, which includes the `pg_dump` on PostgreSQL). The API changes are additive: the `/api/v1/channels/:channel_id/documents` and document comment routes (people only), and `skin_tone` on `/api/v1/users/current`. The legacy canvas routes keep working, on the channel's first document. The `canvas_update` cable event is now `document_update`. Neither the Android nor the iOS app needs a new build. See [UPGRADING.md](UPGRADING.md#v0135--v0136).
+
 ### Added
 
 - Docs: a channel can now have many documents, as Slack has canvases in a channel. The channel's Docs tab lists them with who last edited each and when, and New document makes one; opening one shows it with its title, and Edit changes the title and the text in the same editor as before, against the version it started from (someone else's save in between still asks you to reload, keeping your text to copy). History and Delete (for whoever made it, the channel's creator and organization owners) are per document. Works on a computer and a phone. The new `/api/v1/channels/:channel_id/documents` API lists (`GET`), makes (`POST { title, body }`), reads (`GET …/:id`), saves (`PUT …/:id { title?, body?, version }`, a `409` on a stale version) and deletes (`DELETE …/:id`) them, with `GET …/:id/revisions` and `…/revisions/:revision_id` for the history; people only for now. Members with the tab open get a `document_update` event with the document's id and version. Organization exports carry every document, and imports still read an older export's canvas.
@@ -1084,7 +1088,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.35...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.36...HEAD
+[0.1.36]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.35...v0.1.36
 [0.1.35]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.34...v0.1.35
 [0.1.34]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.32...v0.1.33
