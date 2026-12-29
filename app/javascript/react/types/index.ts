@@ -67,6 +67,9 @@ export interface User {
   notification_sound?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
+  // The one-click reactions the user chose, before the recent ones; null
+  // shows the most recent
+  quick_reactions?: string[] | null;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   // A bot's user, shown with a BOT badge on its messages

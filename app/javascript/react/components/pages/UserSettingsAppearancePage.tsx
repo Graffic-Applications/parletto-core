@@ -31,6 +31,7 @@ import {
   isMessageDisplay,
   type MessageDisplay,
 } from "../../lib/utils/messageDisplay";
+import { QuickReactionsSection } from "../forms/QuickReactionsSection";
 
 const DESCRIPTIONS: Record<ThemePreference, string> = {
   light: "Dark text on a light background.",
@@ -57,10 +58,11 @@ const reducedMotionDescription = (
         systemReduces ? "reduced" : "animated"
       }).`;
 
-// Light, Dark or Match system, the message display, the skin tone, the time
-// format, Reduce motion and Haptic feedback. Saved as soon as picked; the
-// user in AuthContext drives the first four, so there is no reload. Reduce
-// motion and Haptic feedback are kept on this device, like device settings.
+// Light, Dark or Match system, the message display, the skin tone, the quick
+// reactions, the time format, Reduce motion and Haptic feedback. Saved as
+// soon as picked; the user in AuthContext drives the first five, so there is
+// no reload. Reduce motion and Haptic feedback are kept on this device, like
+// device settings.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
@@ -150,7 +152,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone, how it shows times, and how much it moves and buzzes."
+          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone and quick reactions, how it shows times, and how much it moves and buzzes."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -281,6 +283,8 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
             })}
           </div>
         </fieldset>
+
+        <QuickReactionsSection />
 
         <fieldset
           className="mt-6 bg-white border border-gray-200 rounded-lg p-6"

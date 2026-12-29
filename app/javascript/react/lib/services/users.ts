@@ -46,6 +46,9 @@ export interface User {
   notification_sound?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
+  // The one-click reactions the user chose, before the recent ones; null
+  // shows the most recent
+  quick_reactions?: string[] | null;
   // Reacted with or picked last, newest first: the quick reactions
   recent_emoji?: string[];
   can_create_organization?: boolean;
@@ -72,6 +75,8 @@ export const usersService = {
   skin_tone?: SkinTone;
   notification_sound?: boolean;
   message_display?: MessageDisplay;
+    // Up to 8 emoji ("👍" or ":name:"); null is "Most recent"
+    quick_reactions?: string[] | null;
     // IANA name; empty or null clears
     time_zone?: string | null;
     // Title and pronouns; empty or null clears
