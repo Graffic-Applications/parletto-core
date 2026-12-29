@@ -29,7 +29,8 @@ module Api
       # "Untitled" and empty unless given
       def create
         title = params[:title].presence || "Untitled"
-        return unless (body = body_param)
+        body = body_param
+        return if body.nil?
 
         body = body.presence || ""
         unless title.is_a?(String) && body.is_a?(String)
@@ -54,7 +55,8 @@ module Api
             status: :unprocessable_entity
         end
         title = params[:title]
-        return unless (body = body_param)
+        body = body_param
+        return if body.nil?
 
         body = nil if body == false
         if [ title, body ].all?(&:nil?) || [ title, body ].any? { |value| !value.nil? && !value.is_a?(String) }

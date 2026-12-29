@@ -12,7 +12,7 @@
 # Everything else is text: it is escaped, never read as HTML.
 class BotMarkdown
   LIST_ITEM = /\A\s{0,3}(?:([-*+])|(\d{1,9})[.)])\s+(.*)\z/
-  HEADING = /\A\s{0,3}#{1,6}\s+(.*?)(?:\s+#+)?\s*\z/
+  HEADING = /\A\s{0,3}\#{1,6}\s+(.*?)(?:\s+#+)?\s*\z/
   QUOTE = /\A\s{0,3}>\s?(.*)\z/
   FENCE = /\A\s{0,3}(```|~~~)/
   RULE = /\A\s{0,3}([-*_])(?:\s*\1){2,}\s*\z/
