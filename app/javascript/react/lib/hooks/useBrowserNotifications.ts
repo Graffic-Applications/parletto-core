@@ -194,7 +194,10 @@ export const useBrowserNotifications = () => {
         showMentionNotification(data);
       } else if (data.type === "thread_reply") {
         showThreadReplyNotification(data);
-      } else if (data.type === "new_message" || data.type === "own_message") {
+      } else if (data.type === "new_message") {
+        // Not own_message, own_thread_reply or channel_reply: the user's
+        // own post or reply never notifies them, on another tab or device,
+        // or for one sent later (PCORE-852)
         showNewMessageNotification(data);
       } else if (data.type === "notifications_read") {
         // A channel or thread was read, by any route, here or on another

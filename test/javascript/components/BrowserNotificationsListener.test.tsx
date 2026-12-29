@@ -185,6 +185,20 @@ describe("in-app notifications on any page", () => {
     ]);
   });
 
+  // The user's own post or reply, from this tab, another tab or device, or
+  // sent later while the tab is in the background (PCORE-852)
+  it.each([
+    ["own_message", {}],
+    ["own_thread_reply", { root_message_id: 12 }],
+    ["channel_reply", { root_message_id: 12 }],
+  ])("shows none for the user's own %s", async (type, fields) => {
+    await render("/organizations/1");
+
+    receive({ type, sender_name: "Me", ...fields, notification_level: undefined });
+
+    expect(NotificationMock).not.toHaveBeenCalled();
+  });
+
   it("shows none with the tab in front", async () => {
     Object.defineProperty(document, "visibilityState", { writable: true, value: "visible" });
     await render("/organizations/1");
