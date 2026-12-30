@@ -10,6 +10,7 @@ import {
   AlarmClock,
   BarChart3,
   Camera,
+  FilePlus,
   FileText,
   Image,
   Mic,
@@ -247,7 +248,7 @@ export const AttachMenu: React.FC<AttachMenuProps> = ({
       ? [menuItem("remind", "Remind me", AlarmClock, then(create.remind))]
       : []),
     ...(create?.document
-      ? [menuItem("document", "Document", FileText, then(create.document))]
+      ? [menuItem("document", "Document", FilePlus, then(create.document))]
       : []),
   ];
 
