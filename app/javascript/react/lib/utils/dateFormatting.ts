@@ -47,6 +47,15 @@ export function formatFullDateTime(dateString: string): string {
 }
 
 /**
+ * Format a date string with weekday, full date and time, as the title of a
+ * message's time. Returns "Tuesday, January 15, 2024 at 3:45 PM"
+ */
+export function formatWeekdayDateTime(dateString: string): string {
+  const date = new Date(dateString);
+  return `${format(date, "EEEE, MMMM d, yyyy")} at ${formatTime(date)}`;
+}
+
+/**
  * Format a date string with full date only.
  * Returns "January 15, 2024"
  */
