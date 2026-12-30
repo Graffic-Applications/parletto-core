@@ -50,10 +50,12 @@ import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
+import { isNearBottom } from "../../lib/hooks/useNewItemsPill";
 import {
-  isNearBottom,
-  useNewItemsPill,
-} from "../../lib/hooks/useNewItemsPill";
+  UNREAD_DIVIDER_OFFSET_PX,
+  unreadJumpPillLabel,
+  useMessageListPills,
+} from "../../lib/hooks/useUnreadJumpPill";
 import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
 import {
@@ -71,8 +73,6 @@ import { PendingMessageRows } from "./PendingMessageRow";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
-// Space left above the "New messages" divider when the channel opens on it
-const UNREAD_DIVIDER_OFFSET_PX = 8;
 
 interface MessageListProps {
   channelId: number;
@@ -276,9 +276,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // were added: kept up to date on scroll, as an added message makes the
     // list taller without scrolling it. Near the bottom the list follows new
     // messages; scrolled up to older ones you stay where you are and get the
-    // "New messages" pill for someone else's (PCORE-646).
+    // "New messages" pill for someone else's (PCORE-646). Scrolled down past
+    // the unread divider, "↑ N new messages" takes you back to it instead
+    // (PCORE-884); only one of the two shows at a time.
     const followingRef = useRef(true);
-    const newMessagesPill = useNewItemsPill(containerRef, isNearBottom);
+    const { up: unreadJumpPill, down: newMessagesPill } = useMessageListPills(
+      containerRef,
+      isNearBottom,
+      unreadDivider?.messageId ?? null,
+      listMounted,
+    );
     const { show: showNewMessagesPill, hide: hideNewMessagesPill } =
       newMessagesPill;
     useEffect(() => {
@@ -1006,9 +1013,30 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const grouping = groupMessages(messages, {
       breakBeforeId: unreadDivider?.messageId,
     });
+    // Messages from the divider on; unknown when the first unread one is
+    // older than the loaded history ("New messages above")
+    const dividerIndex = unreadDivider
+      ? messages.findIndex((m) => m.id === unreadDivider.messageId)
+      : -1;
+    const unreadJumpLabel = unreadJumpPillLabel(
+      dividerIndex < 0 || unreadDivider?.above
+        ? null
+        : messages.length - dividerIndex,
+    );
 
     return (
       <>
+        {unreadJumpPill.visible && (
+          // Over the start of the list, under the header and connection strip
+          <NewItemsPill
+            placement="top"
+            data-unread-jump-pill
+            aria-label={`Jump to ${unreadJumpLabel.toLowerCase()}`}
+            onClick={unreadJumpPill.jumpToDivider}
+          >
+            ↑ {unreadJumpLabel}
+          </NewItemsPill>
+        )}
         <div
           ref={containerRef}
           className="flex-1 overflow-y-auto overflow-x-hidden bg-white"
