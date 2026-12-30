@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - A reader can hide a message's images, video and link preview for themselves, as with Slack's collapse chevron. On a computer a small chevron appears before them on hover ("▾ 2 images"). On a phone it is "Hide 2 images" (or "Hide preview") in the long-press sheet, and it is also in the message's "…" menu. Hidden, they show as one line, "▸ 2 images · Show", a single file's name, or the link's domain. Files and voice clips are unchanged. This is kept on the device (the last 2000 messages per person and organization), not shared with anyone. No migration, no API change. (PCORE-903)
+- A code block in a message can be copied on its own, as in Slack: on a computer a "Copy" button appears in its top-right corner when the pointer is over it (or it has keyboard focus) and says "Copied" for a moment; on a phone, a long press on the message offers "Copy code", with a list of the blocks by their first line when there are several (PCORE-908).
 
 ### Fixed
 
