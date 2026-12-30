@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
+import { ConnectionAnnouncer } from "./ConnectionBar";
 import { SidebarLayout, SidebarConfig, SidebarSection } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -1016,6 +1017,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       <div role="status" className="sr-only">
         {markAllRead.announcement}
       </div>
+      <ConnectionAnnouncer />
       <SectionNameDialog
         isOpen={sectionNameDialog !== null}
         title={sectionNameDialog?.mode === "rename" ? "Rename section" : "New section"}

@@ -16,6 +16,7 @@ import { LinkPreview, NotificationLevel } from "../types";
 import { messagesService } from "../lib/services/messages";
 import { USER_GROUPS_QUERY_KEY } from "../lib/hooks/useMentionAutocomplete";
 import { invalidateMemberLists } from "../lib/memberLists";
+import { ConnectionProvider } from "./ConnectionContext";
 
 // Types
 export interface UnreadCounts {
@@ -496,7 +497,9 @@ export const NotificationsProvider: React.FC<{ children: ReactNode }> = ({
         subscribe,
       }}
     >
-      {children}
+      <ConnectionProvider signedIn={!!userId} isConnected={isConnected}>
+        {children}
+      </ConnectionProvider>
     </NotificationsContext.Provider>
   );
 };
