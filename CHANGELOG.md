@@ -10,6 +10,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- A "↑ N new messages" pill at the top of a channel or DM, as in Slack: scrolled down past the "New messages" divider, it shows how many messages are new from there (up to "99+", or just "↑ New messages" when the first unread one is older than the loaded history) and takes you back to the divider; it goes once you are back at it, or when the divider goes. The list still opens on the divider, so the pill shows only once you have scrolled past it, and the "New messages ↓" pill for newer messages below waits until it has gone. It sits under the header and the connection strip, on the phone and the computer. No migration, no API change. (PCORE-884)
 - A playback speed button on voice clips and audio files, as Slack's: the pill after the time reads 1×, 1.5× or 2×, and a tap cycles 1× → 1.5× → 2× → 1× at once, mid-clip too, keeping the voice's pitch. The speed is kept on this device and applies to every clip on the page and to the next one played. Phone and computer; no migration, no API change. (PCORE-883)
 
 ## [0.1.40] - 2026-12-30
