@@ -2,6 +2,7 @@ import React from "react";
 import { X } from "lucide-react";
 import { Dialog, DialogContent } from "../ui/dialog";
 import { useCloseOnBack } from "../../lib/hooks/useCloseOnBack";
+import { VideoSpeedPill } from "../messages/VideoAttachmentSpeeds";
 
 export interface PlayableMedia {
   url: string;
@@ -21,9 +22,11 @@ interface MediaDialogProps {
  * A video (or audio file) from Files, played full screen in the app rather
  * than in a new tab: on a phone that left the app, and the native shells'
  * browser tab can't read the assets CDN. No crossorigin attribute, so the
- * request carries the assets cookie.
+ * request carries the assets cookie. It plays at this device's speed, with
+ * the messages' speed button beside Close.
  */
 export const MediaDialog: React.FC<MediaDialogProps> = ({ media, onClose }) => {
+  const [video, setVideo] = React.useState<HTMLVideoElement | null>(null);
   useCloseOnBack(!!media, onClose);
   if (!media) return null;
 
@@ -38,7 +41,7 @@ export const MediaDialog: React.FC<MediaDialogProps> = ({ media, onClose }) => {
         }}
       >
         <div
-          className="fixed left-4 right-20 z-20 h-11 flex items-center text-white text-sm font-medium"
+          className="fixed left-4 right-36 z-20 h-11 flex items-center text-white text-sm font-medium"
           style={BELOW_NOTCH}
         >
           <span className="truncate">{media.filename}</span>
@@ -51,6 +54,9 @@ export const MediaDialog: React.FC<MediaDialogProps> = ({ media, onClose }) => {
         >
           <X className="w-5 h-5" />
         </button>
+        <div className="fixed right-18 z-20 flex h-11 items-center" style={BELOW_NOTCH}>
+          <VideoSpeedPill video={video} />
+        </div>
         <div
           className="w-full h-full flex items-center justify-center sm:p-12"
           onClick={(e) => {
@@ -58,6 +64,7 @@ export const MediaDialog: React.FC<MediaDialogProps> = ({ media, onClose }) => {
           }}
         >
           <video
+            ref={setVideo}
             src={media.url}
             controls
             autoPlay
