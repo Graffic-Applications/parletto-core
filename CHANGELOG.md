@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - A bottom tab bar on the phone, as in Slack mobile: Home (the channel list), DMs (your direct messages, newest first, with their unread badges and a New message button), Activity and You (your avatar with its presence dot, opening the You sheet). The current tab is in the brand colour; Home shows the organization's unread from the other tabs and Activity the same number as the bell. The bar shows only on those screens: it goes away inside a channel, DM, thread or document, while the search or the keyboard is up and under any bottom sheet, and sits above the iPhone's home indicator. Nothing changes on a tablet or computer. No migration, no API change. (PCORE-878)
+- The phone's DMs tab shows each conversation's last message under its name, as in Slack mobile: its text on one line ("You: " in front of your own, mentions as @name), or for a message with no text what it carries (📷 Photo, 🎬 Video, 🎤 Voice clip, 📎 File, 📊 Poll), with its time ("3:45 PM", "Yesterday", "Mon", "Dec 3") and the name in bold while unread. A new message changes its row straight away; an edit or deletion of the one shown refreshes the list. `GET /api/v1/channels/direct_messages` and the live message events of a DM carry a new nullable `last_message` (`id`, `user_id`, `preview` up to 120 characters, `created_at`, `kind`). The computer's sidebar is unchanged. No migration. (PCORE-880)
 
 ## [0.1.39] - 2026-12-30
 
