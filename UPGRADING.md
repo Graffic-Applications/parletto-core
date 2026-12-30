@@ -1158,3 +1158,32 @@ The API change is additive, so bots and scripts need no change:
 - **Direct messages:** `GET /api/v1/channels/direct_messages` and the live message events of a DM have a nullable `last_message` (`id`, `user_id`, `preview` up to 120 characters, `created_at`, `kind`), `null` before the DM's first message.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.40 → v0.1.41
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.40 needs no restore: run v0.1.40 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.40. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.41 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.41
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The service worker is now registered on every page, signed-in or not (before, only for people signed in), and it keeps the offline app page as soon as someone signs in. Each browser picks up the new worker on its first load after the upgrade. On a rollback an older worker ignores the new message it is sent, and what browsers keep for offline use is harmless to an older server, so it needs nothing.
+
+The API changes are additive, so bots and scripts need no change:
+
+- **Refused writes:** the 422 JSON for a write with a missing or stale CSRF token has a new `code: "invalid_csrf_token"`, next to the existing error message.
+- **Organization header:** when the session has no current organization, the `X-Parletto-Organization-Id` request header picks it, with the same membership check as before; an organization you are not in is ignored.
+- **Service worker:** it accepts a `keep-offline-shell` message from the page.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-30
+
+A "↑ N new messages" pill that takes you back to the unread divider, a playback speed button (1×, 1.5×, 2×) on voice clips and audio files, and Record video clip from the composer, as in Slack. The Android app now opens offline right after sign-in, and after opening offline it catches up and sends once the network is back; the installed web app shows up in the share sheet when nobody is signed in too. Upgrading from v0.1.40 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The service worker is now registered on every page, signed-in or not. The API changes are additive: a refused write's JSON has a new `code` (`invalid_csrf_token`), and `X-Parletto-Organization-Id` picks the organization when the session has none; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0140--v0141).
+
 ### Added
 
 - A "↑ N new messages" pill at the top of a channel or DM, as in Slack: scrolled down past the "New messages" divider, it shows how many messages are new from there (up to "99+", or just "↑ New messages" when the first unread one is older than the loaded history) and takes you back to the divider; it goes once you are back at it, or when the divider goes. The list still opens on the divider, so the pill shows only once you have scrolled past it, and the "New messages ↓" pill for newer messages below waits until it has gone. It sits under the header and the connection strip, on the phone and the computer. No migration, no API change. (PCORE-884)
@@ -1147,7 +1151,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...HEAD
+[0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.38...v0.1.39
 [0.1.38]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.37...v0.1.38
