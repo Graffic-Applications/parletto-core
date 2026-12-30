@@ -58,8 +58,6 @@ class ChannelHeaderNameTest < ApplicationSystemTestCase
       raise Capybara::ExpectationNotMet, "tabs past the column: #{tab.to_h} #{column.to_h}" if tab.x + tab.width > column.x + column.width
       raise Capybara::ExpectationNotMet, "name squeezed out: #{widths}" if widths["name"] < 40
     end
-  ensure
-    page.current_window.resize_to(1400, 1400)
   end
 
   private
