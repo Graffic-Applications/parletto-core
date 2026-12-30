@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - A reader can hide a message's images, video and link preview for themselves, as with Slack's collapse chevron. On a computer a small chevron appears before them on hover ("▾ 2 images"). On a phone it is "Hide 2 images" (or "Hide preview") in the long-press sheet, and it is also in the message's "…" menu. Hidden, they show as one line, "▸ 2 images · Show", a single file's name, or the link's domain. Files and voice clips are unchanged. This is kept on the device (the last 2000 messages per person and organization), not shared with anyone. No migration, no API change. (PCORE-903)
+- A message with @channel or @here asks before it goes to a channel of more than five people, as in Slack: "Notify N people?" (for @here, "Notify everyone who is active?"), with Cancel and Send. Enter sends, and Esc or Cancel keeps the text in the composer. It asks on every way of sending, in threads too. "Send later" asks once, before it schedules. An edit asks only when it adds the keyword. There is no question in DMs, in channels of five or fewer, for `@channel` inside code, or for bots and the API. No migration, no API change. (PCORE-905)
 
 ### Fixed
 

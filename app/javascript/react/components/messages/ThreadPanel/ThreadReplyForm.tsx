@@ -17,6 +17,7 @@ import { ComposerEditBar } from "../ComposerEditBar";
 import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
 import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
 import { useSendLater } from "../../../lib/hooks/useSendLater";
+import { useBroadcastConfirm } from "../../../lib/hooks/useBroadcastConfirm";
 import { SendLaterMenu } from "../SendLaterMenu";
 import { ScheduledCountBar, ScheduledForChip } from "../ScheduledNotices";
 import { ScheduledMessagesDialog } from "../../dialogs/ScheduledMessagesDialog";
@@ -160,8 +161,12 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     });
   }, [queueSends, conversation, setReplies, scrollDelayed]);
 
+  // "Notify N people?" before @channel or @here in a big channel
+  const broadcast = useBroadcastConfirm(channelId, userId);
+
   const { submitForm } = useMessageSubmission({
     formRef,
+    confirmSend: broadcast.confirm,
     queue: queueSends
       ? (content) => {
           const alsoInChannel = alsoSendRef.current;
@@ -305,6 +310,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
         onClose={() => setScheduledDialogOpen(false)}
         onChanged={refreshScheduled}
       />
+      {broadcast.dialog}
     </div>
   );
 };

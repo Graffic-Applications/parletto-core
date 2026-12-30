@@ -16,6 +16,7 @@ import { messagesService } from "@/lib/services/messages";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { toast } from "sonner";
+import { useBroadcastConfirm } from "../../lib/hooks/useBroadcastConfirm";
 
 interface MessageEditDialogProps {
   message: Message | null;
@@ -35,6 +36,8 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
   onSave,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // "Notify N people?" when the edit adds @channel or @here in a big channel
+  const broadcast = useBroadcastConfirm(channelId);
 
   // Handled via React's onSubmit rather than an effect-attached listener:
   // DialogContent renders in a portal that is not mounted yet when effects
@@ -63,11 +66,13 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
       return;
     }
 
+    const trimmedContent = formData.get("message[content]") as string;
+    if (!(await broadcast.confirm(trimmedContent, message!.content))) return;
+
     // Closing the dialog while saving mustn't delete the uploads being saved.
     // Once saved, the dialog closes with its content sent, so the mark stays.
     markSending(trixEditor);
     try {
-      const trimmedContent = formData.get("message[content]") as string;
       const response = await messagesService.update(channelId, message!.id, {
         content: trimmedContent,
       });
@@ -144,6 +149,7 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
           </form>
         </div>
       </DialogContent>
+      {broadcast.dialog}
     </Dialog>
   );
 };
