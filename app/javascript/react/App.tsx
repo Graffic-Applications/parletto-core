@@ -1,6 +1,10 @@
 import React from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from "@tanstack/react-query";
 import { AuthProvider } from "./contexts/AuthContext";
 import { OrganizationProvider } from "./contexts/OrganizationContext";
 import { ThreadPanelProvider } from "./contexts/ThreadPanelContext";
@@ -22,6 +26,13 @@ import LegacyRoutes from "./routes/LegacyRoutes";
 import UserSettingsRoutes from "./routes/UserSettingsRoutes";
 import OnboardingRoutes from "./routes/OnboardingRoutes";
 import OrganizationSettingsRoutes from "./routes/OrganizationSettingsRoutes";
+
+// React Query takes the device as online until an offline event; opened
+// offline, its queries wait for the network instead of failing, and the
+// app draws from this device's cache meanwhile (PCORE-879)
+if (typeof navigator !== "undefined" && navigator.onLine === false) {
+  onlineManager.setOnline(false);
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

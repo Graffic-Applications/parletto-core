@@ -21,6 +21,10 @@ import {
 import { CHANNEL_COLUMN_ID } from "../../lib/hooks/useThreadPanelResize";
 import { useAuth } from "../../contexts/AuthContext";
 import {
+  cacheConversationChannel,
+  readCachedConversation,
+} from "../../lib/utils/organizationCache";
+import {
   useNotifications,
   useNotificationSubscription,
 } from "../../contexts/NotificationsContext";
@@ -163,13 +167,24 @@ const ChannelShowPageContent: React.FC = () => {
     error: channelError,
     refetch: refetchChannel,
     dataUpdatedAt: channelUpdatedAt,
+    fetchStatus: channelFetchStatus,
   } = useQuery({
     queryKey: ["channel", channelId],
     queryFn: async () => {
       // Ensure asset cookie is set before loading channel data (which includes messages)
       // This prevents race conditions where images fail to load
       await issueAssetCookie();
-      return channelsService.show(channelId);
+      const response = await channelsService.show(channelId);
+      if (user) cacheConversationChannel(user.id, response.channel);
+      return response;
+    },
+    // Opened offline, or while it loads: the channel as last seen here
+    // (PCORE-879)
+    placeholderData: () => {
+      const cached = user
+        ? readCachedConversation(user.id, channelId)?.channel
+        : undefined;
+      return cached ? { channel: cached } : undefined;
     },
     enabled: !!channelId,
     // A 404 means the channel is gone or the user isn't (or is no longer) a
@@ -180,7 +195,14 @@ const ChannelShowPageContent: React.FC = () => {
 
   // After a failed refetch react-query keeps the old data, so check the error
   const channelNotFound = isNotFoundError(channelError);
-  const loadedChannel = channelNotFound ? undefined : channelData?.channel;
+  // A load that failed for another reason (the network) keeps the channel
+  // as last seen on this device (PCORE-879)
+  const loadedChannel = channelNotFound
+    ? undefined
+    : (channelData?.channel ??
+      (channelError && user
+        ? readCachedConversation(user.id, channelId)?.channel
+        : undefined));
 
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
@@ -961,9 +983,12 @@ const ChannelShowPageContent: React.FC = () => {
               }
               lastReadAt={readMarker.lastReadAt}
               // The list waits for the read state, as the channel may still be
-              // loading; if that fails it opens on the newest messages
+              // loading; if that fails, or waits for the network (opened
+              // offline, PCORE-879), it opens on the newest messages
               readStateReady={
-                readMarker.ready || (!!channelError && !channelNotFound)
+                readMarker.ready ||
+                (!!channelError && !channelNotFound) ||
+                channelFetchStatus === "paused"
               }
               // DMs keep the plain empty state
               intro={

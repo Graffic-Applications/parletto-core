@@ -174,6 +174,8 @@ describe("ChannelShowPage while the channel loads", () => {
   const text = () => container.textContent ?? "";
 
   beforeEach(() => {
+    // A channel an earlier test loaded would draw from the cache (PCORE-879)
+    window.localStorage.clear();
     mockChannels = [listed];
     mockDirectMessages = [];
     mockComposerMounts = 0;
