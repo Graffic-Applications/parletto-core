@@ -26,6 +26,7 @@ import { setTimeFormatPreference } from "../lib/utils/timeFormat";
 import { pushRecentEmoji, RECENT_EMOJI_EVENT } from "../lib/utils/recentEmoji";
 import { browserTimeZone } from "../lib/utils/localTime";
 import { hasNotificationSchedule } from "../lib/utils/notificationSchedule";
+import { registerOfflineShell } from "../lib/utils/offlineShell";
 import {
   UNAUTHORIZED_EVENT,
   confirmSignedOut,
@@ -57,6 +58,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [loading, setLoading] = useState(() => user === null);
   // False once the server says there is no assets CDN; then there is nothing to refresh.
   const assetCookieEnabled = useRef(true);
+  const offlineShellRegistered = useRef(false);
 
   const issueAssetCookie = async () => {
     if (!assetCookieEnabled.current) return;
@@ -73,6 +75,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const response = await usersService.current();
       setUser(response.user);
       if (response.user) {
+        // Signed in on a page served signed out (the sign-in pages go on
+        // without a page load): this is when the app can start opening
+        // offline (PCORE-892)
+        if (
+          document.body.dataset.loggedIn === "false" &&
+          !offlineShellRegistered.current
+        ) {
+          offlineShellRegistered.current = true;
+          registerOfflineShell({ signedInHere: true });
+        }
         await issueAssetCookie();
       }
     } catch (error) {

@@ -297,6 +297,47 @@ async function keepShell(response) {
   await trimOfflineAssets(cache);
 }
 
+// A page this worker didn't serve (a sign-in without a page load, as the
+// Android and iOS apps do, or the load that registered it) has nothing kept
+// yet, and the apps may never load another one before going offline
+// (PCORE-892). The page asks for it: the signed-in app page, which is the
+// same layout at every path, and the bundles it already loaded.
+const KEEP_OFFLINE_SHELL = "keep-offline-shell";
+// The root renders the app's layout for a signed-in user, with no redirect
+const OFFLINE_SHELL_SOURCE = "/";
+
+self.addEventListener("message", (event) => {
+  if (!event.data || event.data.type !== KEEP_OFFLINE_SHELL) return;
+  event.waitUntil(keepOfflineShell(event.data.assets).catch(() => {}));
+});
+
+async function keepOfflineShell(assets) {
+  const response = await fetch(new URL(OFFLINE_SHELL_SOURCE, self.location.origin).href, {
+    credentials: "same-origin",
+  });
+  await keepShell(response);
+  if (!(await caches.match(OFFLINE_SHELL_KEY, { cacheName: OFFLINE_CACHE }))) return;
+  const urls = (Array.isArray(assets) ? assets : [])
+    .filter((asset) => typeof asset === "string")
+    .map((asset) => new URL(asset, self.location.origin))
+    .filter(
+      (url) =>
+        url.origin === self.location.origin &&
+        OFFLINE_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+    )
+    .slice(0, OFFLINE_MAX_ASSETS);
+  await Promise.all(
+    urls.map(async (url) => {
+      try {
+        const asset = await fetch(url.href);
+        if (asset.ok && asset.type === "basic") await keepAsset(url.href, asset);
+      } catch (_error) {
+        // That one isn't kept; the others still are
+      }
+    })
+  );
+}
+
 async function offlineAsset(event) {
   const request = event.request;
   try {
