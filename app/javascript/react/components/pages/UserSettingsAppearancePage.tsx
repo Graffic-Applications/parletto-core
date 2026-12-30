@@ -205,7 +205,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                   checked={theme === option.value}
                   onChange={() => void updateTheme(option.value)}
                   aria-describedby={`theme_${option.value}_description`}
-                  className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                  className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                 />
                 <div className="text-sm">
                   <label
@@ -250,7 +250,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={messageDisplay === option.value}
                     onChange={() => void updateMessageDisplay(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -293,7 +293,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={textSize.preference === option.value}
                     onChange={() => textSize.setPreference(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -374,7 +374,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 void updateConvertEmoticons(event.target.checked)
               }
               aria-describedby="convert_emoticons_description"
-              className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+              className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
             />
             <div className="text-sm">
               <label
@@ -414,7 +414,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={timeFormat === option.value}
                     onChange={() => void updateTimeFormat(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -454,7 +454,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={reducedMotion.preference === option.value}
                     onChange={() => reducedMotion.setPreference(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -495,7 +495,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 setHaptics(event.target.checked);
               }}
               aria-describedby="haptic_feedback_description"
-              className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+              className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
             />
             <div className="text-sm">
               <label
