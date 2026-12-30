@@ -18,22 +18,31 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
   end
 
   test "share a photo to a channel from the share sheet" do
-    visit organization_organization_channel_path(@organization, @channel)
+    channel_path = organization_organization_channel_path(@organization, @channel)
+    visit channel_path
     assert_selector "main", style: { transform: "none" }
 
-    # The installed app's service worker, controlling the page
-    result = page.evaluate_async_script(<<~JS)
-      const done = arguments[0];
-      (async () => {
-        await navigator.serviceWorker.register("/service-worker.js");
-        await navigator.serviceWorker.ready;
-        while (!navigator.serviceWorker.controller) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        return "controlled";
-      })().then(done, (error) => done(String(error)));
+    # The installed app's service worker, controlling the page. The app
+    # registers it too, and under load a page whose load began while the
+    # worker was installing misses its claim and is never controlled
+    # (PCORE-901), so once the worker is active, load the page again under it.
+    page.execute_script(<<~JS)
+      navigator.serviceWorker.register("/service-worker.js")
+        .catch((error) => { window.__shareWorkerError = String(error); });
     JS
-    assert_equal "controlled", result
+    wait_until(timeout: 20) do
+      error = page.evaluate_script("window.__shareWorkerError")
+      flunk "The service worker didn't register: #{error}" if error
+      page.evaluate_async_script(<<~JS)
+        const done = arguments[0];
+        navigator.serviceWorker.getRegistration().then((r) => done(!!(r && r.active)), () => done(false));
+      JS
+    end
+    unless page.evaluate_script("!!navigator.serviceWorker.controller")
+      visit channel_path
+      assert_selector "main", style: { transform: "none" }
+    end
+    wait_until(timeout: 20) { page.evaluate_script("!!navigator.serviceWorker.controller") }
 
     # What the system share sheet does: a multipart POST to the manifest's
     # share_target action, without the page's CSRF token. No blob is made
