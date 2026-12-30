@@ -6,6 +6,10 @@ import React, {
   useState,
   useCallback,
 } from "react";
+import {
+  pendingConversation,
+  usePendingMessages,
+} from "../../../lib/pendingMessages";
 import { useNavigate, useParams } from "react-router-dom";
 import { Message } from "../../../types";
 import { messagesService } from "../../../lib/services/messages";
@@ -641,6 +645,10 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     [root, replies, editMessage]
   );
 
+  const pendingReplies = usePendingMessages(
+    pendingConversation("thread", rootMessage.id)
+  );
+
   // ArrowUp in the empty reply form: edit your newest loaded reply
   const handleEditLast = useCallback(() => {
     const reply = findLastEditableMessage(replies, currentUserId);
@@ -702,6 +710,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         olderReplyCount={hasMore ? olderCount : 0}
         loadingOlder={loadingOlder}
         firstNewReplyId={firstNewReplyId}
+        pending={pendingReplies}
       />
 
       {newRepliesPill.visible && (

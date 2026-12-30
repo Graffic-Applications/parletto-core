@@ -10,6 +10,7 @@ import { FlashToasts } from "./components/layout/FlashToasts";
 import { NativePush } from "./lib/hooks/useNativePush";
 import { BrowserNotificationsListener } from "./lib/hooks/useBrowserNotifications";
 import { InboxNotifier } from "./components/layout/InboxNotifier";
+import { PendingMessagesBridge } from "./components/layout/PendingMessagesBridge";
 import { ForegroundRefresher } from "./components/layout/ForegroundRefresher";
 import { AppToaster } from "./components/layout/AppToaster";
 import { ReducedMotion } from "./components/layout/ReducedMotion";
@@ -48,6 +49,7 @@ const App = () => {
                     <BrowserNotificationsListener />
                     <InboxNotifier />
                     <ForegroundRefresher />
+                    <PendingMessagesBridge />
                     <UpdateNotifier />
                     <Routes>
                       {PublicRoutes.map((props) => (

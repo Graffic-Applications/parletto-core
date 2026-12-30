@@ -20,6 +20,11 @@ import { useSendLater } from "../../../lib/hooks/useSendLater";
 import { SendLaterMenu } from "../SendLaterMenu";
 import { ScheduledCountBar, ScheduledForChip } from "../ScheduledNotices";
 import { ScheduledMessagesDialog } from "../../dialogs/ScheduledMessagesDialog";
+import {
+  onPendingMessageSent,
+  pendingConversation,
+  queuePendingMessage,
+} from "../../../lib/pendingMessages";
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -35,6 +40,13 @@ interface ThreadReplyFormProps {
   onEditLast?: () => boolean;
   /** "Also send to #channel": the checkbox's label, none without it */
   alsoSendLabel?: string;
+  /**
+   * A reply shows as "Sending…" in the replies at once and is retried on a
+   * bad connection (PCORE-874). Off where no replies are shown (the Threads
+   * page's inline composer): the reply is awaited there, and goes back into
+   * the composer if it fails.
+   */
+  queueSends?: boolean;
 }
 
 export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
@@ -48,6 +60,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   setReplies,
   onEditLast,
   alsoSendLabel,
+  queueSends = true,
 }) => {
   // Ticked, the reply also shows in the channel's timeline. It is cleared
   // after each reply, like Slack's. A ref so the submit reads the latest.
@@ -124,8 +137,55 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     };
   }, [formRef]);
 
+  const conversation = pendingConversation("thread", rootMessageId);
+  const notFound = (error: unknown) =>
+    reportChannelNotFound(
+      error,
+      channelId,
+      "That thread is no longer available."
+    );
+
+  // A queued reply the server has: into the replies, unless its broadcast
+  // got there first
+  const replyAddedRef = useRef(onReplyAdded);
+  replyAddedRef.current = onReplyAdded;
+  useEffect(() => {
+    if (!queueSends) return;
+    return onPendingMessageSent(conversation, (message) => {
+      setReplies((prev) =>
+        prev.some((m) => m.id === message.id) ? prev : [...prev, message]
+      );
+      scrollDelayed(100);
+      replyAddedRef.current(message);
+    });
+  }, [queueSends, conversation, setReplies, scrollDelayed]);
+
   const { submitForm } = useMessageSubmission({
     formRef,
+    queue: queueSends
+      ? (content) => {
+          const alsoInChannel = alsoSendRef.current;
+          setAlsoSend(false);
+          queuePendingMessage({
+            conversation,
+            content,
+            send: async (idempotencyKey, signal) =>
+              (
+                await messagesService.replies(
+                  channelId,
+                  rootMessageId,
+                  {
+                    content,
+                    ...(alsoInChannel && { also_in_channel: true }),
+                  },
+                  { idempotencyKey, signal }
+                )
+              ).message,
+            onRejected: notFound,
+          });
+          scrollDelayed(100);
+        }
+      : undefined,
     onSubmit: async (content: string) => {
       const response = await messagesService.replies(channelId, rootMessageId, {
         content,
@@ -151,12 +211,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
       return { success: response.success || false };
     },
     onSuccess: clearDraft,
-    onError: (error) =>
-      reportChannelNotFound(
-        error,
-        channelId,
-        "That thread is no longer available."
-      ),
+    onError: notFound,
   });
 
   // "Send later": the reply is scheduled in this thread, with its "Also

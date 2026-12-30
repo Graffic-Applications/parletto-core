@@ -1,7 +1,11 @@
 import React, { useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { TrixEditor } from "../editor";
-import api from "../../lib/api";
+import { messagesService } from "../../lib/services/messages";
+import {
+  pendingConversation,
+  queuePendingMessage,
+} from "../../lib/pendingMessages";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
@@ -98,25 +102,27 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     formRef,
     enabled: !channelArchived,
     intercept: slashCommands.intercept,
-    onSubmit: async (content: string) => {
-      const formData = new FormData();
-      formData.append("message[content]", content);
-
-      // api throws an ApiError carrying the status, so a 404 (no longer a
-      // member) can be told apart from other failures
-      const data = await api.post<{ success?: boolean; redirect_url?: string }>(
-        `/api/v1/channels/${channelId}/messages`,
-        formData,
-      );
-      return {
-        success: data.success || false,
-        redirect_url: data.redirect_url,
-      };
-    },
+    // Shown in the list as "Sending…" at once and retried on a bad
+    // connection, instead of bouncing back into the composer (PCORE-874)
+    queue: (content) =>
+      queuePendingMessage({
+        conversation: pendingConversation("channel", channelId),
+        content,
+        send: async (idempotencyKey, signal) =>
+          (
+            await messagesService.create(
+              channelId,
+              { content },
+              { idempotencyKey, signal },
+            )
+          ).message,
+        onRejected: (error) => reportChannelNotFound(error, channelId),
+      }),
     onSuccess: () => {
       clearDraft();
       onMessageSent?.();
     },
+    // Send later
     onError: (error) => reportChannelNotFound(error, channelId),
   });
 

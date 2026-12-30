@@ -10,6 +10,8 @@ import { THREAD_LIST_LABEL } from "../../../lib/utils/composerLabel";
 import { useLogLive } from "../../../lib/hooks/useLogLive";
 import { groupMessages } from "../../../lib/utils/messageGrouping";
 import type { ViewerImage } from "../../dialogs/ImageDialog";
+import type { PendingMessage } from "../../../lib/pendingMessages";
+import { PendingMessageRows } from "../PendingMessageRow";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -29,6 +31,8 @@ interface ThreadRepliesListProps {
   olderReplyCount?: number;
   // The "New replies" divider goes before this reply; none when null
   firstNewReplyId?: number | null;
+  // Your replies on their way, after the loaded ones (PCORE-874)
+  pending?: PendingMessage[];
 }
 
 export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
@@ -46,6 +50,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
   loadingOlder = false,
   olderReplyCount = 0,
   firstNewReplyId = null,
+  pending = [],
 }) => {
   // Opening another thread into the panel swaps the whole log, which is
   // kept quiet like a page of older replies
@@ -150,6 +155,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
           />
         </Fragment>
       ))}
+      <PendingMessageRows pending={pending} />
     </div>
   );
 };

@@ -121,6 +121,7 @@ const ThreadRowReply: React.FC<{
           repliesContainerRef={repliesRef}
           onReplyAdded={onSent}
           setReplies={noReplies}
+          queueSends={false}
         />
       </div>
     </div>
