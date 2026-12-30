@@ -740,13 +740,17 @@ trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
 
 /* Videos are capped in height, as in Slack: a portrait clip (a phone's
    720×1280) shrinks in width with its aspect ratio kept, instead of filling
-   the message list. Half the screen on a phone. (PCORE-904) */
+   the message list. Half the screen on a phone. At least 300px wide,
+   letterboxed: narrower, Chrome's controls drop the total time. (PCORE-904) */
 .trix-content figure.attachment.attachment--preview video {
   display: block;
   width: auto;
   height: auto;
   max-width: 100%;
+  min-width: min(300px, 100%);
   max-height: 50vh;
+  object-fit: contain;
+  background-color: #000;
 }
 
 @media (min-width: 768px) {

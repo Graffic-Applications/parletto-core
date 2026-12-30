@@ -14,7 +14,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
-- Recorded video clips show their length and can be scrubbed straight away: Chrome's recording had no duration, so the player in the review and in the sent message showed "0:00" with no total and could not seek until the clip had played through. The length is now written into the clip before it is sent, so the stored file is right everywhere (clips sent before this keep the problem). Videos in messages are also capped in height, as in Slack: a portrait video is at most half the screen on a phone and 360 px on a computer, keeping its shape, instead of filling the message list. No migration, no API change. (PCORE-904)
+- Recorded video clips show their length and can be scrubbed straight away: Chrome's recording had no duration, so the player in the review and in the sent message showed "0:00" with no total and could not seek until the clip had played through. The length is now written into the clip before it is sent, so the stored file is right everywhere (clips sent before this keep the problem). Videos in messages are also capped in height, as in Slack: a portrait video is at most half the screen on a phone and 360 px on a computer, keeping its shape (letterboxed to at least 300 px wide, so the player still shows the total time), instead of filling the message list. No migration, no API change. (PCORE-904)
 
 ## [0.1.42] - 2026-12-30
 

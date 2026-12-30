@@ -94,7 +94,8 @@ class VideoClipTest < ApplicationSystemTestCase
   end
 
   # A phone records portrait: the clip in the message is capped at half the
-  # screen's height, keeping its shape (PCORE-904)
+  # screen's height, keeping its shape, letterboxed to 300px so Chrome's
+  # controls keep the total time (PCORE-904)
   test "a portrait clip in a message takes at most half a phone's height" do
     cdp("Emulation.setUserAgentOverride", userAgent: ANDROID_UA)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
@@ -119,13 +120,15 @@ class VideoClipTest < ApplicationSystemTestCase
     wait_until { (message = @channel.messages.order(:id).last) && message.content.embeds.any? }
     video = "[data-message-id='#{message.id}'] video"
     loaded_duration(video)
-    width, height, video_width, video_height = evaluate_script(<<~JS)
-      (() => { const v = document.querySelector(#{video.to_json}); const r = v.getBoundingClientRect(); return [r.width, r.height, v.videoWidth, v.videoHeight]; })()
+    width, height, video_width, video_height, fit = evaluate_script(<<~JS)
+      (() => { const v = document.querySelector(#{video.to_json}); const r = v.getBoundingClientRect(); return [r.width, r.height, v.videoWidth, v.videoHeight, getComputedStyle(v).objectFit]; })()
     JS
     assert_equal [ 720, 1280 ], [ video_width, video_height ]
     assert_operator height, :<=, 844 * 0.55, "at most about half the screen: #{width}×#{height}"
     assert_operator height, :>, 300, "not shrunk to nothing: #{width}×#{height}"
-    assert_in_delta 720.0 / 1280, width / height, 0.02, "keeps its shape: #{width}×#{height}"
+    # The picture is 9:16 within the box, letterboxed, not cropped
+    assert_equal "contain", fit
+    assert_in_delta 300, width, 1, "letterboxed to Chrome's width for the total time: #{width}×#{height}"
   end
 
   # A phone's toolbar has no room for another button: the attach menu has
