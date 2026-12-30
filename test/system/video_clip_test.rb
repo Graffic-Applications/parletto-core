@@ -44,10 +44,9 @@ class VideoClipTest < ApplicationSystemTestCase
     ChannelMembership.create!(user: @user, channel: @channel)
   end
 
+  # The base resets the window, touch and network, not the user agent
   def teardown
-    cdp("Emulation.setTouchEmulationEnabled", enabled: false)
     cdp("Emulation.setUserAgentOverride", userAgent: "")
-    cdp("Emulation.clearDeviceMetricsOverride")
   end
 
   test "a recorded clip is reviewed, sent as a video attachment and the camera released" do
