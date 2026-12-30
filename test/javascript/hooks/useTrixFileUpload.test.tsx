@@ -9,6 +9,7 @@ import { createRoot, Root } from "react-dom/client";
 import { toast } from "sonner";
 import { useTrixFileUpload } from "../../../app/javascript/react/lib/hooks/useTrixFileUpload";
 import { MAX_ATTACHMENT_SIZE } from "../../../app/javascript/react/lib/utils/attachmentLimits";
+import { downscaleImage } from "../../../app/javascript/react/lib/utils/downscaleImage";
 import {
   UNDO_GRACE_MS,
   markSending,
@@ -20,6 +21,10 @@ import type {
 } from "../../../app/javascript/react/lib/types/trix";
 
 jest.mock("sonner", () => ({ toast: { error: jest.fn(), info: jest.fn() } }));
+jest.mock("../../../app/javascript/react/lib/utils/downscaleImage", () => ({
+  ...jest.requireActual("../../../app/javascript/react/lib/utils/downscaleImage"),
+  downscaleImage: jest.fn(async (file: File) => file),
+}));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -320,6 +325,60 @@ describe("useTrixFileUpload removal of pending uploads", () => {
 
       expect(toast.error).toHaveBeenCalledWith("Not allowed");
       expect(notice()).toBeNull();
+    });
+  });
+
+  describe("photos", () => {
+    const camera = (size = 6 * 1024 * 1024) => {
+      const file = new File(["raw"], "IMG_0042.JPG", { type: "image/jpeg" });
+      Object.defineProperty(file, "size", { value: size });
+      return file;
+    };
+
+    beforeEach(() => {
+      FakeXHR.last = null;
+      (toast.error as jest.Mock).mockClear();
+    });
+
+    it("uploads the downscaled photo and captions it with its name and size", async () => {
+      const resized = new File(["jpeg"], "IMG_0042.jpg", { type: "image/jpeg" });
+      (downscaleImage as jest.Mock).mockResolvedValueOnce(resized);
+      const original = camera();
+      const attachment = fakeAttachment({}, original);
+
+      fire("trix-attachment-add", attachment);
+      expect(downscaleImage).toHaveBeenCalledWith(original);
+      // Still encoding: the upload counts, nothing is sent yet
+      expect(FakeXHR.last).toBeNull();
+      await act(async () => {});
+
+      expect(FakeXHR.last!.body!.get("file")).toBe(resized);
+      expect(attachment.getAttributes()).toMatchObject({
+        filename: "IMG_0042.jpg",
+        filesize: resized.size,
+        contentType: "image/jpeg",
+      });
+    });
+
+    it("refuses a photo still over the limit after resizing", async () => {
+      const original = camera(MAX_ATTACHMENT_SIZE + 1);
+      const attachment = fakeAttachment({}, original);
+
+      fire("trix-attachment-add", attachment);
+      await act(async () => {});
+
+      expect(FakeXHR.last).toBeNull();
+      expect(attachment.remove).toHaveBeenCalled();
+      expect(toast.error).toHaveBeenCalledWith("IMG_0042.JPG: File size must be less than 50MB");
+    });
+
+    it("sends a PNG as it is, without resizing", () => {
+      const png = new File(["png"], "Screenshot.png", { type: "image/png" });
+      (downscaleImage as jest.Mock).mockClear();
+      fire("trix-attachment-add", fakeAttachment({}, png));
+
+      expect(downscaleImage).not.toHaveBeenCalled();
+      expect(FakeXHR.last!.body!.get("file")).toBe(png);
     });
   });
 
