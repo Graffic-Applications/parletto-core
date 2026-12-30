@@ -192,6 +192,86 @@ describe("link previews", () => {
       render(<LinkPreviewCard preview={{ ...preview, title: null, description: null }} />);
       expect(card()).toBeNull();
     });
+
+    describe("a YouTube or Vimeo link", () => {
+      const youtube: LinkPreview = {
+        url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42",
+        title: "A video",
+        description: "Watch this",
+        site_name: "YouTube",
+        thumbnail_url: "/uploads/organizations/1/icons/link-preview-yt",
+      };
+      const vimeo: LinkPreview = { url: "https://vimeo.com/76979871", title: "Another", site_name: "Vimeo" };
+      const q = (selector: string, within: ParentNode = container) =>
+        within.querySelector<HTMLElement>(selector);
+      const embeds = () => container.querySelectorAll<HTMLIFrameElement>("iframe");
+
+      it("shows the card with a play button on the thumbnail and loads nothing from the video's host", () => {
+        render(<LinkPreviewCard preview={youtube} />);
+
+        const link = q('[data-testid="link-preview-link"]') as HTMLAnchorElement;
+        expect(link.href).toBe(youtube.url);
+        expect(link.target).toBe("_blank");
+        expect(link.textContent).toContain("A video");
+        const play = q('[data-testid="link-preview-play"]')!;
+        expect(play.getAttribute("aria-label")).toBe("Play video: A video");
+        expect(play.closest("a")).toBeNull();
+        expect(q('[data-testid="link-preview-thumbnail"]', play)!.getAttribute("src")).toBe(youtube.thumbnail_url);
+        expect(embeds()).toHaveLength(0);
+        expect(container.innerHTML).not.toContain("youtube-nocookie");
+      });
+
+      it("plays it in a 16:9 iframe on click and closes it again", () => {
+        render(<LinkPreviewCard preview={youtube} />);
+        act(() => q('[data-testid="link-preview-play"]')!.click());
+
+        const iframe = embeds()[0];
+        expect(iframe.src).toBe("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&start=42");
+        expect(iframe.getAttribute("allow")).toBe("autoplay; fullscreen; picture-in-picture");
+        expect(iframe.getAttribute("referrerpolicy")).toBe("strict-origin-when-cross-origin");
+        expect(iframe.hasAttribute("sandbox")).toBe(false);
+        expect(iframe.parentElement!.className).toContain("aspect-video");
+        expect(q('[data-testid="link-preview-thumbnail"]')).toBeNull();
+
+        act(() => q('[aria-label="Close video"]')!.click());
+        expect(embeds()).toHaveLength(0);
+        expect(q('[data-testid="link-preview-thumbnail"]')).not.toBeNull();
+      });
+
+      it("plays on a grey frame when there is no thumbnail", () => {
+        render(<LinkPreviewCard preview={vimeo} />);
+        const play = q('[data-testid="link-preview-play"]')!;
+        expect(play.parentElement!.className).toContain("bg-gray-200");
+        expect(q("img")).toBeNull();
+
+        act(() => play.click());
+        expect(embeds()[0].src).toBe("https://player.vimeo.com/video/76979871?autoplay=1&dnt=1");
+      });
+
+      it("plays one video at a time", () => {
+        render(
+          <>
+            <LinkPreviewCard preview={youtube} />
+            <LinkPreviewCard preview={vimeo} />
+          </>
+        );
+        const plays = () => container.querySelectorAll<HTMLElement>('[data-testid="link-preview-play"]');
+
+        act(() => plays()[0].click());
+        expect(embeds()).toHaveLength(1);
+
+        act(() => plays()[0].click());
+        expect(embeds()).toHaveLength(1);
+        expect(embeds()[0].src).toContain("player.vimeo.com");
+        expect(plays()).toHaveLength(1);
+      });
+
+      it("keeps the plain card for any other link", () => {
+        render(<LinkPreviewCard preview={{ ...youtube, url: "https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ" }} />);
+        expect(card()!.tagName).toBe("A");
+        expect(q('[data-testid="link-preview-play"]')).toBeNull();
+      });
+    });
   });
 
   describe("Message", () => {
