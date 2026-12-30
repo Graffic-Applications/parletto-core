@@ -273,6 +273,39 @@ Some of the hardening is not shell-only, because browsers had the same gaps:
 There is no in-app "install this app" prompt to hide: the PWA install offer
 comes from the browser itself, and neither web view shows it.
 
+### Text size and the system font size
+
+Settings → Appearance → Text size (PCORE-876) is kept in the web view's
+localStorage and sets `data-text-size` on `<html>`, which scales the root
+font size by a percentage (87.5, 112.5 or 125 %). Default sets nothing.
+Neither shell overrides the web view's own text scaling, so the two compose:
+
+- **Android follows the system font size already.** Android System WebView
+  starts `WebSettings.getTextZoom()` at the system font scale × 100
+  (`AwSettings`' constructor calls `updateFontScaleLocked()`, "By default,
+  scale the text size by the system font scale factor"), unless the app calls
+  `setTextZoom()`, which neither the shell (`ParlettoWebView`,
+  `MainActivity`) nor Capacitor's `Bridge` does. Text zoom scales the
+  rendered text, on top of the root size, so Largest at a 130 % system size
+  is 20 px × 1.3. The WebView reads the scale only when it is created, but
+  `fontScale` is not in MainActivity's `android:configChanges`, so changing
+  it in Android's settings recreates the activity and its WebView. Don't add
+  `setTextZoom(100)`: that would turn this off.
+- **iOS doesn't.** WKWebView ignores Dynamic Type (Settings › Display &
+  Brightness › Text Size, or Accessibility › Larger Text) unless the page
+  opts in with `font: -apple-system-body`, which also sets the font family
+  and a 17 px base at the default size (13 px in Safari on a Mac) and would
+  need a shell-only switch. That is more than a one-line change, so on the
+  iPhone the in-app Text size is the way to get bigger (or smaller) text.
+- **Browsers:** the percentages scale from the browser's own default font
+  size, so a bigger one in the browser's settings still counts. Media
+  queries use the initial font size, so the breakpoints don't move with the
+  setting.
+
+On a phone, text fields (and the composers at Smaller) stay at least 16 px
+(`app/assets/tailwind/application.css`), since iOS Safari zooms the page in
+when a smaller field gets focus.
+
 ## Notifications
 
 PCORE-445 added native push next to Web Push. The rules are WebPushJob's,

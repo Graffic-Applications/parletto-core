@@ -592,7 +592,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
                 <CheckCheck className="w-6 h-6" />
                 <kbd
                   aria-hidden="true"
-                  className="text-[9px] leading-none font-mono text-gray-400"
+                  className="text-[0.5625rem] leading-none font-mono text-gray-400"
                 >
                   {markAllReadShortcutHint.kbd}
                 </kbd>

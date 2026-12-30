@@ -1079,7 +1079,7 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.37 → v0.1.38
 
-It has 2 new migrations, applied on the first boot. This also applies to an upgrade to `main` from v0.1.37. `db/migrate/20261229171742_add_convert_emoticons_to_users.rb` adds a nullable `users.convert_emoticons` column for turning typed emoticons into emoji in the composer (no backfill; empty is on). `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
+It has 2 new migrations, applied on the first boot. An upgrade from v0.1.37 to v0.1.39 or `main` also runs these and nothing more; read [v0.1.38 → v0.1.39](#v0138--v0139) too. `db/migrate/20261229171742_add_convert_emoticons_to_users.rb` adds a nullable `users.convert_emoticons` column for turning typed emoticons into emoji in the composer (no backfill; empty is on). `db/migrate/20261229181437_add_quick_reactions_to_users.rb` adds a nullable `users.quick_reactions` column for the one-click reactions a person chooses (no backfill; empty shows the most recent emoji, as before). They change no data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
@@ -1105,3 +1105,29 @@ The API changes:
 Rolling back to v0.1.37 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version. The first step drops `users.quick_reactions` (people who chose their own quick reactions get the most recent ones again), and the second drops `users.convert_emoticons` (people who turned the conversion off get it back on).
 
 Nothing else changes: no new settings in `.env`. The Android and iOS apps need a new build only for the haptic feedback (see CHANGELOG).
+
+### v0.1.38 → v0.1.39
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.38 needs no restore: run v0.1.38 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.38. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.39 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.39
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The API changes are additive, so bots and scripts need no change:
+
+- **Channel lists:** `GET /api/v1/channels` and `GET /api/v1/channels/direct_messages` have `last_message_at` on each channel, `null` before its first message.
+- **Threads:** `GET /api/v1/threads` has `muted` on each thread.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

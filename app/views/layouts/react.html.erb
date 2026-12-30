@@ -24,6 +24,13 @@
         if (reduceMotion === "on" || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
           root.setAttribute("data-reduced-motion", "");
         }
+        <%# Text size: the Settings choice (lib/utils/textSize.ts, same key),
+            so the first paint is already at that size %>
+        var textSize = null;
+        try { textSize = window.localStorage.getItem("parletto:text-size"); } catch (e) {}
+        if (textSize === "smaller" || textSize === "larger" || textSize === "largest") {
+          root.setAttribute("data-text-size", textSize);
+        }
       })();
     <% end %>
     <style>

@@ -12,7 +12,7 @@ export const TwoFactorBadge: React.FC = () => (
     role="img"
     aria-label="Two-factor sign-in on"
     title="Two-factor sign-in on"
-    className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide rounded bg-green-100 text-green-800"
+    className="shrink-0 inline-flex items-center gap-0.5 px-1.5 py-0.5 text-[0.625rem] font-medium uppercase tracking-wide rounded bg-green-100 text-green-800"
     data-testid="two-factor-badge"
   >
     <svg

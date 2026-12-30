@@ -20,6 +20,8 @@ import {
   type ReducedMotionPreference,
 } from "../../lib/utils/reducedMotion";
 import { useReducedMotion } from "../../lib/hooks/useReducedMotion";
+import { useTextSize } from "../../lib/hooks/useTextSize";
+import { TEXT_SIZE_OPTIONS } from "../../lib/utils/textSize";
 import {
   readHapticsEnabled,
   writeHapticsEnabled,
@@ -58,16 +60,17 @@ const reducedMotionDescription = (
         systemReduces ? "reduced" : "animated"
       }).`;
 
-// Light, Dark or Match system, the message display, the skin tone,
-// emoticons, the quick reactions, the time format, Reduce motion and Haptic
-// feedback. Saved as soon as picked; the user in AuthContext drives the first
-// six, so there is no reload. Reduce motion and Haptic feedback are kept on
-// this device, like device settings.
+// Light, Dark or Match system, the message display, the text size, the skin
+// tone, emoticons, the quick reactions, the time format, Reduce motion and
+// Haptic feedback. Saved as soon as picked; the user in AuthContext drives
+// the account ones, so there is no reload. Text size, Reduce motion and
+// Haptic feedback are kept on this device, like device settings.
 export const UserSettingsAppearancePage: React.FC = () => {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const [saving, setSaving] = useState(false);
   const reducedMotion = useReducedMotion();
+  const textSize = useTextSize();
   const [haptics, setHaptics] = useState(readHapticsEnabled);
   // The same tone as the emoji pickers' selector
   const { skinTone, setSkinTone } = useSkinTone();
@@ -176,7 +179,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
       <div className="max-w-4xl">
         <PageHeader
           title="Appearance"
-          description="Choose how Parletto looks to you, how messages are laid out, your emoji skin tone, emoticons and quick reactions, how it shows times, and how much it moves and buzzes."
+          description="Choose how Parletto looks to you, how messages are laid out, the text size, your emoji skin tone, emoticons and quick reactions, how it shows times, and how much it moves and buzzes."
           onBack={() => navigate("/user/settings")}
           backAriaLabel="Back to settings"
         />
@@ -202,7 +205,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                   checked={theme === option.value}
                   onChange={() => void updateTheme(option.value)}
                   aria-describedby={`theme_${option.value}_description`}
-                  className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                  className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                 />
                 <div className="text-sm">
                   <label
@@ -247,7 +250,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={messageDisplay === option.value}
                     onChange={() => void updateMessageDisplay(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -265,7 +268,50 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
             })}
           </div>
         </fieldset>
-        
+
+        <fieldset className="mt-6 bg-white border border-gray-200 rounded-lg p-6">
+          <legend className="sr-only">Text size</legend>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">
+            Text size
+          </h3>
+          <p className="text-sm text-gray-600 mb-4">
+            Makes all of Parletto smaller or bigger. Saved on this device only.
+          </p>
+          <div className="space-y-3">
+            {TEXT_SIZE_OPTIONS.map((option) => {
+              const id = `text_size_${option.value}`;
+              return (
+                <div
+                  key={id}
+                  className="relative flex items-start gap-3 p-3 border border-gray-200 rounded-md hover:bg-gray-50 has-[:checked]:border-parletto-plum"
+                >
+                  <input
+                    type="radio"
+                    id={id}
+                    name="text_size"
+                    value={option.value}
+                    checked={textSize.preference === option.value}
+                    onChange={() => textSize.setPreference(option.value)}
+                    aria-describedby={`${id}_description`}
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
+                  />
+                  <div className="text-sm">
+                    <label
+                      htmlFor={id}
+                      className="block font-medium text-gray-900 cursor-pointer after:absolute after:inset-0"
+                    >
+                      {option.label}
+                    </label>
+                    <p id={`${id}_description`} className="text-gray-600">
+                      {option.description}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+
         <fieldset className="mt-6 bg-white border border-gray-200 rounded-lg p-6">
           <legend className="sr-only">Skin tone</legend>
           <h3 className="text-lg font-semibold text-gray-900 mb-1">
@@ -328,7 +374,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 void updateConvertEmoticons(event.target.checked)
               }
               aria-describedby="convert_emoticons_description"
-              className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+              className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
             />
             <div className="text-sm">
               <label
@@ -368,7 +414,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={timeFormat === option.value}
                     onChange={() => void updateTimeFormat(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -408,7 +454,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                     checked={reducedMotion.preference === option.value}
                     onChange={() => reducedMotion.setPreference(option.value)}
                     aria-describedby={`${id}_description`}
-                    className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+                    className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
                   />
                   <div className="text-sm">
                     <label
@@ -449,7 +495,7 @@ const updateMessageDisplay = async (next: MessageDisplay) => {
                 setHaptics(event.target.checked);
               }}
               aria-describedby="haptic_feedback_description"
-              className="relative z-10 mt-1 h-4 w-4 accent-parletto-plum"
+              className="relative z-10 mt-1 h-4 w-4 shrink-0 accent-parletto-plum"
             />
             <div className="text-sm">
               <label
