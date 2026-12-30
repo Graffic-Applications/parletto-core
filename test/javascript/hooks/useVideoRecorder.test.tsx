@@ -65,6 +65,16 @@ describe("useVideoRecorder", () => {
     return null;
   };
 
+  // The clip is read before review: jsdom's FileReader answers on Node's
+  // setImmediate, which isn't on the window and isn't faked
+  const { setImmediate } = jest.requireActual<typeof import("timers")>("timers");
+  const settle = () =>
+    act(async () => {
+      for (let i = 0; i < 5; i++) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+    });
+
   const open = async () => {
     await act(async () => {
       await recorder.open();
@@ -125,6 +135,7 @@ describe("useVideoRecorder", () => {
     expect(recorder.elapsed).toBeCloseTo(1, 0);
 
     act(() => recorder.stop());
+    await settle();
     expect(recorder.status).toBe("review");
     // Off while the clip is reviewed
     expect(trackStop).toHaveBeenCalledTimes(2);
@@ -148,6 +159,7 @@ describe("useVideoRecorder", () => {
     act(() => recorder.record());
 
     act(() => jest.advanceTimersByTime(3250));
+    await settle();
 
     expect(recorder.status).toBe("review");
     expect(trackStop).toHaveBeenCalled();
@@ -170,6 +182,8 @@ describe("useVideoRecorder", () => {
     await open();
     act(() => recorder.record());
     act(() => recorder.stop());
+    await settle();
+    expect(recorder.status).toBe("review");
     act(() => recorder.close());
     expect(recorder.status).toBe("idle");
     expect(trackStop).toHaveBeenCalledTimes(6);

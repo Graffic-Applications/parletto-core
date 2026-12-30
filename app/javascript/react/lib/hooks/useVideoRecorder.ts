@@ -8,6 +8,7 @@ import {
   preferredVideoRecordingType,
   videoClipFile,
 } from "../utils/videoClip";
+import { withWebmDuration } from "../utils/webmDuration";
 
 /**
  * idle: closed. starting: waiting for the camera (the permission prompt).
@@ -232,19 +233,27 @@ export function useVideoRecorder({
         return;
       }
       const type = recorder.mimeType || chunks[0].type;
-      const file = videoClipFile(new Blob(chunks, { type }));
-      const recorded = { file, url: URL.createObjectURL(file) };
-      clipRef.current = recorded;
-      setClip(recorded);
-      setStatus("review");
+      // Chrome's WebM says nothing of its length: without it there is no
+      // total time and no seeking until the clip has played through
+      const durationMs = Date.now() - startedAt;
+      void withWebmDuration(new Blob(chunks, { type }), durationMs).then(
+        (blob) => {
+          if (session !== sessionRef.current) return;
+          const file = videoClipFile(blob);
+          const recorded = { file, url: URL.createObjectURL(file) };
+          clipRef.current = recorded;
+          setClip(recorded);
+          setStatus("review");
+        }
+      );
     });
 
     recorderRef.current = recorder;
     recorder.start();
+    const startedAt = Date.now();
     setElapsed(0);
     setStatus("recording");
 
-    const startedAt = Date.now();
     timerRef.current = setInterval(() => {
       const seconds = (Date.now() - startedAt) / 1000;
       setElapsed(Math.min(seconds, maxSeconds));
