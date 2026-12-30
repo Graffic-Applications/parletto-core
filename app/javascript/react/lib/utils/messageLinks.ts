@@ -9,6 +9,9 @@ export const MESSAGE_HIGHLIGHT_MS = 3000;
 const FIND_INTERVAL_MS = 50;
 const FIND_ATTEMPTS = 60;
 const HIGHLIGHT_CLASSES = ["bg-yellow-100", "transition-colors"];
+// Fired on the linked message's row: a long one is never left folded
+// (useCollapsedLongText)
+export const EXPAND_LONG_TEXT_EVENT = "parletto:expand-long-text";
 
 export const messagePath = (
   organizationId: number | string,
@@ -80,6 +83,7 @@ export const highlightMessage = (
       if (++attempts < FIND_ATTEMPTS) findTimer = setTimeout(find, FIND_INTERVAL_MS);
       return;
     }
+    element.dispatchEvent(new Event(EXPAND_LONG_TEXT_EVENT));
     element.scrollIntoView?.({ block: "center" });
     element.classList.add(...HIGHLIGHT_CLASSES);
     element.setAttribute("data-link-highlight", "true");
