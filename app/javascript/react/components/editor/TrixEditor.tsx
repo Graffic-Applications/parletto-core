@@ -23,6 +23,9 @@ import { AttachMenu, prefersAttachMenu } from "./AttachMenu";
 import { VoiceRecordButton, VoiceRecordingBar } from "./VoiceRecorder";
 import { useVoiceRecorder } from "../../lib/hooks/useVoiceRecorder";
 import { voiceRecordingSupported } from "../../lib/utils/voiceClip";
+import { VideoRecordButton, VideoRecorderDialog } from "./VideoRecorder";
+import { useVideoRecorder } from "../../lib/hooks/useVideoRecorder";
+import { videoRecordingSupported } from "../../lib/utils/videoClip";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { useEmojiAutocomplete } from "../../lib/hooks/useEmojiAutocomplete";
@@ -94,6 +97,11 @@ interface TrixEditorProps {
    */
   voiceClips?: boolean;
   /**
+   * Show the camera button, which records a video clip and sends it as an
+   * attachment. Hidden where the browser can't record video.
+   */
+  videoClips?: boolean;
+  /**
    * Turn typed emoticons into emoji (":) " → "🙂 "), as the user's setting
    * says. On for message composers; off for documents.
    */
@@ -119,11 +127,14 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   slashCommands,
   toolbarActions,
   voiceClips = false,
+  videoClips = false,
   emoticons = true,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canRecord] = React.useState(voiceRecordingSupported);
   const showVoiceClips = voiceClips && canRecord && !disabled;
+  const [canRecordVideo] = React.useState(videoRecordingSupported);
+  const showVideoClips = videoClips && canRecordVideo && !disabled;
 
   // Automatically show send button on mobile if not explicitly set
   const isMobile = isMobileDevice();
@@ -150,7 +161,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     sendButtonTemplateSelector: shouldShowSendButton
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
-    withActionsSlot: !!toolbarActions || showVoiceClips,
+    withActionsSlot: !!toolbarActions || showVoiceClips || showVideoClips,
     withEmojiButton: !disabled,
   });
 
@@ -302,21 +313,21 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     sendButton.classList.toggle("cursor-not-allowed", hasPendingUploads);
   }, [hasPendingUploads]);
 
-  // Voice clips: a finished recording goes in as a file, through the same
-  // upload as any attachment, and the message is sent once it has uploaded
-  // (with whatever was typed). A failed upload removes the attachment, so
-  // nothing is sent.
+  // Voice and video clips: a finished recording goes in as a file, through
+  // the same upload as any attachment, and the message is sent once it has
+  // uploaded (with whatever was typed). A failed upload removes the
+  // attachment, so nothing is sent.
   const micButtonRef = useRef<HTMLButtonElement | null>(null);
   const [voiceAnnouncement, setVoiceAnnouncement] = React.useState("");
   const stopWaitingForClipRef = useRef<(() => void) | null>(null);
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
-  const sendVoiceClip = React.useCallback(
-    (file: File) => {
+  const sendClip = React.useCallback(
+    (file: File, announcement: string) => {
       const editorElement = editorRef.current as TrixEditorElement | null;
       const editor = editorElement?.editor;
       if (!editorElement || !editor?.insertFiles) return;
-      setVoiceAnnouncement("Sending voice clip");
+      setVoiceAnnouncement(announcement);
       stopWaitingForClipRef.current?.();
       const check = () => {
         const attachment = editor
@@ -343,6 +354,10 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     [editorRef]
   );
   React.useEffect(() => () => stopWaitingForClipRef.current?.(), []);
+  const sendVoiceClip = React.useCallback(
+    (file: File) => sendClip(file, "Sending voice clip"),
+    [sendClip]
+  );
   const voiceRecorder = useVoiceRecorder({ onRecorded: sendVoiceClip });
   React.useEffect(() => {
     if (voiceRecorder.status === "recording") {
@@ -367,6 +382,23 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     focusMicRef.current = false;
     micButtonRef.current?.focus();
   });
+
+  // Video clips (PCORE-893): recorded in a sheet, sent the same way
+  const sendVideoClip = React.useCallback(
+    (file: File) => sendClip(file, "Sending video clip"),
+    [sendClip]
+  );
+  const videoRecorder = useVideoRecorder({ onRecorded: sendVideoClip });
+  const closeVideoRecording = React.useCallback(
+    (how: "sent" | "cancelled") => {
+      if (how === "sent") {
+        (editorRef.current as HTMLElement | null)?.focus();
+      } else {
+        setVoiceAnnouncement("Video clip discarded");
+      }
+    },
+    [editorRef]
+  );
 
   // Auto-resize
   useTrixAutoResize({
@@ -577,11 +609,17 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       )}
 
       {actionsSlot &&
-        (toolbarActions || showVoiceClips) &&
+        (toolbarActions || showVoiceClips || showVideoClips) &&
         createPortal(
           <>
             {showVoiceClips && (
               <VoiceRecordButton ref={micButtonRef} recorder={voiceRecorder} />
+            )}
+            {showVideoClips && (
+              <VideoRecordButton
+                recorder={videoRecorder}
+                disabled={voiceRecorder.status !== "idle"}
+              />
             )}
             {toolbarActions}
           </>,
@@ -589,15 +627,21 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         )}
 
       {showVoiceClips && (
-        <>
-          <VoiceRecordingBar
-            recorder={voiceRecorder}
-            onClose={closeVoiceRecording}
-          />
-          <div className="sr-only" role="status" aria-live="polite">
-            {voiceAnnouncement}
-          </div>
-        </>
+        <VoiceRecordingBar
+          recorder={voiceRecorder}
+          onClose={closeVoiceRecording}
+        />
+      )}
+      {showVideoClips && (
+        <VideoRecorderDialog
+          recorder={videoRecorder}
+          onClose={closeVideoRecording}
+        />
+      )}
+      {(showVoiceClips || showVideoClips) && (
+        <div className="sr-only" role="status" aria-live="polite">
+          {voiceAnnouncement}
+        </div>
       )}
 
       <AttachMenu

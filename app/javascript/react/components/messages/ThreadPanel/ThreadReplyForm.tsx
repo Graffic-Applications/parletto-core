@@ -271,6 +271,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           showSendButton
           autoFocus={autoFocus}
           voiceClips={!editing}
+          videoClips={!editing}
           className="chat-trix-editor"
           toolbarActions={
             editing ? undefined : (

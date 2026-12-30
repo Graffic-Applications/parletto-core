@@ -190,6 +190,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           showSendButton
           onSubmit={send}
           voiceClips={!editing}
+          videoClips={!editing}
           slashCommands={slashCommands.commands}
           className="chat-trix-editor"
           toolbarActions={
