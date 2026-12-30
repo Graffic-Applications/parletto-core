@@ -20,7 +20,9 @@ end
 Capybara::Selenium::Driver::ChromeDriver.prepend(ClearStorageForAppOrigin)
 
 class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
-  driven_by :selenium, using: :headless_chrome, screen_size: [ 1400, 1400 ] do |options|
+  SCREEN_SIZE = [ 1400, 1400 ].freeze
+
+  driven_by :selenium, using: :headless_chrome, screen_size: SCREEN_SIZE do |options|
     # Each test worker reuses one Chrome. Once a test has logged in, Chrome's
     # password manager (save prompt, leak check of "parletto-demo-42") can open
     # browser UI that keeps the keyboard. Later tests' fill_in then types into
@@ -94,6 +96,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   def before_teardown
     super
   ensure
+    reset_browser_emulation
     clear_app_storage
     remove_cable_connects_script
     remove_notifications_prompt_script
@@ -105,9 +108,31 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     ActionController::Base.allow_forgery_protection = @original_forgery_protection
   end
 
+  # The window, the device and the network a test emulated outlive it in the
+  # reused Chrome: after a phone test's resize_to(390, 844), every later
+  # "desktop" test ran on the phone layout (no sidebar, Enter a new line) and
+  # failed (PCORE-887). Runs after the failure screenshot, before the visit
+  # below, which an offline network would fail.
+  def reset_browser_emulation
+    browser = page.driver.browser
+    browser.execute_cdp("Network.enable")
+    browser.execute_cdp("Network.emulateNetworkConditions", offline: false, latency: 0,
+      downloadThroughput: -1, uploadThroughput: -1)
+    browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
+    browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    page.current_window.resize_to(*SCREEN_SIZE) unless page.current_window.size == SCREEN_SIZE
+  end
+
+  # Also deletes the service worker and Cache Storage, so the next test
+  # starts with no worker answering its pages from what it kept. Chrome
+  # deletes them outright: a page's unregister() only marks a worker that
+  # controls the page, and the next test's register() brought it back
+  # without activating it again, so its page never got a controller.
   def clear_app_storage
     visit "/robots.txt"
     execute_script("localStorage.clear(); sessionStorage.clear()")
+    page.driver.browser.execute_cdp("Storage.clearDataForOrigin",
+      origin: Capybara.current_session.server.base_url, storageTypes: "service_workers,cache_storage")
   end
 
   # Console errors and failed requests (e.g. a 401) the page logged since the

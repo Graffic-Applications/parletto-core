@@ -21,19 +21,6 @@ class OfflineLaunchSystemTest < ApplicationSystemTestCase
       user: @author, channel: @channel, organization: @organization)
   end
 
-  def teardown
-    network_offline(false) if @went_offline
-    # The next test starts with no worker and nothing kept
-    evaluate_async_script(<<~JS) rescue nil
-      const done = arguments[0];
-      Promise.all([
-        navigator.serviceWorker.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))),
-        caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name)))),
-      ]).then(() => done(true), () => done(false));
-    JS
-    super
-  end
-
   test "on the phone, the app opens offline on the sidebar and the last messages, and catches up online" do
     page.current_window.resize_to(390, 844)
     log_in_as(@user)
@@ -96,7 +83,6 @@ class OfflineLaunchSystemTest < ApplicationSystemTestCase
 
   private
     def network_offline(offline)
-      @went_offline = offline
       page.driver.browser.execute_cdp("Network.enable")
       page.driver.browser.execute_cdp("Network.emulateNetworkConditions",
         offline: offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1)

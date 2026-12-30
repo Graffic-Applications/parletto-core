@@ -25,8 +25,6 @@ class ThreadPanelLayoutSystemTest < ApplicationSystemTestCase
     page.current_window.resize_to(800, 1000)
     open_thread
     assert_header_controls_clickable
-  ensure
-    page.current_window.resize_to(1400, 1400)
   end
 
   private

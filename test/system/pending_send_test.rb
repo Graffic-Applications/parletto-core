@@ -51,8 +51,6 @@ class PendingSendSystemTest < ApplicationSystemTestCase
   def teardown
     HeldSend.mode = nil
     HeldSend.released = false
-    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
-    page.driver.browser.execute_cdp("Emulation.setTouchEmulationEnabled", enabled: false)
     super
   end
 
