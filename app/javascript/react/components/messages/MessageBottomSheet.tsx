@@ -27,9 +27,12 @@ import {
   ChevronDown,
   ChevronRight,
   X,
+  Eye,
+  EyeOff,
   Flag,
   Ban,
 } from "lucide-react";
+import type { MediaToggleMenuItem } from "../../lib/utils/collapsibleMedia";
 import { useQuickReactions } from "../../lib/hooks/useQuickReactions";
 import { SHEET_QUICK_REACTIONS } from "../../lib/utils/recentEmoji";
 import { ReactionEmoji } from "../ui/ReactionEmoji";
@@ -78,6 +81,9 @@ interface MessageBottomSheetProps {
   onMarkUnread?: (messageId: number) => void;
   // Given when the message shows a link preview the user may remove
   onRemoveLinkPreview?: () => void;
+  // Given when the message has images, video or a link preview the reader
+  // can hide on this device
+  mediaToggle?: MediaToggleMenuItem;
 }
 
 // Tab moves between these, and stays inside the sheet
@@ -101,6 +107,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   onThreadMuteChange,
   onMarkUnread,
   onRemoveLinkPreview,
+  mediaToggle,
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
   // The organization's own emoji, in a "Custom" group
@@ -269,6 +276,11 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleRemind = (preset: ReminderPreset) => {
     void messageReminders?.remind(message, preset);
+    closeSheet();
+  };
+
+  const handleToggleMedia = () => {
+    mediaToggle?.onToggle();
     closeSheet();
   };
 
@@ -906,6 +918,14 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 icon={Pencil}
                 label="Edit message"
                 onClick={handleEdit}
+              />
+            )}
+
+            {mediaToggle && !message.deleted && (
+              <MenuItem
+                icon={mediaToggle.collapsed ? Eye : EyeOff}
+                label={mediaToggle.label}
+                onClick={handleToggleMedia}
               />
             )}
 
