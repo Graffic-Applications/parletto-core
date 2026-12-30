@@ -41,6 +41,22 @@ export const VideoRecordButton = React.forwardRef<
 });
 VideoRecordButton.displayName = "VideoRecordButton";
 
+/** The video's current picture as a JPEG data URL, if it is showing one. */
+function videoFrame(video: HTMLVideoElement | null): string | undefined {
+  if (!video?.videoWidth || !video.videoHeight) return undefined;
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext("2d");
+    if (!context) return undefined;
+    context.drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg", 0.8);
+  } catch {
+    return undefined;
+  }
+}
+
 const BUTTON =
   "flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm rounded-md cursor-pointer min-h-11 md:min-h-9 disabled:opacity-50 disabled:cursor-not-allowed";
 
@@ -75,6 +91,15 @@ export const VideoRecorderDialog: React.FC<VideoRecorderDialogProps> = ({
     video.srcObject = stream;
     if (stream) void video.play?.()?.catch?.(() => {});
   }, [stream]);
+
+  // The review's poster: the camera's picture as recording starts. Without
+  // one, Android's WebView shows its grey play icon over the whole video
+  // instead of the first frame (PCORE-900).
+  const [poster, setPoster] = React.useState<string | undefined>();
+  React.useEffect(() => {
+    if (status === "recording") setPoster(videoFrame(liveRef.current));
+    else if (status !== "review") setPoster(undefined);
+  }, [status]);
 
   // Focus follows the next step, for the keyboard
   React.useEffect(() => {
@@ -135,6 +160,7 @@ export const VideoRecorderDialog: React.FC<VideoRecorderDialogProps> = ({
                 <video
                   key={clip.url}
                   src={clip.url}
+                  poster={poster}
                   controls
                   playsInline
                   className="absolute inset-0 w-full h-full object-contain"
