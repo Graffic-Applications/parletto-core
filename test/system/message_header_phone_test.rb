@@ -27,6 +27,8 @@ class MessageHeaderPhoneTest < ApplicationSystemTestCase
     log_in_as(@olive)
     visit organization_organization_channel_path(@organization, @channel)
     assert_text "Hello from Maxi"
+    # Measured once the phone's channel pane has slid in
+    assert_selector "main", style: { transform: "none" }
 
     header = header_metrics
     assert_equal "nowrap", header["timeWhiteSpace"]
