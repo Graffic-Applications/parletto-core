@@ -22,9 +22,12 @@ class UnreadDividerSystemTest < ApplicationSystemTestCase
     @membership.update!(last_read_at: 1.hour.ago)
     @first_unread = Message.create!(user: @poster, channel: @channel, created_at: 10.minutes.ago,
                                     content: "First unread line")
-    # Taller than the list, so the separator can be scrolled to the top
-    Message.create!(user: @poster, channel: @channel, created_at: 5.minutes.ago,
-                    content: "<div>Second unread line#{'<br>and more' * 60}</div>")
+    # Taller than the list together, so the separator can be scrolled to the
+    # top; each is short enough not to fold under "Show more" (PCORE-915)
+    4.times do |i|
+      Message.create!(user: @poster, channel: @channel, created_at: (5 - i).minutes.ago,
+                      content: "<div>Second unread line#{'<br>and more' * 14}</div>")
+    end
     log_in_as(@user)
   end
 
