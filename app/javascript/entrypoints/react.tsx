@@ -16,9 +16,12 @@ if (typeof window !== "undefined" && window.Trix) {
 import App from "../react/App";
 import { installShellBack } from "../react/lib/utils/shellBack";
 import { installKeyboardInset } from "../react/lib/utils/keyboardInset";
+import { registerOfflineShell } from "../react/lib/utils/offlineShell";
 
 installShellBack();
 installKeyboardInset();
+// Signed in, the app opens offline from what it last loaded (PCORE-879)
+registerOfflineShell();
 
 const container = document.getElementById("react-root");
 if (container) {

@@ -145,6 +145,8 @@ describe("ChannelShowPage when the channel is not accessible", () => {
     );
 
   beforeEach(() => {
+    // A channel an earlier test loaded would draw from the cache (PCORE-879)
+    window.localStorage.clear();
     show.mockReset();
     unarchive.mockReset();
     index.mockReset().mockResolvedValue({
