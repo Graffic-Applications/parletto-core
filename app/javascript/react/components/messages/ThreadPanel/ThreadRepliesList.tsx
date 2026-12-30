@@ -12,6 +12,7 @@ import { groupMessages } from "../../../lib/utils/messageGrouping";
 import type { ViewerImage } from "../../dialogs/ImageDialog";
 import type { PendingMessage } from "../../../lib/pendingMessages";
 import { PendingMessageRows } from "../PendingMessageRow";
+import { UnresolvedMentionsNotice } from "../UnresolvedMentionsNotice";
 
 interface ThreadRepliesListProps {
   rootMessage: Message;
@@ -105,6 +106,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
             }
           }}
         />
+        <UnresolvedMentionsNotice messageId={rootMessage.id} />
       </div>
       {replyCount > 0 && <ReplyCountDividerLine count={replyCount} />}
       {onLoadOlder && (
@@ -153,6 +155,7 @@ export const ThreadRepliesList: React.FC<ThreadRepliesListProps> = ({
               }
             }}
           />
+          <UnresolvedMentionsNotice messageId={reply.id} />
         </Fragment>
       ))}
       <PendingMessageRows pending={pending} />

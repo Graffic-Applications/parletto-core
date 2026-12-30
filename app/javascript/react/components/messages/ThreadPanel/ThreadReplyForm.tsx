@@ -1,6 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { TrixEditor } from "../../editor";
 import { messagesService } from "../../../lib/services/messages";
+import {
+  dismissUnresolvedMentions,
+  showUnresolvedMentions,
+} from "../../../lib/unresolvedMentions";
 import { reportChannelNotFound } from "../../../lib/utils/channelAccess";
 import { Message } from "../../../types";
 import { useScrollToBottom } from "../../../lib/utils/scrollUtils";
@@ -181,6 +185,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
         }
       : undefined,
     onSubmit: async (content: string) => {
+      dismissUnresolvedMentions();
       const response = await messagesService.replies(channelId, rootMessageId, {
         content,
         ...(alsoSendRef.current && { also_in_channel: true }),
@@ -200,6 +205,10 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
         scrollDelayed(100);
         setAlsoSend(false);
         onReplyAdded(response.message);
+        showUnresolvedMentions(
+          response.message.id,
+          response.unresolved_mentions
+        );
       }
 
       return { success: response.success || false };

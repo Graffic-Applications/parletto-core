@@ -69,6 +69,7 @@ import {
   useChannelPins,
 } from "../../contexts/ChannelPinsContext";
 import { ChannelMentionKeywordsContext } from "../../contexts/ChannelMentionKeywordsContext";
+import { UnresolvedMentionsPlaceContext } from "../../contexts/UnresolvedMentionsPlaceContext";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import AddPeopleToChannelDialog from "../forms/AddPeopleToChannelDialog";
 import { Button, LoadingSpinner } from "../ui";
@@ -1001,64 +1002,72 @@ const ChannelShowPageContent: React.FC = () => {
             })}
             className={view === "docs" ? "hidden" : "contents"}
           >
-            <MessageList
-              ref={messageListRef}
-              channelId={channelId}
-              currentUserId={user?.id}
-              threadRootId={threadRootId}
-              linkedMessageId={linkedMessageId}
-              ariaLabel={messageListLabel(channel)}
-              threadChannelLabel={threadChannelLabel(channel)}
-              alsoSendLabel={
-                postingRestricted ? undefined : alsoSendLabel(channel)
+            <UnresolvedMentionsPlaceContext.Provider
+              value={
+                channel.kind === "direct_message"
+                  ? "this conversation"
+                  : `#${channel.name}`
               }
-              // Archived channels and Parletto's DM refuse replies, like the composer
-              repliesClosedNote={
-                systemDm
-                  ? SYSTEM_DM_NOTE
-                  : !channel.archived
-                    ? undefined
-                    : channel.kind === "direct_message"
-                      ? "This conversation is read-only: the bot was revoked."
-                      : "This channel is archived, so the thread takes no new replies."
-              }
-              onSearchFromThread={() =>
-                setSearchOverlayQuery(searchInConversationQuery(channel))
-              }
-              lastReadAt={readMarker.lastReadAt}
-              // The list waits for the read state, as the channel may still be
-              // loading; if that fails, or waits for the network (opened
-              // offline, PCORE-879), it opens on the newest messages
-              readStateReady={
-                readMarker.ready ||
-                (!!channelError && !channelNotFound) ||
-                channelFetchStatus === "paused"
-              }
-              // DMs keep the plain empty state
-              intro={
-                channel.kind === "direct_message" ? undefined : (
-                  <ChannelIntro
-                    channel={channel}
-                    onAddPeople={canAddPeople ? openAddPeople : undefined}
-                    onEditDescription={
-                      canEditTopic ? () => setShowTopicDialog(true) : undefined
-                    }
-                  />
-                )
-              }
-              // Replace the message link in history, so a reload or a copied
-              // address stays on the newest messages
-              onJumpToLatest={() =>
-                setSearchParams(
-                  (current) => {
-                    const params = new URLSearchParams(current);
-                    params.delete(MESSAGE_LINK_PARAM);
-                    return params;
-                  },
-                  { replace: true }
-                )
-              }
-            />
+            >
+              <MessageList
+                ref={messageListRef}
+                channelId={channelId}
+                currentUserId={user?.id}
+                threadRootId={threadRootId}
+                linkedMessageId={linkedMessageId}
+                ariaLabel={messageListLabel(channel)}
+                threadChannelLabel={threadChannelLabel(channel)}
+                alsoSendLabel={
+                  postingRestricted ? undefined : alsoSendLabel(channel)
+                }
+                // Archived channels and Parletto's DM refuse replies, like the composer
+                repliesClosedNote={
+                  systemDm
+                    ? SYSTEM_DM_NOTE
+                    : !channel.archived
+                      ? undefined
+                      : channel.kind === "direct_message"
+                        ? "This conversation is read-only: the bot was revoked."
+                        : "This channel is archived, so the thread takes no new replies."
+                }
+                onSearchFromThread={() =>
+                  setSearchOverlayQuery(searchInConversationQuery(channel))
+                }
+                lastReadAt={readMarker.lastReadAt}
+                // The list waits for the read state, as the channel may still be
+                // loading; if that fails, or waits for the network (opened
+                // offline, PCORE-879), it opens on the newest messages
+                readStateReady={
+                  readMarker.ready ||
+                  (!!channelError && !channelNotFound) ||
+                  channelFetchStatus === "paused"
+                }
+                // DMs keep the plain empty state
+                intro={
+                  channel.kind === "direct_message" ? undefined : (
+                    <ChannelIntro
+                      channel={channel}
+                      onAddPeople={canAddPeople ? openAddPeople : undefined}
+                      onEditDescription={
+                        canEditTopic ? () => setShowTopicDialog(true) : undefined
+                      }
+                    />
+                  )
+                }
+                // Replace the message link in history, so a reload or a copied
+                // address stays on the newest messages
+                onJumpToLatest={() =>
+                  setSearchParams(
+                    (current) => {
+                      const params = new URLSearchParams(current);
+                      params.delete(MESSAGE_LINK_PARAM);
+                      return params;
+                    },
+                    { replace: true }
+                  )
+                }
+              />
+            </UnresolvedMentionsPlaceContext.Provider>
             {previewing ? (
               <div
                 role="region"

@@ -2,6 +2,10 @@ import { useSyncExternalStore } from "react";
 import { ApiError } from "./api";
 import { messagesService } from "./services/messages";
 import { handleApiError } from "./utils/errorHandling";
+import {
+  dismissUnresolvedMentions,
+  showUnresolvedMentions,
+} from "./unresolvedMentions";
 import type { Message } from "../types";
 
 /**
@@ -333,26 +337,27 @@ const sendWithRetries = async (entry: Entry) => {
   }
 };
 
-// One attempt at the POST the target names
+// One attempt at the POST the target names. Its answer also names who the
+// mentions left out, for the sender's notice (PCORE-917)
 const sendTo =
   ({ channelId, rootId, alsoInChannel }: PendingTarget, content: string): Send =>
-  async (idempotencyKey, signal) =>
-    rootId === undefined
-      ? (
-          await messagesService.create(
+  async (idempotencyKey, signal) => {
+    const response =
+      rootId === undefined
+        ? await messagesService.create(
             channelId,
             { content },
             { idempotencyKey, signal }
           )
-        ).message
-      : (
-          await messagesService.replies(
+        : await messagesService.replies(
             channelId,
             rootId,
             { content, ...(alsoInChannel && { also_in_channel: true }) },
             { idempotencyKey, signal }
-          )
-        ).message;
+          );
+    showUnresolvedMentions(response.message?.id, response.unresolved_mentions);
+    return response.message;
+  };
 
 /** Shows the message at once and sends it, retrying on a bad connection */
 export const queuePendingMessage = ({
@@ -362,6 +367,8 @@ export const queuePendingMessage = ({
   send,
   onRejected,
 }: QueueOptions): string => {
+  // The next send takes the not-in-channel notice away
+  dismissUnresolvedMentions();
   const key = newKey();
   seenKeys.add(key);
   entries = [

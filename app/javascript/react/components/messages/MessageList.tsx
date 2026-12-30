@@ -71,6 +71,7 @@ import {
   usePendingMessages,
 } from "../../lib/pendingMessages";
 import { PendingMessageRows } from "./PendingMessageRow";
+import { UnresolvedMentionsNotice } from "./UnresolvedMentionsNotice";
 
 // How close to the visible top the sentinel loads the previous page
 const SENTINEL_MARGIN_PX = 80;
@@ -1120,6 +1121,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
                     }
                   }}
                 />
+                <UnresolvedMentionsNotice messageId={message.id} />
               </Fragment>
             ))}
           </div>
