@@ -53,7 +53,7 @@ class JumpToDateTest < ApplicationSystemTestCase
     end
     assert_no_selector "[role='menu']"
 
-    click_on "Jump to latest messages"
+    click_on "Jump to present"
     within("#messages") { assert_text "Today line 59" }
   end
 

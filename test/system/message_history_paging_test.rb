@@ -61,7 +61,7 @@ class MessageHistoryPagingSystemTest < ApplicationSystemTestCase
       assert_text "History line 40"
       assert_no_text "History line 64"
     end
-    assert_button "Jump to latest messages"
+    assert_button "Jump to present"
   end
 
   private

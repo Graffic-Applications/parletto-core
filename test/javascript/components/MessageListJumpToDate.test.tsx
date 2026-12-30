@@ -203,7 +203,7 @@ describe("MessageList jump to date", () => {
       container.querySelector("[data-message-id='2']")?.getAttribute("data-link-highlight")
     ).toBe("true");
     // Away from the newest page, as after a message link
-    expect(byText("button", "Jump to latest messages")).toBeTruthy();
+    expect(byText("button", "Jump to present ↓")).toBeTruthy();
   });
 
   it("asks for last week and last month from the user's local midnight", async () => {
@@ -237,7 +237,7 @@ describe("MessageList jump to date", () => {
 
     expect(index).toHaveBeenCalledTimes(1);
     expect(ids()).toEqual([1, 2, 3, 4]);
-    expect(byText("button", "Jump to latest messages")).toBeUndefined();
+    expect(byText("button", "Jump to present ↓")).toBeUndefined();
   });
 
   it("jumps to a specific date picked in the dialog", async () => {
