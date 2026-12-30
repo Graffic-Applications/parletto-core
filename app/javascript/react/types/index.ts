@@ -132,6 +132,18 @@ export interface OrganizationSettingsLink {
   web_only: boolean;
 }
 
+// A conversation's last message as the phone's DMs tab shows it: preview
+// is its plain text (up to 120 characters, mentions as @name, files left
+// out) and kind says what it carries when that is empty
+export interface LastMessage {
+  id: number;
+  // null for an app message, which is nobody's own
+  user_id: number | null;
+  preview: string;
+  created_at: string;
+  kind: "text" | "photo" | "video" | "voice_clip" | "file" | "poll" | "forward";
+}
+
 export interface Channel {
   id: number;
   name: string;
@@ -153,6 +165,9 @@ export interface Channel {
   // When its last message was posted, for the sidebar's "By recent
   // activity" order; null before the first one
   last_message_at?: string | null;
+  // A DM's last message, for the phone's DMs tab (PCORE-880); null
+  // before the first one, absent outside the DM list
+  last_message?: LastMessage | null;
   // Starred by the current user: listed under Starred in the sidebar
   starred?: boolean;
   // Muted by the current user: dimmed and listed last in its sidebar section
