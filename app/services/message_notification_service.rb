@@ -110,7 +110,10 @@ class MessageNotificationService
       sender_name: message.author_name,
       timestamp: message.created_at.iso8601,
       message_html: render_message
-    }
+    }.tap do |fields|
+      # The phone's DMs tab shows it under the DM's name (PCORE-880)
+      fields[:last_message] = LastMessagePreview.for_message(message) if message.channel.dm?
+    end
   end
 
   def should_skip_notification?(user)
