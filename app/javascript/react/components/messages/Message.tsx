@@ -45,6 +45,10 @@ import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
 import { isSystemMessage } from "../../lib/utils/messageKind";
 import { parseHtmlInert } from "../../lib/utils/inertHtml";
 import { openOwnLinksInPlace } from "../../lib/utils/messageLinks";
+import {
+  clickedPhotoIndex,
+  layoutImageGalleries,
+} from "../../lib/utils/imageGallery";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
 import type { ViewerImage } from "../dialogs/ImageDialog";
 
@@ -186,15 +190,17 @@ export const Message: React.FC<MessageProps> = ({
   const pin = message.deleted ? undefined : channelPins?.pinFor(message.id);
   // :name: of the organization's custom emoji shows the image
   const { byName: customEmojis } = useCustomEmoji();
-  // The viewer's notification keywords are marked, and links to this
-  // server open in place
+  // The viewer's notification keywords are marked, links to this server
+  // open in place, and several photos show as a grid
   const keywords = contextUser?.notification_keywords;
   const contentHtml = useMemo(
     () =>
-      openOwnLinksInPlace(
-        highlightKeywords(
-          renderCustomEmoji(message.content, customEmojis),
-          keywords
+      layoutImageGalleries(
+        openOwnLinksInPlace(
+          highlightKeywords(
+            renderCustomEmoji(message.content, customEmojis),
+            keywords
+          )
         )
       ),
     [message.content, customEmojis, keywords]
@@ -322,16 +328,18 @@ export const Message: React.FC<MessageProps> = ({
 
     const handleImageClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (target.classList.contains("attachment__preview-image")) {
+      // Every image in the message, so the viewer can move between them,
+      // those past a gallery's "+N" too
+      const imgs = Array.from(
+        container.querySelectorAll<HTMLImageElement>(
+          "img.attachment__preview-image"
+        )
+      );
+      const index = clickedPhotoIndex(target, imgs);
+      if (index !== undefined) {
         e.preventDefault();
         e.stopPropagation();
 
-        // Every image in the message, so the viewer can move between them
-        const imgs = Array.from(
-          container.querySelectorAll<HTMLImageElement>(
-            "img.attachment__preview-image"
-          )
-        );
         const images = imgs.map((img) => ({
           url: img.src,
           downloadUrl:
@@ -342,8 +350,7 @@ export const Message: React.FC<MessageProps> = ({
           filename: img.alt || undefined,
         }));
 
-        const index = imgs.indexOf(target as HTMLImageElement);
-        onImageClick(images, Math.max(0, index));
+        onImageClick(images, index);
       }
     };
 

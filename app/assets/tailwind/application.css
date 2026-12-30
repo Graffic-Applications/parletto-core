@@ -423,6 +423,56 @@ dialog[open].bottom-positioned::backdrop {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+/* Several photos in one message, as Slack (PCORE-897): 2 side by side, 3 as
+   one wide over two, 4 as 2x2, 5 and more as 2x2 with "+N" on the fourth.
+   layoutImageGalleries (lib/utils/imageGallery) sets data-gallery-count on a
+   rendered message's gallery only, so the composer's Trix gallery and a
+   pending message keep their look. Capped at 24rem (Slack-sized) so a desktop 2x2 isn't a
+   wall; on a phone that is the whole message column. Nothing animates. */
+.attachment-gallery[data-gallery-count] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 24rem;
+  margin: 0.5rem 0;
+}
+
+/* Outranks actiontext.css's .trix-content figure.attachment--preview */
+.attachment-gallery[data-gallery-count] > figure.attachment.attachment--preview {
+  position: relative;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 0.5rem;
+}
+
+.attachment-gallery--3[data-gallery-count] > figure.attachment--preview:first-child {
+  grid-column: span 2;
+  aspect-ratio: 2;
+}
+
+/* Square-cropped; the inline style from MessagesHelper sizes a lone photo */
+.attachment-gallery[data-gallery-count] img.attachment__preview-image {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: cover;
+  border-radius: 0 !important;
+}
+
+/* Past the fourth tile: in the viewer and read by a screen reader, not shown */
+.attachment-gallery[data-gallery-count] > figure.attachment.attachment--preview[data-gallery-hidden] {
+  @apply sr-only;
+}
+
+.attachment-gallery__more {
+  @apply absolute inset-0 flex items-center justify-center bg-black/55 text-2xl font-semibold text-white cursor-pointer select-none;
+}
+
 /* A voice clip (any audio attachment) in a message: play button, waveform
    with a range input over it to scrub, and the time (VoiceClipPlayer) */
 .voice-clip-player {
