@@ -6,6 +6,7 @@
  * leave like Logout does, landing on the sign-in page with a notice.
  */
 import { clearUserDrafts } from "./drafts";
+import { clearUserPendingMessages } from "../pendingMessages";
 import { clearUserRecentSearches } from "./recentSearches";
 import { clearOrganizationCache } from "./organizationCache";
 import { loadPage } from "./fullPageLoad";
@@ -62,6 +63,7 @@ export const confirmSignedOut = (userId: number | null): Promise<boolean> => {
           // The next person on this browser must not see them
           if (userId !== null) {
             clearUserDrafts(userId);
+            clearUserPendingMessages(userId);
             clearUserRecentSearches(userId);
             clearOrganizationCache(userId);
           }

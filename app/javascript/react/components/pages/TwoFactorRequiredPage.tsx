@@ -4,6 +4,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { clearUserDrafts } from "../../lib/utils/drafts";
+import { clearUserPendingMessages } from "../../lib/pendingMessages";
 import { clearUserRecentSearches } from "../../lib/utils/recentSearches";
 import { clearOrganizationCache } from "../../lib/utils/organizationCache";
 import { setSigningOut } from "../../lib/utils/signedOut";
@@ -39,6 +40,7 @@ export const TwoFactorRequiredPage: React.FC = () => {
   const logOut = async () => {
     setSigningOut(true);
     if (user) clearUserDrafts(user.id);
+    if (user) clearUserPendingMessages(user.id);
     if (user) clearUserRecentSearches(user.id);
     if (user) clearOrganizationCache(user.id);
     const formData = new FormData();

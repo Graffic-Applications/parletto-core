@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import { TrixEditor } from "../editor";
-import { messagesService } from "../../lib/services/messages";
 import {
   pendingConversation,
   queuePendingMessage,
@@ -108,14 +107,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       queuePendingMessage({
         conversation: pendingConversation("channel", channelId),
         content,
-        send: async (idempotencyKey, signal) =>
-          (
-            await messagesService.create(
-              channelId,
-              { content },
-              { idempotencyKey, signal },
-            )
-          ).message,
+        target: { channelId },
         onRejected: (error) => reportChannelNotFound(error, channelId),
       }),
     onSuccess: () => {
