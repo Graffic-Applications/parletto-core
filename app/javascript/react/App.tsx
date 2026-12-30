@@ -14,6 +14,7 @@ import { PendingMessagesBridge } from "./components/layout/PendingMessagesBridge
 import { ForegroundRefresher } from "./components/layout/ForegroundRefresher";
 import { AppToaster } from "./components/layout/AppToaster";
 import { ReducedMotion } from "./components/layout/ReducedMotion";
+import { TextSize } from "./components/layout/TextSize";
 import { UpdateNotifier } from "./components/layout/UpdateNotifier";
 import PublicRoutes from "./routes/PublicRoutes";
 import OrganizationRoutes from "./routes/OrganizationRoutes";
@@ -34,6 +35,7 @@ const queryClient = new QueryClient({
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
+      <TextSize />
       <ReducedMotion>
         <BrowserRouter>
           <AuthProvider>

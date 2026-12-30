@@ -610,7 +610,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
                       data-search-option
                       className={DIRECTORY_ROW}
                     >
-                      <span className="w-5 h-5 flex-shrink-0 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-[10px] font-semibold overflow-hidden">
+                      <span className="w-5 h-5 flex-shrink-0 rounded-full bg-parletto-plum flex items-center justify-center text-off-white text-[0.625rem] font-semibold overflow-hidden">
                         {person.photo_url ? (
                           <img src={person.photo_url} alt="" className="w-full h-full object-cover" />
                         ) : (

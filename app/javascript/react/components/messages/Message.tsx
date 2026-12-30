@@ -491,7 +491,7 @@ export const Message: React.FC<MessageProps> = ({
               dateTime={message.created_at}
               title={time}
               data-gutter-time
-              className={`text-[10px] leading-5 text-gray-500 whitespace-nowrap group-hover:opacity-100 ${
+              className={`text-[0.625rem] leading-5 text-gray-500 whitespace-nowrap group-hover:opacity-100 ${
                 showBottomSheet ? "opacity-100" : "opacity-0"
               }`}
             >
@@ -580,7 +580,7 @@ export const Message: React.FC<MessageProps> = ({
                 )}
                 {app && (
                   <span
-                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[0.625rem] font-semibold tracking-wide"
                     data-testid="app-badge"
                   >
                     APP
@@ -589,7 +589,7 @@ export const Message: React.FC<MessageProps> = ({
                 {/* Posted with a bot token */}
                 {!app && message.user?.bot && (
                   <span
-                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                    className="px-1 py-px rounded bg-gray-200 text-gray-600 text-[0.625rem] font-semibold tracking-wide"
                     data-testid="bot-badge"
                   >
                     BOT
@@ -721,7 +721,7 @@ export const Message: React.FC<MessageProps> = ({
                   {threadUnread > 0 && (
                     <span
                       data-thread-new
-                      className="inline-flex items-center justify-center text-[11px] leading-none px-1.5 py-1 rounded-full bg-parletto-plum text-off-white font-semibold"
+                      className="inline-flex items-center justify-center text-[0.6875rem] leading-none px-1.5 py-1 rounded-full bg-parletto-plum text-off-white font-semibold"
                     >
                       {threadUnread} new
                     </span>

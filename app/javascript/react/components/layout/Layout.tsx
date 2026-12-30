@@ -594,7 +594,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           {/* Phones have no keyboard shortcut to advertise */}
           <kbd
             aria-hidden="true"
-            className="hidden md:inline text-[10px] font-mono border rounded px-1 text-gray-400"
+            className="hidden md:inline text-[0.625rem] font-mono border rounded px-1 text-gray-400"
           >
             {shortcut.kbd}
           </kbd>
