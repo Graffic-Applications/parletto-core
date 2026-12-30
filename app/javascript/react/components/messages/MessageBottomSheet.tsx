@@ -15,6 +15,7 @@ import {
   Clock,
   Link,
   Copy,
+  SquareCode,
   Pin,
   PinOff,
   Bookmark,
@@ -51,6 +52,8 @@ import { isMobileDevice } from "../../lib/utils/browser_detection";
 import { holdKeyboardForThreadReply } from "../../lib/utils/threadReplyFocus";
 import { useCopyMessageLink } from "../../lib/hooks/useCopyMessageLink";
 import { useCopyMessageText } from "../../lib/hooks/useCopyMessageText";
+import { useCopyMessageCode } from "../../lib/hooks/useCopyMessageCode";
+import { codeBlockLabel } from "../../lib/utils/codeBlocks";
 import { messagePlainText } from "../../lib/utils/messagePlainText";
 import { useThreadMute } from "../../lib/hooks/useThreadMute";
 import { useThreadFollow } from "../../lib/hooks/useThreadFollow";
@@ -132,6 +135,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const [showEditHistoryDialog, setShowEditHistoryDialog] = useState(false);
   const [showForwardDialog, setShowForwardDialog] = useState(false);
   const [reminderTimesOpen, setReminderTimesOpen] = useState(false);
+  const [codeBlocksOpen, setCodeBlocksOpen] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
@@ -163,6 +167,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
   const isRootMessage = message.thread_root_id === null;
   const copyLink = useCopyMessageLink(message);
   const copyText = useCopyMessageText(message);
+  const copyCode = useCopyMessageCode(message);
   const channelPins = useChannelPins();
   const isPinned = channelPins?.isPinned(message.id) ?? false;
   const savedMessages = useSavedMessages();
@@ -235,6 +240,18 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
 
   const handleCopyText = () => {
     copyText?.();
+    setIsClosing(true);
+    setIsAnimating(false);
+    setTimeout(() => {
+      setIsVisible(false);
+      setIsClosing(false);
+      document.body.style.overflow = "";
+      onClose();
+    }, 300);
+  };
+
+  const handleCopyCode = (index: number) => {
+    copyCode.copy(index);
     setIsClosing(true);
     setIsAnimating(false);
     setTimeout(() => {
@@ -420,6 +437,7 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
       setIsClosing(false);
       setIsVisible(true);
       setReminderTimesOpen(false);
+      setCodeBlocksOpen(false);
       openedAtRef.current = Date.now();
       document.body.style.overflow = "hidden";
       // Trigger animation after DOM is ready
@@ -840,6 +858,47 @@ export const MessageBottomSheet: React.FC<MessageBottomSheetProps> = ({
                 label="Copy text"
                 onClick={handleCopyText}
               />
+            )}
+
+            {/* One code block copies straight away; several open a list of
+                their first lines (PCORE-908) */}
+            {copyCode.blocks.length === 1 && (
+              <MenuItem
+                icon={SquareCode}
+                label="Copy code"
+                onClick={() => handleCopyCode(0)}
+              />
+            )}
+
+            {copyCode.blocks.length > 1 && (
+              <>
+                <button
+                  onClick={() => setCodeBlocksOpen(!codeBlocksOpen)}
+                  aria-expanded={codeBlocksOpen}
+                  className="flex items-center gap-3 w-full px-4 py-3 text-left hover:bg-gray-50 active:bg-gray-100 transition-colors text-gray-900"
+                >
+                  <SquareCode className="w-5 h-5" />
+                  <span className="text-base flex-1">Copy code</span>
+                  {codeBlocksOpen ? (
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  ) : (
+                    <ChevronRight className="w-4 h-4 text-gray-400" />
+                  )}
+                </button>
+                {codeBlocksOpen && (
+                  <div role="group" aria-label="Copy code">
+                    {copyCode.blocks.map((block, index) => (
+                      <button
+                        key={index}
+                        onClick={() => handleCopyCode(index)}
+                        className="block w-full pl-12 pr-4 py-2.5 text-left text-sm font-mono text-gray-700 truncate hover:bg-gray-50 active:bg-gray-100"
+                      >
+                        {codeBlockLabel(block)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
 
             {!message.deleted && (
