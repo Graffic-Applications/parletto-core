@@ -8,7 +8,8 @@ import { useNotificationSubscription } from "../../contexts/NotificationsContext
 import { activityService, ActivityItem } from "../../lib/services/activity";
 import { threadsService, ThreadSummary } from "../../lib/services/threads";
 import { useThreadActivity } from "../../lib/hooks/useThreadsUnread";
-import { INBOX_QUERY_KEY } from "../../lib/hooks/useInbox";
+import { INBOX_QUERY_KEY, useInbox } from "../../lib/hooks/useInbox";
+import { ActivityFilter, ACTIVITY_FILTERS, useActivityFilter } from "../../lib/hooks/useActivityFilter";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
@@ -22,6 +23,92 @@ import { InboxInvitations } from "./InboxInvitations";
 
 export const ACTIVITY_EMPTY =
   "No activity yet. Mentions of you, replies in your threads and reactions to your messages show up here.";
+
+// Each chip's label and what its list says when there is nothing in it
+const FILTER_LABELS: Record<ActivityFilter, { label: string; empty: string }> = {
+  all: { label: "All", empty: ACTIVITY_EMPTY },
+  mentions: {
+    label: "Mentions",
+    empty: "No mentions yet. When someone mentions you, it shows up here.",
+  },
+  threads: {
+    label: "Threads",
+    empty: "No thread replies yet. Replies in threads you follow show up here.",
+  },
+  reactions: {
+    label: "Reactions",
+    empty: "No reactions yet. Reactions to your messages show up here.",
+  },
+  invitations: {
+    label: "Invitations",
+    empty: "No invitations. Invitations to join other organizations show up here.",
+  },
+};
+
+/**
+ * The row of filter chips under Activity's title, as Slack's Activity tab:
+ * tabs, so the arrow keys, Home and End move between them. It scrolls
+ * sideways when it doesn't fit a narrow phone.
+ */
+const ActivityFilterChips: React.FC<{
+  filter: ActivityFilter;
+  onChange: (filter: ActivityFilter) => void;
+}> = ({ filter, onChange }) => {
+  const chipRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const onKeyDown = (event: React.KeyboardEvent, index: number) => {
+    const last = ACTIVITY_FILTERS.length - 1;
+    const next =
+      event.key === "ArrowRight"
+        ? index === last ? 0 : index + 1
+        : event.key === "ArrowLeft"
+          ? index === 0 ? last : index - 1
+          : event.key === "Home"
+            ? 0
+            : event.key === "End"
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    onChange(ACTIVITY_FILTERS[next]);
+    chipRefs.current[next]?.focus();
+  };
+  return (
+    <div
+      role="tablist"
+      aria-label="Filter activity"
+      className="flex items-center gap-2 px-4 py-2 md:px-6 overflow-x-auto [scrollbar-width:none] border-b border-gray-200 bg-white shrink-0"
+      data-activity-filters
+    >
+      {ACTIVITY_FILTERS.map((name, index) => {
+        const selected = filter === name;
+        return (
+          <button
+            key={name}
+            ref={(element) => {
+              chipRefs.current[index] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`activity-filter-${name}`}
+            aria-selected={selected}
+            aria-controls="activity-filter-panel"
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(name)}
+            onKeyDown={(event) => onKeyDown(event, index)}
+            data-activity-filter={name}
+            className={`shrink-0 whitespace-nowrap rounded-full border px-4 min-h-11 md:min-h-8 text-sm font-medium cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum focus-visible:ring-offset-1 ${
+              selected
+                ? "bg-parletto-plum border-parletto-plum text-off-white"
+                : "bg-white border-gray-300 text-gray-700 hover:bg-gray-100"
+            }`}
+          >
+            {FILTER_LABELS[name].label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 type FeedItem =
   | { kind: "activity"; key: string; time: number; item: ActivityItem }
@@ -181,7 +268,9 @@ const ThreadRow: React.FC<{ thread: ThreadSummary; organizationId: number }> = (
  * reactions to their messages, newest first. A row opens the message, or
  * the thread on its first new reply. The same data as Your Mentions
  * (/api/v1/activity) and Threads (/api/v1/threads), fetched again on every
- * thread reply or read from the cable.
+ * thread reply or read from the cable. The chips narrow it to one kind,
+ * Mentions and Reactions paged by the server by type so "Load older" stays
+ * right (PCORE-881).
  */
 export const ActivityPage: React.FC = () => {
   const { currentOrganization } = useOrganization();
@@ -192,15 +281,22 @@ export const ActivityPage: React.FC = () => {
   // Notification keywords are marked, as in the channel
   const keywords = user?.notification_keywords;
   const listRef = useRef<HTMLDivElement>(null);
+  const { filter, setFilter } = useActivityFilter(user?.id, organizationId);
+  const { notifications: invitations, isLoading: invitationsLoading } = useInbox();
+  const showsActivity = filter === "all" || filter === "mentions" || filter === "reactions";
+  const showsThreads = filter === "all" || filter === "threads";
+  const showsInvitations = filter === "all" || filter === "invitations";
 
+  // Every type's pages, for a refresh
   const activityKey = ["activity", organizationId];
+  const activityType = filter === "mentions" || filter === "reactions" ? filter : "all";
   const activity = useInfiniteQuery({
-    queryKey: activityKey,
-    queryFn: ({ pageParam }) => activityService.list("all", pageParam),
+    queryKey: [...activityKey, activityType],
+    queryFn: ({ pageParam }) => activityService.list(activityType, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) =>
       lastPage.has_more && lastPage.next_before ? lastPage.next_before : undefined,
-    enabled: !!organizationId,
+    enabled: !!organizationId && showsActivity,
   });
   // Shared with the Threads page
   const threadsKey = ["threads", organizationId];
@@ -209,7 +305,7 @@ export const ActivityPage: React.FC = () => {
     queryFn: ({ pageParam }) => threadsService.list(pageParam),
     initialPageParam: 1,
     getNextPageParam: (lastPage) => (lastPage.has_more ? lastPage.page + 1 : undefined),
-    enabled: !!organizationId,
+    enabled: !!organizationId && showsThreads,
   });
 
   useThreadActivity(() => {
@@ -223,28 +319,41 @@ export const ActivityPage: React.FC = () => {
   const seenThreads = new Set<number>();
   const feed = mergeFeed(
     {
-      items: (activity.data?.pages ?? []).flatMap((page) => page.items),
-      hasMore: !!activity.hasNextPage,
+      items: showsActivity ? (activity.data?.pages ?? []).flatMap((page) => page.items) : [],
+      hasMore: showsActivity && !!activity.hasNextPage,
     },
     {
-      items: (threads.data?.pages ?? [])
-        .flatMap((page) => page.threads)
-        .filter(({ id }) => !seenThreads.has(id) && !!seenThreads.add(id)),
-      hasMore: !!threads.hasNextPage,
+      items: showsThreads
+        ? (threads.data?.pages ?? [])
+            .flatMap((page) => page.threads)
+            .filter(({ id }) => !seenThreads.has(id) && !!seenThreads.add(id))
+        : [],
+      hasMore: showsThreads && !!threads.hasNextPage,
     },
     user?.id
   );
   const seenItems = new Set<string>();
   const items = feed.filter(({ key }) => !seenItems.has(key) && !!seenItems.add(key));
 
-  const isLoading = activity.isLoading || threads.isLoading;
-  const isError = activity.isError && threads.isError;
-  const hasMore = !!activity.hasNextPage || !!threads.hasNextPage;
+  const isLoading = (showsActivity && activity.isLoading) || (showsThreads && threads.isLoading);
+  // An error only when every feed the chip shows failed
+  const isError = (!showsActivity || activity.isError) && (!showsThreads || threads.isError);
+  const activityMore = showsActivity && !!activity.hasNextPage;
+  const threadsMore = showsThreads && !!threads.hasNextPage;
+  const hasMore = activityMore || threadsMore;
   const loadingOlder = activity.isFetchingNextPage || threads.isFetchingNextPage;
   const loadOlder = () => {
-    if (activity.hasNextPage) activity.fetchNextPage();
-    if (threads.hasNextPage) threads.fetchNextPage();
+    if (activityMore) activity.fetchNextPage();
+    if (threadsMore) threads.fetchNextPage();
   };
+  const emptyState = (
+    <div className="flex-1 flex items-center justify-center p-8">
+      <div className="text-center max-w-lg">
+        <Bell className="w-12 h-12 mx-auto mb-4 text-gray-300" />
+        <p className="text-gray-600">{FILTER_LABELS[filter].empty}</p>
+      </div>
+    </div>
+  );
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden" data-activity-page>
@@ -257,56 +366,63 @@ export const ActivityPage: React.FC = () => {
         </div>
       </div>
 
+      <ActivityFilterChips filter={filter} onChange={setFilter} />
+
       <PullToRefresh
         scrollRef={listRef}
         onRefresh={() => refreshScreen(queryClient, [activityKey, threadsKey, INBOX_QUERY_KEY])}
         className="flex-1 overflow-y-auto bg-gray-50"
       >
-        <section aria-label="Invitations" className="empty:hidden p-4 border-b border-gray-200">
-          <InboxInvitations />
-        </section>
-        {isLoading ? (
-          <LoadingSpinner text="Loading..." fullScreen />
-        ) : isError ? (
-          <p className="p-8 text-center text-gray-600">Activity could not be loaded.</p>
-        ) : items.length > 0 ? (
-          <>
-            <div aria-label="Activity" role="list">
-              {items.map((entry) => (
-                <div role="listitem" key={entry.key}>
-                  {entry.kind === "thread" ? (
-                    <ThreadRow thread={entry.thread} organizationId={organizationId as number} />
-                  ) : (
-                    <ActivityRow
-                      item={entry.item}
-                      organizationId={organizationId as number}
-                      keywords={keywords}
-                    />
-                  )}
-                </div>
-              ))}
-            </div>
-            {hasMore && (
-              <div className="p-4 text-center">
-                <button
-                  type="button"
-                  onClick={loadOlder}
-                  disabled={loadingOlder}
-                  className="min-h-11 md:min-h-0 rounded px-3 py-1.5 text-sm font-medium text-parletto-plum hover:bg-gray-100 cursor-pointer disabled:opacity-50"
-                >
-                  {loadingOlder ? "Loading..." : "Load older"}
-                </button>
+        <div role="tabpanel" id="activity-filter-panel" aria-labelledby={`activity-filter-${filter}`}>
+          {showsInvitations && (
+            <section aria-label="Invitations" className="empty:hidden p-4 border-b border-gray-200">
+              <InboxInvitations />
+            </section>
+          )}
+          {filter === "invitations" ? (
+            invitationsLoading ? (
+              <LoadingSpinner text="Loading..." fullScreen />
+            ) : (
+              invitations.length === 0 && emptyState
+            )
+          ) : isLoading ? (
+            <LoadingSpinner text="Loading..." fullScreen />
+          ) : isError ? (
+            <p className="p-8 text-center text-gray-600">Activity could not be loaded.</p>
+          ) : items.length > 0 ? (
+            <>
+              <div aria-label="Activity" role="list">
+                {items.map((entry) => (
+                  <div role="listitem" key={entry.key}>
+                    {entry.kind === "thread" ? (
+                      <ThreadRow thread={entry.thread} organizationId={organizationId as number} />
+                    ) : (
+                      <ActivityRow
+                        item={entry.item}
+                        organizationId={organizationId as number}
+                        keywords={keywords}
+                      />
+                    )}
+                  </div>
+                ))}
               </div>
-            )}
-          </>
-        ) : (
-          <div className="flex-1 flex items-center justify-center p-8">
-            <div className="text-center max-w-lg">
-              <Bell className="w-12 h-12 mx-auto mb-4 text-gray-300" />
-              <p className="text-gray-600">{ACTIVITY_EMPTY}</p>
-            </div>
-          </div>
-        )}
+              {hasMore && (
+                <div className="p-4 text-center">
+                  <button
+                    type="button"
+                    onClick={loadOlder}
+                    disabled={loadingOlder}
+                    className="min-h-11 md:min-h-0 rounded px-3 py-1.5 text-sm font-medium text-parletto-plum hover:bg-gray-100 cursor-pointer disabled:opacity-50"
+                  >
+                    {loadingOlder ? "Loading..." : "Load older"}
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            emptyState
+          )}
+        </div>
       </PullToRefresh>
     </div>
   );

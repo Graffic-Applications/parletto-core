@@ -68,6 +68,33 @@ class ActivityBellSystemTest < ApplicationSystemTestCase
     assert_selector "[data-message-id='#{@reply.id}']", text: "I can, after lunch"
   end
 
+  # PCORE-881: the chips under the title narrow Activity to one kind, and the
+  # choice is still there after a reload
+  test "a filter chip narrows Activity and is kept on the device" do
+    emulate_phone
+    visit "/organizations/#{@organization.id}/activity"
+    assert_selector "[data-activity-kind]", count: 3
+    assert_selector "[role='tab'][aria-selected='true']", text: "All"
+    chips = find("[data-activity-filters]")
+    assert_equal "auto", page.evaluate_script("getComputedStyle(arguments[0]).overflowX", chips)
+    assert_operator page.evaluate_script("arguments[0].getBoundingClientRect().height",
+      find("[data-activity-filter='mentions']")), :>=, 44
+
+    find("[data-activity-filter='mentions']").click
+    assert_selector "[role='tab'][aria-selected='true']", text: "Mentions"
+    assert_selector "[data-activity-kind]", count: 1
+    assert_selector "[data-activity-kind='mention']", text: "Ada, can you check?"
+
+    visit "/organizations/#{@organization.id}/activity"
+    assert_selector "[role='tab'][aria-selected='true']", text: "Mentions"
+    assert_selector "[data-activity-kind='mention']"
+    assert_selector "[data-activity-kind]", count: 1
+
+    find("[data-activity-filter='threads']").click
+    assert_selector "[data-activity-kind='thread']", text: "I can, after lunch"
+    assert_selector "[data-activity-kind]", count: 1
+  end
+
   private
 
   def cdp(command, **params)

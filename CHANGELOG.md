@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Filter chips on Activity, as in Slack mobile's Activity tab: a row of All, Mentions, Threads, Reactions and Invitations under the page title narrows the list to that kind, with its own empty message ("No mentions yet.", …). Mentions and Reactions ask the server for that kind only, so "Load older" keeps paging the right list; Threads shows the thread replies and Invitations the pending invitations to other organizations. The chosen chip is kept on the device, per account and organization, and is there again on the next visit. The row is tabs (arrow keys, Home and End move between chips), 44 px tall on the phone, follows the Text size setting and scrolls sideways when it doesn't fit. No migration, no API change (the existing `type` parameter of `GET /api/v1/activity`), no new app build: it is all web. (PCORE-881)
+
 ## [0.1.39] - 2026-12-30
 
 Threads page rows have a "…" menu (a long-press sheet on the phone) with Unfollow thread, Mark as read and thread notifications. Each sidebar section can be sorted Alphabetically or By recent activity. On a dead or flaky connection a message stays in the conversation as "Sending…", is retried, and shows "Not sent · Tap to retry" if it still can't go. A thin strip under the conversation header says "Connecting…" or "You're offline", and Settings → Appearance → Text size makes all of Parletto smaller or larger on that device. Upgrading from v0.1.38 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The API changes are additive: `last_message_at` on each channel in `GET /api/v1/channels` and `…/direct_messages`, and `muted` on each thread in `GET /api/v1/threads`; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (the Text size setting and everything else is web). See [UPGRADING.md](UPGRADING.md#v0138--v0139).
