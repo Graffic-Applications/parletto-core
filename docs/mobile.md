@@ -581,6 +581,32 @@ removed too, so the server was really out of reach.
   sent by itself); a tap posts it once. Logout empties localStorage and
   drops the kept page (the login page's favicons stay, as on the web).
 
+## What was verified in PCORE-900
+
+Record video clip (PCORE-893) in the Android app, with no shell change:
+same emulator (Pixel 3a, API 34, WebView 113.0.5672.136), a debug build of
+the shell at `919c6cda` (only `mobile/` dev dependencies changed since
+`e83b5e6e`), dev server through `adb reverse`.
+
+- The emulator's touch screens report `(pointer: fine)`, so the composer
+  shows the computer's toolbar camera button there instead of the attach
+  menu. Turn on CDP touch emulation
+  (`Emulation.setTouchEmulationEnabled`) and keep that session open, since
+  emulation ends when that client disconnects. A real phone matches
+  `(pointer: coarse)`.
+- The camera, then the microphone, each get one system prompt. With both
+  denied, the sheet says "Camera access is blocked…". Granted afterwards,
+  the next try works. `video/webm;codecs=vp9,opus` records (720×1280),
+  front first and mirrored. Switch camera goes to the back one, and the
+  front tracks end. Review plays the blob URL, and Send stores
+  `Video clip ….webm` as `video/webm`, which plays in the message. Stop,
+  Discard, closing mid-recording and Android Back end every track, and
+  `dumpsys media.camera` lists no clients.
+- Fixed: the review `<video>` had no poster, and WebView shows its grey
+  play icon over the whole video instead of the first frame. The review
+  now uses the camera's picture from the start of the recording as its
+  poster.
+
 ## What was verified in PCORE-457
 
 - Catch-up: a system test drops the cable from the server while the edit,

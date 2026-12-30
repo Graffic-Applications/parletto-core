@@ -287,6 +287,40 @@ describe("the composer's video clips", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:clip");
   });
 
+  it("shows the camera's picture from the start as the review's poster", async () => {
+    // Android's WebView shows a grey play icon, not the first frame, for a
+    // video with no poster (PCORE-900)
+    const drawImage = jest.fn();
+    jest
+      .spyOn(HTMLCanvasElement.prototype, "getContext")
+      .mockReturnValue({ drawImage } as unknown as CanvasRenderingContext2D);
+    jest
+      .spyOn(HTMLCanvasElement.prototype, "toDataURL")
+      .mockReturnValue("data:image/jpeg;base64,frame");
+    try {
+      await renderComposer();
+      await click(cameraButton()!);
+      const preview = document.querySelector<HTMLVideoElement>(
+        "[data-video-recorder-preview]"
+      )!;
+      Object.defineProperty(preview, "videoWidth", { value: 720 });
+      Object.defineProperty(preview, "videoHeight", { value: 1280 });
+
+      await click(button("Start recording")!);
+      await click(button("Stop recording")!);
+
+      expect(drawImage).toHaveBeenCalledWith(preview, 0, 0);
+      expect(
+        document
+          .querySelector("[data-video-recorder-review]")
+          ?.getAttribute("poster")
+      ).toBe("data:image/jpeg;base64,frame");
+    } finally {
+      jest.mocked(HTMLCanvasElement.prototype.getContext).mockRestore();
+      jest.mocked(HTMLCanvasElement.prototype.toDataURL).mockRestore();
+    }
+  });
+
   it("closing the sheet mid-recording releases the camera and sends nothing", async () => {
     await renderComposer();
     const editor =
