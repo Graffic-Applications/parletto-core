@@ -49,6 +49,8 @@ interface MessageFormProps {
   onTopicChanged?: (channel: Channel) => void;
   /** The channel page's actions for /mute, /leave, /archive, /invite, /search */
   slashChannelActions?: SlashChannelActions;
+  /** The attach menu's Create → Document; not offered without it */
+  onNewDocument?: () => void;
 }
 
 export const MessageForm: React.FC<MessageFormProps> = ({
@@ -63,6 +65,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   canEditTopic = false,
   onTopicChanged,
   slashChannelActions,
+  onNewDocument,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -207,6 +210,17 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           videoClips={!editing}
           slashCommands={slashCommands.commands}
           className="chat-trix-editor"
+          // The attach menu's Create group, the same dialogs as the poll
+          // button, /remind and the Docs tab's New document (PCORE-913)
+          createActions={
+            channelArchived || editing
+              ? undefined
+              : {
+                  poll: () => setPollDialogOpen(true),
+                  remind: slashCommands.openReminder,
+                  document: onNewDocument,
+                }
+          }
           toolbarActions={
             channelArchived || editing ? undefined : (
               <>

@@ -252,6 +252,22 @@ describe("the composer's voice clips", () => {
     expect(mockSubmitForm).toHaveBeenCalledTimes(1);
   });
 
+  it("starts from the attach menu's Record voice clip too (PCORE-913)", async () => {
+    await renderComposer();
+    await click(
+      container.querySelector<HTMLElement>(".trix-button--icon-attach")!
+    );
+    const item = [
+      ...document.querySelectorAll<HTMLElement>("[role='menu'] [role='menuitem']"),
+    ].find((candidate) => candidate.textContent === "Record voice clip")!;
+    await click(item);
+
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(getUserMedia).toHaveBeenCalledWith({ audio: true });
+    expect(FakeMediaRecorder.instances[0].state).toBe("recording");
+    expect(document.activeElement).toBe(button("Send voice clip"));
+  });
+
   it("doesn't send when the clip's upload fails", async () => {
     await renderComposer();
     await click(micButton()!);

@@ -414,6 +414,13 @@ const ChannelShowPageContent: React.FC = () => {
       params.delete(COMMENT_PARAM);
       return params;
     });
+  // The composer's Create → Document: to the Docs tab, which makes one as
+  // its New document does (PCORE-913)
+  const [newDocumentRequested, setNewDocumentRequested] = useState(false);
+  const newDocument = () => {
+    setNewDocumentRequested(true);
+    showView("docs");
+  };
   const openDocument = (documentId: number | null) =>
     setSearchParams((current) => {
       const params = new URLSearchParams(current);
@@ -972,6 +979,8 @@ const ChannelShowPageContent: React.FC = () => {
                 openDocumentId={openDocumentId}
                 openThreadId={openCommentThreadId}
                 onOpenDocument={openDocument}
+                createRequested={newDocumentRequested}
+                onCreateRequestHandled={() => setNewDocumentRequested(false)}
                 readOnly={channel.archived || previewing}
                 readOnlyNote={
                   channel.archived
@@ -1091,6 +1100,7 @@ const ChannelShowPageContent: React.FC = () => {
                 canEditTopic={canEditTopic}
                 onTopicChanged={applyTopic}
                 slashChannelActions={slashChannelActions}
+                onNewDocument={hasDocs ? newDocument : undefined}
                 onMessageSent={() => {
                   // Refresh messages or scroll to bottom
                 }}

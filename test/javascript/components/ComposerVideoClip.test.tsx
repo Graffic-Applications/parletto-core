@@ -369,6 +369,8 @@ describe("the composer's video clips", () => {
         "Camera",
         "Record video clip",
         "File",
+        // The Create group (PCORE-913)
+        "Poll",
       ]);
 
       await click(button("Record video clip")!);
@@ -378,6 +380,31 @@ describe("the composer's video clips", () => {
     } finally {
       window.matchMedia = matchMedia;
     }
+  });
+
+  it("with a mouse is in the attach menu too, after Upload (PCORE-913)", async () => {
+    await renderComposer();
+    expect(cameraButton()).not.toBeNull();
+
+    await click(container.querySelector<HTMLElement>(".trix-button--icon-attach")!);
+    const items = [
+      ...document.querySelectorAll("[role='menu'] [role='menuitem']"),
+    ].map((item) => item.textContent);
+    expect(items).toEqual([
+      "Upload from your computer",
+      "Record voice clip",
+      "Record video clip",
+      "Poll",
+    ]);
+
+    await click(
+      [...document.querySelectorAll<HTMLElement>("[role='menuitem']")].find(
+        (item) => item.textContent === "Record video clip"
+      )!
+    );
+    expect(document.querySelector("[role='menu']")).toBeNull();
+    expect(sheet()).not.toBeNull();
+    expect(getUserMedia).toHaveBeenCalled();
   });
 
   it("says so in the sheet when the camera is blocked", async () => {

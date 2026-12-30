@@ -204,7 +204,12 @@ describe("the DM composer's attach button on a phone", () => {
       ".trix-button--icon-attach"
     )!;
     attach.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-    attach.click();
+    await act(async () => attach.click());
+    // With a mouse the composer's attach menu opens first (PCORE-913)
+    const upload = [
+      ...document.body.querySelectorAll<HTMLButtonElement>("[role='menuitem']"),
+    ].find((item) => item.textContent === "Upload from your computer")!;
+    await act(async () => upload.click());
     click.mockRestore();
 
     expect(picked).toHaveLength(1);
