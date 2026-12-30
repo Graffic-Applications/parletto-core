@@ -64,7 +64,7 @@ export const mentionMembersQueryKey = (
 
 const NO_SUGGESTIONS: Member[] = [];
 
-const fetchMentionList = async <T>(url: string): Promise<T> => {
+export const fetchMentionList = async <T>(url: string): Promise<T> => {
   const response = await fetch(url, {
     headers: { Accept: "application/json", ...organizationHeaders() },
     credentials: "same-origin",

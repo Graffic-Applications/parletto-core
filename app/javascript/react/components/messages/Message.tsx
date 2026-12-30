@@ -41,6 +41,11 @@ import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
+import {
+  hasGroupMention,
+  markOwnMentions,
+  useOwnMentionGroups,
+} from "../../lib/utils/ownMentions";
 import { ReactionPill } from "./ReactionPill";
 import { ReactionUsersSheet } from "./ReactionUsersSheet";
 import { ChannelPreviewContext } from "../../contexts/ChannelPreviewContext";
@@ -209,17 +214,26 @@ export const Message: React.FC<MessageProps> = ({
   // The viewer's notification keywords are marked, links to this server
   // open in place, and several photos show as a grid
   const keywords = contextUser?.notification_keywords;
+  // Mentions of the viewer get the highlighted chip (PCORE-916)
+  const ownName = contextUser?.name;
+  const ownGroups = useOwnMentionGroups(
+    contextUser?.id,
+    hasGroupMention(message.content)
+  );
   const renderedHtml = useMemo(
     () =>
       layoutImageGalleries(
         openOwnLinksInPlace(
           highlightKeywords(
-            renderCustomEmoji(message.content, customEmojis),
+            markOwnMentions(renderCustomEmoji(message.content, customEmojis), {
+              name: ownName,
+              groups: ownGroups,
+            }),
             keywords
           )
         )
       ),
-    [message.content, customEmojis, keywords]
+    [message.content, customEmojis, keywords, ownName, ownGroups]
   );
   const organizationContext = useOptionalOrganization();
   // The reader can hide its images, video and link preview, on this device
