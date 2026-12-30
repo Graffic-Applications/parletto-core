@@ -287,11 +287,13 @@ async function keepShell(response) {
   ) {
     return;
   }
+  // The text is already decoded: a compressed response's encoding and
+  // length no longer describe it
+  const headers = new Headers(response.headers);
+  headers.delete("Content-Encoding");
+  headers.delete("Content-Length");
   const cache = await caches.open(OFFLINE_CACHE);
-  await cache.put(OFFLINE_SHELL_KEY, new Response(html, {
-    status: response.status,
-    headers: response.headers,
-  }));
+  await cache.put(OFFLINE_SHELL_KEY, new Response(html, { status: response.status, headers }));
   await trimOfflineAssets(cache);
 }
 
