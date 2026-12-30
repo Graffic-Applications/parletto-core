@@ -120,7 +120,7 @@ class SidebarSectionsSystemTest < ApplicationSystemTestCase
     # Catch up only shows once the unread counts arrive over the cable, and
     # pushes the Channels header down a row; a click at the old place lands
     # on the row above and the menu never opens
-    within("nav") { assert_link "Catch up" }
+    within("nav[aria-label='Channels and direct messages']") { assert_link "Catch up" }
     wait_until_still(find("button[aria-label='Channel options']"))
 
     new_section("Later")

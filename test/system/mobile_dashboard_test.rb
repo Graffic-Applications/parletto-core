@@ -30,7 +30,7 @@ class MobileDashboardSystemTest < ApplicationSystemTestCase
     assert_link "mobile-dashboard-room"
     assert_no_text "Welcome to Mobile Dashboard Org"
 
-    click_link "Home"
+    find("a[data-sidebar-row]", text: "Home").click
     assert_current_path organization_organization_home_path(@organization)
     assert_text "Welcome to Mobile Dashboard Org"
     assert_text "Unread channels"

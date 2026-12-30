@@ -136,6 +136,8 @@ Rails.application.routes.draw do
     get "channels/:id", to: "channels#show", as: "organization_channel"
     get "channels/:id/threads/:root_id", to: "channels#thread", as: "organization_channel_thread"
     get "dms/new", to: "channels#new_dm", as: "organization_new_dm"
+    # The phone's DMs tab
+    get "dms", to: "channels#new_dm", as: "organization_dms"
     get "mentions", to: "mentions#index", as: "organization_mentions"
     # The phone bell's page
     get "activity", to: "mentions#index", as: "organization_activity"
