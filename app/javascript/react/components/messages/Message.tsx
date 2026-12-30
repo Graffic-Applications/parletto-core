@@ -57,6 +57,7 @@ import { useVideoAttachmentSpeeds } from "./VideoAttachmentSpeeds";
 import { createPortal } from "react-dom";
 import { MediaToggle } from "./MediaToggle";
 import { useCollapsedMedia } from "../../lib/hooks/useCollapsedMedia";
+import { useCollapsedLongText } from "../../lib/hooks/useCollapsedLongText";
 import {
   MEDIA_TOGGLE_HOST,
   mediaNoun,
@@ -425,6 +426,11 @@ export const Message: React.FC<MessageProps> = ({
   const codeCopyButtons = useCodeBlockCopyButtons(messageContentRef, contentHtml);
   // Video attachments get the same speed button, over the frame
   const videoSpeeds = useVideoAttachmentSpeeds(messageContentRef, contentHtml);
+  // A very long message folds to its first lines with "Show more" (PCORE-915)
+  const longText = useCollapsedLongText(
+    messageContentRef,
+    message.deleted ? "" : contentHtml
+  );
 
   // "Bo joined #General": one muted line with its time, no avatar, actions
   // or thread, so a run of joins stacks up compactly
@@ -708,9 +714,11 @@ export const Message: React.FC<MessageProps> = ({
                 <div
                   ref={messageContentRef}
                   className="prose prose-sm max-w-none"
+                  data-long-text={longText.state}
                   dangerouslySetInnerHTML={{ __html: contentHtml }}
                 />
               )}
+              {longText.toggle}
               {audioPlayers}
               {codeCopyButtons}
               {videoSpeeds}

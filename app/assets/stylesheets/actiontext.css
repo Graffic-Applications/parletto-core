@@ -399,6 +399,17 @@ trix-editor pre,
   }
 }
 
+/* A very long sent message, folded to its first lines with "Show more"
+   (PCORE-915, useCollapsedLongText's LONG_TEXT_CLAMP_REM). The fade is a
+   mask, so it fades into whatever is behind the row: the hover and pinned
+   tints and the dark theme alike. */
+[data-long-text="collapsed"] {
+  max-height: 18rem;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 4rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 4rem), transparent);
+}
+
 /* Quotes ("> " at the start of a line), in the editor and in sent
    messages: a bar on the left, like the rest of the app's quoted text. */
 trix-editor blockquote,
