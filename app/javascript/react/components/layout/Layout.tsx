@@ -4,6 +4,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { OrganizationsSidebar } from "./OrganizationsSidebar";
 import { ConnectionAnnouncer } from "./ConnectionBar";
+import { PhoneTabBar, type PhoneTab } from "./PhoneTabBar";
+import { PULL_TO_REFRESH_QUERY } from "../ui/PullToRefresh";
+import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import {
+  useModalOpen,
+  useTextEntryFocused,
+} from "../../lib/hooks/useModalOpen";
 import { SidebarLayout, SidebarConfig, SidebarSection } from "./SidebarLayout";
 import { useAuth } from "../../contexts/AuthContext";
 import { useOrganization } from "../../contexts/OrganizationContext";
@@ -267,6 +274,24 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // The channel or DM whose long-press sheet is open, on a phone
   const [actionsChannel, setActionsChannel] = useState<Channel | null>(null);
   const closeActionsSheet = useCallback(() => setActionsChannel(null), []);
+  // The You sheet, opened from the phone's top bar or its You tab
+  const [youSheetOpen, setYouSheetOpen] = useState(false);
+  const youSheet = { open: youSheetOpen, setOpen: setYouSheetOpen };
+  // The phone's bottom tab bar (PCORE-878): only on the Home, DMs and
+  // Activity screens themselves, in the sidebar's phone layout, and not
+  // while a sheet, the search or the keyboard is up
+  const phone = useMediaQuery(PULL_TO_REFRESH_QUERY);
+  const phoneTab: PhoneTab | null = /^\/organizations\/\d+\/?$/.test(location.pathname)
+    ? "home"
+    : /^\/organizations\/\d+\/dms\/?$/.test(location.pathname)
+      ? "dms"
+      : /^\/organizations\/\d+\/activity\/?$/.test(location.pathname)
+        ? "activity"
+        : null;
+  const tabScreen = phone && phoneTab !== null;
+  const modalOpen = useModalOpen(tabScreen);
+  const typing = useTextEntryFocused(tabScreen);
+  const showTabBar = tabScreen && !modalOpen && !typing && !youSheetOpen;
   const [sectionNameDialog, setSectionNameDialog] = useState<
     { mode: "create" } | { mode: "rename"; section: CustomSidebarSection } | null
   >(null);
@@ -978,6 +1003,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const isChannelView =
     location.pathname.includes("/channels/") ||
     location.pathname.includes("/dms/") ||
+    location.pathname.endsWith("/dms") ||
     location.pathname.includes("/mentions") ||
     location.pathname.endsWith("/activity") ||
     location.pathname.endsWith("/saved") ||
@@ -1013,6 +1039,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
             : undefined
         }
         manualAway={{ away: manualAway.away, onToggle: manualAway.toggle }}
+        youSheet={youSheet}
       />
       <div role="status" className="sr-only">
         {markAllRead.announcement}
@@ -1096,6 +1123,15 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           {children}
         </div>
       </SidebarLayout>
+      {showTabBar && phoneTab && (
+        <PhoneTabBar
+          organizationId={currentOrganization.id}
+          active={phoneTab}
+          homeUnread={organizationUnread}
+          away={manualAway.away}
+          onOpenYou={() => setYouSheetOpen(true)}
+        />
+      )}
     </div>
   );
 };

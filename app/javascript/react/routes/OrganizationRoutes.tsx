@@ -5,6 +5,7 @@ import { ChannelsIndexPage } from "../components/pages/ChannelsIndexPage";
 import { ChannelShowPage } from "../components/pages/ChannelShowPage";
 import { ChannelNewPage } from "../components/pages/ChannelNewPage";
 import { NewDMPage } from "../components/pages/NewDMPage";
+import { DirectMessagesPage } from "../components/pages/DirectMessagesPage";
 import { MentionsPage } from "../components/pages/MentionsPage";
 import { ActivityPage } from "../components/pages/ActivityPage";
 import { SavedMessagesPage } from "../components/pages/SavedMessagesPage";
@@ -96,6 +97,19 @@ export default [
         <OrganizationRouteGuard>
           <Layout>
             <NewDMPage />
+          </Layout>
+        </OrganizationRouteGuard>
+      </ProtectedRoute>
+    ),
+  },
+  {
+    // The phone's DMs tab: every direct message, newest first
+    path: "/organizations/:organizationId/dms",
+    element: (
+      <ProtectedRoute>
+        <OrganizationRouteGuard>
+          <Layout>
+            <DirectMessagesPage />
           </Layout>
         </OrganizationRouteGuard>
       </ProtectedRoute>
