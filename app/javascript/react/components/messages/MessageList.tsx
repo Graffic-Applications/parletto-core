@@ -18,6 +18,12 @@ import { UnreadDividerLine } from "./UnreadDividerLine";
 import { DateDivider } from "./DateDivider";
 import { NewItemsPill } from "./NewItemsPill";
 import { messagesService } from "../../lib/services/messages";
+import {
+  cacheConversationMessages,
+  cacheThread,
+  readCachedConversation,
+  readCachedThread,
+} from "../../lib/utils/organizationCache";
 import { Message as MessageType } from "../../types";
 import {
   useNotifications,
@@ -469,6 +475,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           : await messagesService.thread(channelId, messageId);
         if (requestId !== threadRequestRef.current) return;
         if (response.success && response.root_message && response.replies) {
+          if (!linkedReplyId && currentUserId !== undefined) {
+            cacheThread(currentUserId, channelId, {
+              rootMessage: response.root_message,
+              replies: response.replies,
+              hasMore: response.has_more,
+              olderReplyCount: response.older_reply_count ?? 0,
+              syncedAt: response.synced_at,
+            });
+          }
           // Update context state
           openThread(channelId, response.root_message.id);
 
@@ -493,8 +508,32 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           )
         ) {
           console.error("Failed to open thread:", error);
+          if (requestId === threadRequestRef.current) {
+            openCachedThread(messageId);
+          }
         }
       }
+    };
+
+    // Offline: the thread as it was last opened here, which catches up once
+    // the connection is back (PCORE-879)
+    const openCachedThread = (messageId: number) => {
+      const cached =
+        currentUserId === undefined
+          ? undefined
+          : readCachedThread(currentUserId, channelId, messageId);
+      if (!cached) return;
+      openThread(channelId, cached.rootMessage.id);
+      setThreadPanelState({
+        rootMessage: cached.rootMessage,
+        replies: cached.replies,
+        hasMoreReplies: cached.hasMore,
+        oldestReplyId: cached.replies[0]?.id,
+        olderReplyCount: cached.olderReplyCount,
+        firstNewReplyId: null,
+        syncedAt: cached.syncedAt,
+        catchUpOnOpen: true,
+      });
     };
 
     // Open the thread from the URL. This lives here rather than in the page so it
@@ -578,6 +617,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {
           console.error("Failed to load messages:", error);
+          if (!beforeId && requestId === loadRequestRef.current) {
+            showCachedMessages();
+          }
         }
       } finally {
         if (requestId === loadRequestRef.current) {
@@ -639,6 +681,24 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       }
     };
 
+    // Opened offline, or the newest page failed to load: the messages last
+    // seen here (PCORE-879). The cable's catch-up, once it connects, adds
+    // what was posted since and applies the edits and deletes, as after any
+    // reconnect.
+    const showCachedMessages = () => {
+      const cached =
+        currentUserId === undefined
+          ? undefined
+          : readCachedConversation(currentUserId, channelId);
+      if (!cached || cached.messages.length === 0) return;
+      setMessages((prev) => (prev.length > 0 ? prev : cached.messages));
+      syncedAtRef.current ??= cached.syncedAt;
+      setHasMore(cached.hasMore);
+      setOldestId(cached.messages[0].id);
+      // Shown now, as a dead connection's request may hang for a while
+      setLoading(false);
+    };
+
     const reload = (target?: number | Date) => {
       loadRequestRef.current++;
       loadingOlderRef.current = false;
@@ -660,6 +720,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       if (target) {
         loadAround(target);
       } else {
+        if (typeof navigator !== "undefined" && navigator.onLine === false) {
+          showCachedMessages();
+        }
         loadMessages();
       }
     };
@@ -753,6 +816,34 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       loadedChannelRef.current = channelId;
       reload(linkedMessageId);
     }, [channelId, linkedMessageId]);
+
+    // The newest page as shown is kept for opening offline (PCORE-879): a
+    // moment after it changes, and when the channel is left. Older pages
+    // and a message link's history are not the newest.
+    const snapshotRef = useRef<(() => void) | null>(null);
+    useEffect(() => {
+      if (loading || hasNewer || messages.length === 0) return;
+      if (currentUserId === undefined) return;
+      const save = () => {
+        snapshotRef.current = null;
+        cacheConversationMessages(
+          currentUserId,
+          channelId,
+          messages,
+          hasMore,
+          syncedAtRef.current,
+        );
+      };
+      snapshotRef.current = save;
+      const timer = window.setTimeout(save, 1000);
+      return () => window.clearTimeout(timer);
+    }, [loading, hasNewer, messages, hasMore, channelId, currentUserId]);
+    useEffect(
+      () => () => {
+        snapshotRef.current?.();
+      },
+      [channelId],
+    );
 
     // Scroll to the linked message and highlight it. A reply is highlighted
     // in its thread, which opens here unless the thread URL already opened it.
