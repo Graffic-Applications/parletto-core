@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Camera, FileText, Image } from "lucide-react";
+import { Camera, FileText, Image, Video } from "lucide-react";
 
 interface AttachMenuProps {
   // The toolbar's attach button, which the menu opens above
@@ -9,6 +9,9 @@ interface AttachMenuProps {
   onOpenChange: (open: boolean) => void;
   // The files picked, for the editor to insert and upload
   onPick: (files: File[]) => void;
+  // Given, the menu offers Record video clip (PCORE-893), which the phone's
+  // toolbar has no room for
+  onRecordVideo?: () => void;
 }
 
 // Viewport offsets of the fixed menu, in px
@@ -58,7 +61,8 @@ export function prefersAttachMenu(): boolean {
   );
 }
 
-// The attach button's menu on touch devices: Photos & videos, Camera, File.
+// The attach button's menu on touch devices: Photos & videos, Camera,
+// Record video clip, File.
 //
 // The button sits in the editor's toolbar row, which clips what overflows
 // it, so the menu is portalled to the body and placed above the button. The
@@ -69,6 +73,7 @@ export const AttachMenu: React.FC<AttachMenuProps> = ({
   open,
   onOpenChange,
   onPick,
+  onRecordVideo,
 }) => {
   const menuRef = useRef<HTMLDivElement>(null);
   const inputRefs = useRef<Partial<Record<Choice, HTMLInputElement | null>>>(
@@ -124,6 +129,24 @@ export const AttachMenu: React.FC<AttachMenuProps> = ({
     inputRefs.current[choice]?.click();
   };
 
+  const menuItem = (
+    key: string,
+    label: string,
+    Icon: typeof Image,
+    onClick: () => void
+  ) => (
+    <button
+      key={key}
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className="flex w-full items-center gap-3 text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
+    >
+      <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
+      {label}
+    </button>
+  );
+
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     // Picking the same file again must fire change again
@@ -162,20 +185,17 @@ export const AttachMenu: React.FC<AttachMenuProps> = ({
             style={position}
             className="fixed z-50 w-52 whitespace-nowrap bg-white rounded-md shadow-lg border border-gray-200 py-1"
           >
-            {CHOICES.map((choice) => {
-              const { label, icon: Icon } = INPUTS[choice];
-              return (
-                <button
-                  key={choice}
-                  type="button"
-                  role="menuitem"
-                  onClick={() => choose(choice)}
-                  className="flex w-full items-center gap-3 text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-gray-100 cursor-pointer"
-                >
-                  <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
-                  {label}
-                </button>
-              );
+            {CHOICES.flatMap((choice) => {
+              const { label, icon } = INPUTS[choice];
+              const item = menuItem(choice, label, icon, () => choose(choice));
+              if (choice !== "camera" || !onRecordVideo) return [item];
+              return [
+                item,
+                menuItem("video-clip", "Record video clip", Video, () => {
+                  onOpenChange(false);
+                  onRecordVideo();
+                }),
+              ];
             })}
           </div>,
           document.body,

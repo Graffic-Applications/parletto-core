@@ -135,6 +135,9 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   const showVoiceClips = voiceClips && canRecord && !disabled;
   const [canRecordVideo] = React.useState(videoRecordingSupported);
   const showVideoClips = videoClips && canRecordVideo && !disabled;
+  // On touch devices the attach menu offers it: a phone's toolbar row has no
+  // room for another button
+  const [videoClipInAttachMenu] = React.useState(prefersAttachMenu);
 
   // Automatically show send button on mobile if not explicitly set
   const isMobile = isMobileDevice();
@@ -161,7 +164,10 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     sendButtonTemplateSelector: shouldShowSendButton
       ? "[data-trix-send-button-template]"
       : "", // no-op if not showing
-    withActionsSlot: !!toolbarActions || showVoiceClips || showVideoClips,
+    withActionsSlot:
+      !!toolbarActions ||
+      showVoiceClips ||
+      (showVideoClips && !videoClipInAttachMenu),
     withEmojiButton: !disabled,
   });
 
@@ -609,13 +615,15 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       )}
 
       {actionsSlot &&
-        (toolbarActions || showVoiceClips || showVideoClips) &&
+        (toolbarActions ||
+          showVoiceClips ||
+          (showVideoClips && !videoClipInAttachMenu)) &&
         createPortal(
           <>
             {showVoiceClips && (
               <VoiceRecordButton ref={micButtonRef} recorder={voiceRecorder} />
             )}
-            {showVideoClips && (
+            {showVideoClips && !videoClipInAttachMenu && (
               <VideoRecordButton
                 recorder={videoRecorder}
                 disabled={voiceRecorder.status !== "idle"}
@@ -649,6 +657,11 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         open={attachMenuOpen}
         onOpenChange={setAttachMenuOpen}
         onPick={insertPickedFiles}
+        onRecordVideo={
+          showVideoClips && voiceRecorder.status === "idle"
+            ? () => void videoRecorder.open()
+            : undefined
+        }
       />
 
       <UploadProgress

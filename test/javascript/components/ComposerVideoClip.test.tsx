@@ -302,6 +302,40 @@ describe("the composer's video clips", () => {
     expect(insertFiles).not.toHaveBeenCalled();
   });
 
+  it("on a touch screen is in the attach menu, not the toolbar", async () => {
+    const matchMedia = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      matches: query === "(pointer: coarse)",
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as unknown as typeof window.matchMedia;
+    try {
+      await renderComposer();
+      expect(cameraButton()).toBeNull();
+
+      await click(container.querySelector<HTMLElement>(".trix-button--icon-attach")!);
+      const items = [
+        ...document.querySelectorAll("[role='menu'] [role='menuitem']"),
+      ].map((item) => item.textContent);
+      expect(items).toEqual([
+        "Photos & videos",
+        "Camera",
+        "Record video clip",
+        "File",
+      ]);
+
+      await click(button("Record video clip")!);
+      expect(document.querySelector("[role='menu']")).toBeNull();
+      expect(sheet()).not.toBeNull();
+      expect(getUserMedia).toHaveBeenCalled();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  });
+
   it("says so in the sheet when the camera is blocked", async () => {
     getUserMedia.mockRejectedValueOnce(
       Object.assign(new Error("Permission denied"), { name: "NotAllowedError" })
