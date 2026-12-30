@@ -195,7 +195,14 @@ const ChannelShowPageContent: React.FC = () => {
 
   // After a failed refetch react-query keeps the old data, so check the error
   const channelNotFound = isNotFoundError(channelError);
-  const loadedChannel = channelNotFound ? undefined : channelData?.channel;
+  // A load that failed for another reason (the network) keeps the channel
+  // as last seen on this device (PCORE-879)
+  const loadedChannel = channelNotFound
+    ? undefined
+    : (channelData?.channel ??
+      (channelError && user
+        ? readCachedConversation(user.id, channelId)?.channel
+        : undefined));
 
   // Get channels list to find General channel
   const { data: channels = [] } = useChannels();
