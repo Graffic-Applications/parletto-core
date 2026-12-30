@@ -310,7 +310,7 @@ export function parseRemindArgs(
   let words = args.trim().split(/\s+/).filter(Boolean);
   const first = words[0] ?? "";
   if (first.toLowerCase() === "me") words = words.slice(1);
-  else if (/^[#@￼]/.test(first)) return { for: "other", target: first };
+  else if (/^[#@\uFFFC]/.test(first)) return { for: "other", target: first };
 
   const remind = (at: Date | null, text: string[]) => ({
     for: "me" as const,
@@ -414,11 +414,11 @@ export function takePeople(
     if (!found.some((other) => other.id === person.id)) found.push(person);
   };
   const lower = (name: string) => name.toLowerCase();
-  let rest = args.replace(/ /g, " ").trimStart();
+  let rest = args.replace(/\u00a0/g, " ").trimStart();
   let chip = 0;
 
   while (rest) {
-    if (rest[0] === "￼") {
+    if (rest[0] === "\uFFFC") {
       const name = chipNames[chip++];
       rest = rest.slice(1);
       if (name === null || name === undefined) break;
