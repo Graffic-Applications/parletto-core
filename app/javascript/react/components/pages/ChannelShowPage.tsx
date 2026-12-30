@@ -682,6 +682,10 @@ const ChannelShowPageContent: React.FC = () => {
       channel.archived || previewing
         ? undefined
         : () => setBookmarkDialog({ bookmark: null }),
+    onEditBookmark:
+      channel.archived || previewing
+        ? undefined
+        : (bookmark: ChannelBookmark) => setBookmarkDialog({ bookmark }),
     onToggleOnlyOwnersCanPost:
       canSetPostingRestriction && !previewing
         ? () => postingRestrictionMutation.mutate(!channel.only_owners_can_post)
@@ -774,12 +778,15 @@ const ChannelShowPageContent: React.FC = () => {
           {hasDocs && !isDesktop && (
             <ChannelViewTabs view={view} onChange={showView} />
           )}
-          <ChannelBookmarksBar
-            channelId={channelId}
-            readOnly={channel.archived || previewing}
-            onAdd={() => setBookmarkDialog({ bookmark: null })}
-            onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
-          />
+          {/* A phone's bookmarks are in the channel details instead */}
+          {isDesktop && (
+            <ChannelBookmarksBar
+              channelId={channelId}
+              readOnly={channel.archived || previewing}
+              onAdd={() => setBookmarkDialog({ bookmark: null })}
+              onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
+            />
+          )}
           <ChannelBookmarkDialog
             isOpen={!!bookmarkDialog}
             onClose={() => setBookmarkDialog(null)}

@@ -37,6 +37,9 @@ jest.mock("../../../app/javascript/react/lib/services/pins", () => ({
   pinsService: { list: jest.fn(), pin: jest.fn(), unpin: jest.fn() },
 }));
 
+jest.mock("../../../app/javascript/react/lib/services/channelBookmarks", () => ({
+  channelBookmarksService: { list: jest.fn().mockResolvedValue({ success: true, bookmarks: [] }) },
+}));
 jest.mock("../../../app/javascript/react/lib/services/files", () => ({
   filesService: { list: jest.fn() },
 }));

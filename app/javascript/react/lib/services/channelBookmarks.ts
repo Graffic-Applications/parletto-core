@@ -22,6 +22,13 @@ export const channelBookmarksService = {
       fields
     ),
 
+  // To index in bar order, 0 being first
+  move: (channelId: number, id: number, position: number) =>
+    api.patch<{ success: true; bookmark: ChannelBookmark }>(
+      `/api/v1/channels/${channelId}/bookmarks/${id}`,
+      { position }
+    ),
+
   remove: (channelId: number, id: number) =>
     api.delete<{ success: true }>(
       `/api/v1/channels/${channelId}/bookmarks/${id}`
