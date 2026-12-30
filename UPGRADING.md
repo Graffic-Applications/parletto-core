@@ -1187,3 +1187,30 @@ The API changes are additive, so bots and scripts need no change:
 - **Service worker:** it accepts a `keep-offline-shell` message from the page, and the installed web app registers it on signed-out pages too.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.41 → v0.1.42
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.41 needs no restore: run v0.1.41 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.41. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.42 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.42
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, a bookmark moved with Move left or right (or a `position`) keeps its new order on v0.1.41, as the order lives in the existing column. Browser caches from the new version are harmless to an older server, so they need nothing.
+
+The API change is additive, so bots and scripts need no change:
+
+- **Bookmarks:** `PATCH /api/v1/channels/:channel_id/bookmarks/:id` accepts a `position` to move a bookmark (see [docs/bots-api.md](docs/bots-api.md)).
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
