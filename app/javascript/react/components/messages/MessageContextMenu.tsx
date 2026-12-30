@@ -28,7 +28,10 @@ import {
   Flag,
   Ban,
   X,
+  Eye,
+  EyeOff,
 } from "lucide-react";
+import type { MediaToggleMenuItem } from "../../lib/utils/collapsibleMedia";
 import {
   SidebarRowMenu,
   SidebarRowMenuItem,
@@ -82,6 +85,9 @@ interface MessageContextMenuProps {
   onMarkUnread?: (messageId: number) => void;
   // Given when the message shows a link preview the user may remove
   onRemoveLinkPreview?: () => void;
+  // Given when the message has images, video or a link preview the reader
+  // can hide on this device
+  mediaToggle?: MediaToggleMenuItem;
   // "corner": over the top right of the message, for one grouped under
   // the message before it, which has no header time to sit beside
   placement?: "after-time" | "corner";
@@ -100,6 +106,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   onThreadMuteChange,
   onMarkUnread,
   onRemoveLinkPreview,
+  mediaToggle,
   placement = "after-time",
 }) => {
   const emojiTheme = useResolvedTheme() === "dark" ? Theme.DARK : Theme.LIGHT;
@@ -365,6 +372,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       label: "Edit message",
       icon: Pencil,
       onSelect: () => onEdit?.(message.id),
+    });
+  }
+  // Slack's "Hide 2 images", for this reader on this device
+  if (mediaToggle && !message.deleted) {
+    moreItems.push({
+      label: mediaToggle.label,
+      icon: mediaToggle.collapsed ? Eye : EyeOff,
+      onSelect: mediaToggle.onToggle,
     });
   }
   // Slack's "Remove preview", as the × on the card

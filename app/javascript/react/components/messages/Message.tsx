@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useLayoutEffect,
   useContext,
   useRef,
   useState,
@@ -50,6 +51,16 @@ import {
   layoutImageGalleries,
 } from "../../lib/utils/imageGallery";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
+import { createPortal } from "react-dom";
+import { MediaToggle } from "./MediaToggle";
+import { useCollapsedMedia } from "../../lib/hooks/useCollapsedMedia";
+import {
+  MEDIA_TOGGLE_HOST,
+  mediaNoun,
+  mediaSummary,
+  previewDomain,
+  withMediaToggle,
+} from "../../lib/utils/collapsibleMedia";
 import type { ViewerImage } from "../dialogs/ImageDialog";
 
 // So a message without choices passes the same list on every render
@@ -144,6 +155,7 @@ export const Message: React.FC<MessageProps> = ({
   isHighlighted = false,
   currentUserId,
   currentUserPhotoUrl,
+  organizationId,
   isOrganizationOwner = false,
   inThreadPanel = false,
   threadParticipationMuted,
@@ -193,7 +205,7 @@ export const Message: React.FC<MessageProps> = ({
   // The viewer's notification keywords are marked, links to this server
   // open in place, and several photos show as a grid
   const keywords = contextUser?.notification_keywords;
-  const contentHtml = useMemo(
+  const renderedHtml = useMemo(
     () =>
       layoutImageGalleries(
         openOwnLinksInPlace(
@@ -204,6 +216,23 @@ export const Message: React.FC<MessageProps> = ({
         )
       ),
     [message.content, customEmojis, keywords]
+  );
+  const organizationContext = useOptionalOrganization();
+  // The reader can hide its images, video and link preview, on this device
+  // only, as Slack's collapse chevron (PCORE-903)
+  const { collapsed: mediaCollapsed, toggle: toggleMedia } = useCollapsedMedia(
+    contextUser?.id ?? currentUserId,
+    organizationContext?.currentOrganization?.id ?? organizationId,
+    message.id
+  );
+  const { html: contentHtml, media } = useMemo(
+    () => withMediaToggle(renderedHtml, mediaCollapsed),
+    [renderedHtml, mediaCollapsed]
+  );
+  // Where the toggle goes in the rendered HTML, found again whenever it is
+  // replaced
+  const [mediaToggleHost, setMediaToggleHost] = useState<HTMLElement | null>(
+    null
   );
 
   // A long press on a phone opens the action sheet
@@ -236,7 +265,6 @@ export const Message: React.FC<MessageProps> = ({
   });
 
   // The organization's switch overrides the user's own setting
-  const organizationContext = useOptionalOrganization();
   // The author's × hides the card at once; the link_preview broadcast
   // clears it for everyone else
   const [removedPreviewUrl, setRemovedPreviewUrl] = useState<string | null>(
@@ -275,6 +303,21 @@ export const Message: React.FC<MessageProps> = ({
       toast.error(extractErrorMessage(err, "Could not remove the link preview."));
     }
   };
+
+  // A link preview's own line while hidden: its domain
+  const previewUrl = showLinkPreview
+    ? message.link_preview?.url
+    : (messageUnfurlUrl ?? undefined);
+  // The menus' "Hide 2 images" / "Hide preview", the message's media first
+  const mediaToggleNoun = media ? mediaNoun(media) : previewUrl ? "preview" : null;
+  const menuToggleMedia =
+    mediaToggleNoun && !message.deleted
+      ? {
+          label: `${mediaCollapsed ? "Show" : "Hide"} ${mediaToggleNoun}`,
+          collapsed: mediaCollapsed,
+          onToggle: toggleMedia,
+        }
+      : undefined;
 
   // "Remove preview" in the menus, while a card shows
   const menuRemoveLinkPreview =
@@ -363,6 +406,16 @@ export const Message: React.FC<MessageProps> = ({
     };
   }, [onImageClick, contentHtml]);
 
+  useLayoutEffect(() => {
+    setMediaToggleHost(
+      media
+        ? (messageContentRef.current?.querySelector<HTMLElement>(
+            `[${MEDIA_TOGGLE_HOST}]`
+          ) ?? null)
+        : null
+    );
+  }, [contentHtml, media]);
+
   // Audio attachments (voice clips) get a player with a waveform
   const audioPlayers = useAudioAttachmentPlayers(messageContentRef, contentHtml);
 
@@ -424,6 +477,7 @@ export const Message: React.FC<MessageProps> = ({
       onThreadMuteChange={onThreadMuteChange}
       onMarkUnread={onMarkUnread}
       onRemoveLinkPreview={menuRemoveLinkPreview}
+      mediaToggle={menuToggleMedia}
     />
   );
 
@@ -649,6 +703,17 @@ export const Message: React.FC<MessageProps> = ({
                 />
               )}
               {audioPlayers}
+              {media &&
+                mediaToggleHost &&
+                createPortal(
+                  <MediaToggle
+                    collapsed={mediaCollapsed}
+                    summary={mediaSummary(media)}
+                    noun={mediaNoun(media)}
+                    onToggle={toggleMedia}
+                  />,
+                  mediaToggleHost
+                )}
             </div>
           </div>
           {continuation && (message.edited || isSaved) && (
@@ -673,13 +738,23 @@ export const Message: React.FC<MessageProps> = ({
           {!message.deleted && message.forwarded && (
             <ForwardedMessageCard forwarded={message.forwarded} />
           )}
-          {showLinkPreview && message.link_preview && (
+          {/* Without images or video, the chevron is the preview's own; hidden,
+              the preview is its domain on one line */}
+          {previewUrl && (mediaCollapsed || !media) && (
+            <MediaToggle
+              collapsed={mediaCollapsed}
+              summary={previewDomain(previewUrl)}
+              noun="preview"
+              onToggle={toggleMedia}
+            />
+          )}
+          {!mediaCollapsed && showLinkPreview && message.link_preview && (
             <LinkPreviewCard
               preview={message.link_preview}
               onRemove={canRemoveLinkPreview ? removeLinkPreview : undefined}
             />
           )}
-          {messageUnfurlUrl && (
+          {!mediaCollapsed && messageUnfurlUrl && (
             <MessageUnfurlCard
               url={messageUnfurlUrl}
               onRemove={canRemoveLinkPreview ? removeLinkPreview : undefined}
@@ -791,6 +866,7 @@ export const Message: React.FC<MessageProps> = ({
           onThreadMuteChange={onThreadMuteChange}
           onMarkUnread={onMarkUnread}
           onRemoveLinkPreview={menuRemoveLinkPreview}
+          mediaToggle={menuToggleMedia}
         />
       )}
     </>
