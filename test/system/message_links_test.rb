@@ -25,10 +25,10 @@ class MessageLinksSystemTest < ApplicationSystemTestCase
       assert_no_text "History line 59"
     end
 
-    click_on "Jump to latest messages"
+    click_on "Jump to present"
 
     within("#messages") { assert_text "History line 59" }
-    assert_no_button "Jump to latest messages"
+    assert_no_button "Jump to present"
   end
 
   test "a link to a reply opens its thread with the reply highlighted" do
