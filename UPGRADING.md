@@ -1108,7 +1108,7 @@ Nothing else changes: no new settings in `.env`. The Android and iOS apps need a
 
 ### v0.1.38 → v0.1.39
 
-It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.38 needs no restore: run v0.1.38 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.38. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.38 needs no restore: run v0.1.38 again, as there is no schema change. An upgrade from v0.1.38 to v0.1.40 or `main` runs no migrations either; read [v0.1.39 → v0.1.40](#v0139--v0140) too. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
@@ -1129,5 +1129,32 @@ The API changes are additive, so bots and scripts need no change:
 
 - **Channel lists:** `GET /api/v1/channels` and `GET /api/v1/channels/direct_messages` have `last_message_at` on each channel, `null` before its first message.
 - **Threads:** `GET /api/v1/threads` has `muted` on each thread.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.39 → v0.1.40
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.39 needs no restore: run v0.1.39 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.39. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.40 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.40
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+The service worker is now registered for everyone signed in (before, only with push on or in the installed app), so each browser fetches it once on its first load after the upgrade. It keeps the last signed-in app page and its scripts and styles for opening offline, always network-first, so a deploy is never held back. The conversations kept for offline use and the unsent messages kept across a reload live in each person's browser, per user; they are harmless to an older server, so they need nothing on a rollback.
+
+The API change is additive, so bots and scripts need no change:
+
+- **Direct messages:** `GET /api/v1/channels/direct_messages` and the live message events of a DM have a nullable `last_message` (`id`, `user_id`, `preview` up to 120 characters, `created_at`, `kind`), `null` before the DM's first message.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
