@@ -121,19 +121,6 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     within("ul[aria-label='Conversations']") { click_button "photos" }
     assert_current_path organization_organization_channel_path(@organization, @channel)
     within("trix-editor[input='message_content_#{@channel.id}']") { assert_text "https://example.com" }
-  ensure
-    page.driver.browser.execute_cdp("Emulation.clearDeviceMetricsOverride")
-  end
-
-  teardown do
-    page.evaluate_async_script(<<~JS)
-      const done = arguments[0];
-      navigator.serviceWorker.getRegistrations()
-        .then((registrations) => Promise.all(registrations.map((r) => r.unregister())))
-        .then(() => done(), () => done());
-    JS
-  rescue StandardError
-    # The browser may already be gone
   end
 
   private

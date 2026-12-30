@@ -16,11 +16,6 @@ class ConnectionBarSystemTest < ApplicationSystemTestCase
     [ @user, @author ].each { |user| user.ensure_membership_in(@channel) }
   end
 
-  def teardown
-    network_offline(false) if @went_offline
-    super
-  end
-
   test "on the phone, the strip says offline under the header and goes once back online" do
     page.current_window.resize_to(390, 844)
     log_in_as(@user)
@@ -72,7 +67,6 @@ class ConnectionBarSystemTest < ApplicationSystemTestCase
 
   private
     def network_offline(offline)
-      @went_offline = offline
       page.driver.browser.execute_cdp("Network.enable")
       page.driver.browser.execute_cdp("Network.emulateNetworkConditions",
         offline: offline, latency: 0, downloadThroughput: -1, uploadThroughput: -1)
