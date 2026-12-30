@@ -23,6 +23,7 @@ describe("useMessageSubmission", () => {
   let onSuccess: jest.Mock;
   let intercept: jest.Mock | undefined;
   let queue: jest.Mock | undefined;
+  let confirmSend: jest.Mock | undefined;
   let pending: boolean;
   let loadHTML: jest.Mock;
 
@@ -35,6 +36,7 @@ describe("useMessageSubmission", () => {
       onError,
       intercept,
       queue,
+      confirmSend,
     });
     return (
       <form ref={formRef}>
@@ -52,6 +54,7 @@ describe("useMessageSubmission", () => {
     onSuccess = jest.fn();
     intercept = undefined;
     queue = undefined;
+    confirmSend = undefined;
     (toast.info as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
@@ -308,6 +311,48 @@ describe("useMessageSubmission", () => {
 
       expect(intercept).not.toHaveBeenCalled();
       expect(schedule).toHaveBeenCalledWith("<div>Look</div>");
+    });
+  });
+
+  // PCORE-905: "Notify N people?" before @channel or @here
+  describe("with confirmSend", () => {
+    beforeEach(() => {
+      pending = false;
+    });
+
+    it("sends when confirmed", async () => {
+      confirmSend = jest.fn().mockResolvedValue(true);
+      act(() => root.render(<Harness />));
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(confirmSend).toHaveBeenCalledWith("<div>Look</div>", undefined);
+      expect(onSubmit).toHaveBeenCalledWith("<div>Look</div>");
+    });
+
+    it("keeps the text when cancelled", async () => {
+      confirmSend = jest.fn().mockResolvedValue(false);
+      act(() => root.render(<Harness />));
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(loadHTML).not.toHaveBeenCalled();
+      expect(onSuccess).not.toHaveBeenCalled();
+    });
+
+    it("asks before Send later schedules, and passes an edit's old content", async () => {
+      confirmSend = jest.fn().mockResolvedValue(false);
+      act(() => root.render(<Harness />));
+      const schedule = jest.fn().mockResolvedValue({ success: true });
+      await act(async () => {
+        await api.submitForm({ onSubmit: schedule, editedFrom: "<div>Lo</div>" });
+      });
+
+      expect(confirmSend).toHaveBeenCalledWith("<div>Look</div>", "<div>Lo</div>");
+      expect(schedule).not.toHaveBeenCalled();
     });
   });
 });

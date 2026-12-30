@@ -156,6 +156,7 @@ export function useComposerEdit({
         return { success: true };
       },
       onSuccess: () => setEdit(null),
+      editedFrom: current.message.content,
     });
   }, [channelId, formRef]);
 
