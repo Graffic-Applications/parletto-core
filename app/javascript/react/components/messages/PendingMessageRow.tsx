@@ -59,11 +59,11 @@ export const PendingMessageRow: React.FC<PendingMessageRowProps> = ({
           />
         </div>
         {failed ? (
-          <div className="mt-1 flex items-center gap-3 text-xs">
+          <div className="mt-1 flex items-center gap-4 text-xs">
             <button
               type="button"
               onClick={() => retryPendingMessage(pending.key)}
-              className="text-error font-medium hover:underline cursor-pointer min-h-11 md:min-h-0"
+              className="text-error font-medium hover:underline cursor-pointer inline-flex items-center min-h-11 -my-3 md:min-h-0 md:my-0"
               data-pending-retry
             >
               Not sent · Tap to retry
@@ -71,7 +71,7 @@ export const PendingMessageRow: React.FC<PendingMessageRowProps> = ({
             <button
               type="button"
               onClick={() => discardPendingMessage(pending.key)}
-              className="text-gray-500 hover:underline cursor-pointer min-h-11 md:min-h-0"
+              className="text-gray-500 hover:underline cursor-pointer inline-flex items-center min-h-11 -my-3 md:min-h-0 md:my-0"
               data-pending-delete
             >
               Delete
