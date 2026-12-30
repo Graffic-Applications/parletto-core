@@ -26,6 +26,8 @@ export interface ConfirmDialogProps {
   children?: React.ReactNode;
   /** Fill the screen on a phone, buttons at the bottom (see DialogContent) */
   fullScreenOnPhone?: boolean;
+  /** Opens with the confirm button focused, so Enter confirms */
+  focusConfirm?: boolean;
 }
 
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
@@ -42,7 +44,9 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   disabled = false,
   children,
   fullScreenOnPhone = false,
+  focusConfirm = false,
 }) => {
+  const confirmRef = React.useRef<HTMLButtonElement>(null);
   const handleConfirm = () => {
     if (!isLoading && !disabled) {
       onConfirm();
@@ -54,7 +58,18 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md" fullScreenOnPhone={fullScreenOnPhone}>
+      <DialogContent
+        className="sm:max-w-md"
+        fullScreenOnPhone={fullScreenOnPhone}
+        onOpenAutoFocus={
+          focusConfirm
+            ? (event) => {
+                event.preventDefault();
+                confirmRef.current?.focus();
+              }
+            : undefined
+        }
+      >
         {/* On a phone this part scrolls and the buttons stay at the bottom */}
         <div
           className={
@@ -97,6 +112,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             {cancelText}
           </Button>
           <Button
+            ref={confirmRef}
             variant={variant === "danger" ? "danger" : "default"}
             onClick={handleConfirm}
             disabled={isLoading || disabled}
