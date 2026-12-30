@@ -28,6 +28,12 @@ interface CustomTimeDialogProps {
   maxDescription?: string;
   onPick: (at: Date) => void;
   fullScreenOnPhone?: boolean;
+  // Fields above the time, e.g. /remind's text
+  children?: React.ReactNode;
+  // The submit button, "Set time" by default
+  submitText?: string;
+  // Submit stays off while the fields above aren't ready
+  canSubmit?: boolean;
 }
 
 // "Custom time…" from Send later or Remind me: a date and time in the
@@ -41,6 +47,9 @@ export const CustomTimeDialog: React.FC<CustomTimeDialogProps> = ({
   maxDescription,
   onPick,
   fullScreenOnPhone = false,
+  children,
+  submitText = "Set time",
+  canSubmit = true,
 }) => {
   const [value, setValue] = useState("");
 
@@ -58,7 +67,7 @@ export const CustomTimeDialog: React.FC<CustomTimeDialogProps> = ({
     // The dialog is portalled, but React still bubbles this submit to the
     // form it sits in, e.g. the composer's, which would send the message now
     event.stopPropagation();
-    if (!at || !inRange) return;
+    if (!at || !inRange || !canSubmit) return;
     onOpenChange(false);
     onPick(at);
   };
@@ -76,6 +85,7 @@ export const CustomTimeDialog: React.FC<CustomTimeDialogProps> = ({
           <div
             className={`flex flex-col gap-4 ${fullScreenOnPhone ? PHONE_DIALOG_BODY : ""}`}
           >
+            {children}
             <label className="flex flex-col gap-1 text-sm text-gray-700">
               Date and time
               <input
@@ -111,9 +121,9 @@ export const CustomTimeDialog: React.FC<CustomTimeDialogProps> = ({
               type="submit"
               size="sm"
               className={PHONE_TAP}
-              disabled={!inRange}
+              disabled={!inRange || !canSubmit}
             >
-              Set time
+              {submitText}
             </Button>
           </div>
         </form>

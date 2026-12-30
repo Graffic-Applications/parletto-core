@@ -86,4 +86,74 @@ class SlashCommandsTest < ApplicationSystemTestCase
     assert_equal [ [ "command", "deploy", "prod", @channel.id, @user.id ] ],
       events.map { |event| [ event["event"], event["name"], event["text"], event["channel_id"], event.dig("user", "id") ] }
   end
+
+  def type_command(command)
+    editor = find("trix-editor")
+    editor.click
+    editor.send_keys(command, :enter)
+    editor
+  end
+
+  test "/join #channel joins the channel and opens it, sending nothing" do
+    design = create_channel("design-crit")
+
+    type_command("/join #design-crit")
+
+    assert_current_path organization_organization_channel_path(@organization, design)
+    assert_text "You joined #design-crit"
+    assert ChannelMembership.exists?(user: @user, channel: design)
+    assert_equal 0, @channel.messages.written.count
+  end
+
+  test "/msg @name text opens the DM with the text in its composer, unsent" do
+    bo = create_user("slash-bo@example.com", "Bo Diaz")
+    @created_objects << OrganizationMembership.create!(user: bo, organization: @organization, role: "member")
+
+    type_command("/msg @Bo Diaz see you at 3")
+
+    assert_selector "trix-editor", text: "see you at 3"
+    dm = ChannelMembership.where(user: bo).map(&:channel).find(&:dm?)
+    assert dm, "No DM with Bo"
+    assert_current_path organization_organization_channel_path(@organization, dm)
+    assert_equal 0, dm.messages.written.count
+    assert_equal 0, @channel.messages.written.count
+    assert_no_text "/msg"
+  end
+
+  test "/mute mutes the channel and /unmute brings it back" do
+    type_command("/mute")
+    assert_text "Channel muted"
+    membership = ChannelMembership.find_by!(user: @user, channel: @channel)
+    assert_equal "muted", membership.reload.notification_level
+
+    type_command("/unmute")
+    assert_text "Notifying you of all messages"
+    assert_equal "all", membership.reload.notification_level
+    assert_equal 0, @channel.messages.written.count
+  end
+
+  test "/dnd 1 hour pauses notifications" do
+    type_command("/dnd 1 hour")
+
+    assert_text "Notifications paused until"
+    paused_until = @user.reload.notifications_paused_until
+    assert_in_delta 1.hour.from_now.to_f, paused_until.to_f, 120
+    assert_equal 0, @channel.messages.written.count
+  end
+
+  test "/remind opens Remind me filled in and sets the reminder on a note to self" do
+    type_command("/remind me tomorrow at 9 to send the release notes")
+
+    within("[role=dialog]", text: "Remind me") do
+      assert_field "Remind me to", with: "send the release notes"
+      click_button "Set reminder"
+    end
+
+    assert_text "Reminder set for tomorrow at"
+    reminder = MessageReminder.find_by!(user: @user)
+    assert_equal 9, reminder.remind_at.in_time_zone(page.evaluate_script("Intl.DateTimeFormat().resolvedOptions().timeZone")).hour
+    assert_equal @organization.channels.find_by!(self_dm_user_id: @user.id), reminder.message.channel
+    assert_includes reminder.message.content.to_plain_text, "send the release notes"
+    assert_equal 0, @channel.messages.written.count
+  end
 end

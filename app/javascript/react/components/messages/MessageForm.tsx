@@ -12,7 +12,10 @@ import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
 import { useFocusComposerOnOpen } from "../../lib/hooks/useFocusComposerOnOpen";
 import { useSharedItemsInComposer } from "../../lib/hooks/useSharedItemsInComposer";
-import { useSlashCommands } from "../../lib/hooks/useSlashCommands";
+import {
+  useSlashCommands,
+  type SlashChannelActions,
+} from "../../lib/hooks/useSlashCommands";
 import {
   composerKey,
   useComposerEdit,
@@ -23,6 +26,7 @@ import { ComposerEditBar } from "./ComposerEditBar";
 import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 import { ScheduledMessagesDialog } from "../dialogs/ScheduledMessagesDialog";
 import { SendLaterMenu } from "./SendLaterMenu";
+import { SlashRemindDialog } from "./SlashRemindDialog";
 import { ScheduledCountBar, ScheduledForChip } from "./ScheduledNotices";
 import { useSendLater } from "../../lib/hooks/useSendLater";
 
@@ -42,6 +46,8 @@ interface MessageFormProps {
   /** /topic is offered and allowed */
   canEditTopic?: boolean;
   onTopicChanged?: (channel: Channel) => void;
+  /** The channel page's actions for /mute, /leave, /archive, /invite, /search */
+  slashChannelActions?: SlashChannelActions;
 }
 
 export const MessageForm: React.FC<MessageFormProps> = ({
@@ -55,6 +61,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   isDirectMessage = false,
   canEditTopic = false,
   onTopicChanged,
+  slashChannelActions,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -91,10 +98,12 @@ export const MessageForm: React.FC<MessageFormProps> = ({
 
   const slashCommands = useSlashCommands({
     channelId,
+    organizationId,
     isDirectMessage,
     canEditTopic,
     onTopicChanged,
     enabled: !channelArchived,
+    channelActions: slashChannelActions,
   });
 
   const { submitForm } = useMessageSubmission({
@@ -230,6 +239,13 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         onClose={() => setScheduledDialogOpen(false)}
         onChanged={refreshScheduled}
       />
+      {/* Mounted while /remind has it open */}
+      {slashCommands.reminder && (
+        <SlashRemindDialog
+          reminder={slashCommands.reminder}
+          onClose={slashCommands.closeReminder}
+        />
+      )}
     </div>
   );
 };
