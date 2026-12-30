@@ -49,7 +49,8 @@ class TextSizeTest < ApplicationSystemTestCase
     composer.click
     composer.send_keys("Sent at Largest")
     find("form:has(trix-editor[aria-label='Message #text-size']) [data-trix-send-button]").click
-    within(log) { assert_text "Sent at Largest" }
+    # The "Sending…" row shows the text at once; only the server's row has an id
+    within(log) { assert_selector "[data-message-id]", text: "Sent at Largest" }
     assert_equal "Sent at Largest", @channel.messages.order(:id).last.content.to_plain_text.strip
 
     open_appearance

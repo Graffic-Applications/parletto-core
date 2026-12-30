@@ -77,7 +77,7 @@ class ComposerAttachmentRemovalTest < ApplicationSystemTestCase
     hold_undo_window
     find("trix-editor").send_keys(:enter)
 
-    within("#messages") { assert_text "with a picture" }
+    within("#messages") { assert_selector "[data-message-id]", text: "with a picture" }
     end_undo_window
     assert ActiveStorage::Blob.exists?(blob.id)
     assert_equal [ blob ], @channel.messages.order(:id).last.content.embeds.map(&:blob)
