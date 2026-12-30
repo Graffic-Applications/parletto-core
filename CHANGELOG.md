@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Photos are made smaller before they upload, as in Slack mobile: a JPEG, WebP or HEIC photo (HEIC where the browser can read it) over 2048 px on its long edge or over 2 MB is sent as a JPEG of at most 2048 px, at quality 0.85, the right way up. A 4000×3000 camera photo of 7.9 MB went up as 1.3 MB. The upload bar shows 0 % while it is resized. PNG screenshots, GIFs, SVGs, videos, voice clips and other files are sent as they are, and a photo that can't be read or would not get smaller is sent as it is. It applies on the computer too, where Slack sends the original; a 2048 px JPEG is all anyone sees there anyway. No migration, no API change. (PCORE-896)
+- Several photos in one message show as a grid, as in Slack, instead of a tall stack: two side by side, three as one wide over two, four as 2×2, and five or more as 2×2 with "+N" over the fourth tile. Tiles are square-cropped; a tap opens the viewer at that photo with all of the message's photos, and "+N" opens at the first one it stands for. A single photo and the composer are unchanged. No migration, no API change. (PCORE-897)
 
 ### Fixed
 
