@@ -10,6 +10,15 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
+- "Jump to present ↓", as in Slack: away from the newest messages of a channel or DM (after a message link, a search result or "Jump to date", or more than two screens up), a pill at the bottom of the list takes you back to them, and goes once you are there. It replaces the "Jump to latest messages" button and sits where "New messages ↓" does, which takes its place while new messages are waiting. A channel opened as usual shows no pill. No migration, no API change. (PCORE-914)
+
+## [0.1.43] - 2026-12-30
+
+A reader can hide a message's images, video and link preview for themselves, a message with @channel or @here asks before it notifies a channel of more than five people, code blocks have a Copy button, YouTube and Vimeo link previews play in place, videos have the voice clips' 1× / 1.5× / 2× speed button, and a message's time links to the message with the full date on hover, all as in Slack. Recorded video clips show their length before they are played, and tall videos no longer fill the message list. Upgrading from v0.1.42 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change. The Content-Security-Policy gains a `frame-src` for youtube-nocookie.com and player.vimeo.com: a reverse proxy that sets its own CSP must add it (see [TLS in DEPLOYMENT.md](DEPLOYMENT.md#tls)); everyone else needs nothing. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0142--v0143).
+
+### Added
+
 - A reader can hide a message's images, video and link preview for themselves, as with Slack's collapse chevron. On a computer a small chevron appears before them on hover ("▾ 2 images"). On a phone it is "Hide 2 images" (or "Hide preview") in the long-press sheet, and it is also in the message's "…" menu. Hidden, they show as one line, "▸ 2 images · Show", a single file's name, or the link's domain. Files and voice clips are unchanged. This is kept on the device (the last 2000 messages per person and organization), not shared with anyone. No migration, no API change. (PCORE-903)
 - A message with @channel or @here asks before it goes to a channel of more than five people, as in Slack: "Notify N people?" (for @here, "Notify everyone who is active?"), with Cancel and Send. Enter sends, and Esc or Cancel keeps the text in the composer. It asks on every way of sending, in threads too. "Send later" asks once, before it schedules. An edit asks only when it adds the keyword. There is no question in DMs, in channels of five or fewer, for `@channel` inside code, or for bots and the API. No migration, no API change. (PCORE-905)
 - A code block in a message can be copied on its own, as in Slack: on a computer a "Copy" button appears in its top-right corner when the pointer is over it (or it has keyboard focus) and says "Copied" for a moment; on a phone, a long press on the message offers "Copy code", with a list of the blocks by their first line when there are several (PCORE-908).
@@ -1180,7 +1189,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...HEAD
+[0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.39...v0.1.40

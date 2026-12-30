@@ -19,7 +19,11 @@ import {
 } from "../messages/MentionAutocompleteDropdown";
 import { UploadProgress } from "./UploadProgress";
 import { PolicyNotice } from "../ui/PolicyNotice";
-import { AttachMenu, prefersAttachMenu } from "./AttachMenu";
+import {
+  AttachMenu,
+  prefersAttachMenu,
+  type ComposerCreateActions,
+} from "./AttachMenu";
 import { VoiceRecordButton, VoiceRecordingBar } from "./VoiceRecorder";
 import { useVoiceRecorder } from "../../lib/hooks/useVoiceRecorder";
 import { voiceRecordingSupported } from "../../lib/utils/voiceClip";
@@ -106,6 +110,12 @@ interface TrixEditorProps {
    * says. On for message composers; off for documents.
    */
   emoticons?: boolean;
+  /**
+   * The attach menu's Create group: Poll, Remind me, Document (PCORE-913).
+   * With any of these, or a recorder, the attach button opens the menu with
+   * a mouse too.
+   */
+  createActions?: ComposerCreateActions;
 }
 
 export const TrixEditor: React.FC<TrixEditorProps> = ({
@@ -129,6 +139,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
   voiceClips = false,
   videoClips = false,
   emoticons = true,
+  createActions,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [canRecord] = React.useState(voiceRecordingSupported);
@@ -187,8 +198,19 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
 
   // On touch devices the attach button opens a menu (Photos & videos,
   // Camera, File) instead of Trix's plain file dialog, which on Android is
-  // the Files app. Trix opens its dialog on mousedown, so that is stopped too.
+  // the Files app. With a mouse it opens one too where there is more than
+  // the dialog to offer (Upload from your computer, the recorders, Create),
+  // as Slack's "+" does (PCORE-913). Trix opens its dialog on mousedown, so
+  // that is stopped too.
+  const hasCreateActions =
+    !!createActions &&
+    Object.values(createActions).some((action) => action !== undefined);
+  const desktopAttachMenu =
+    !disabled && (showVoiceClips || showVideoClips || hasCreateActions);
+  const desktopAttachMenuRef = useRef(desktopAttachMenu);
+  desktopAttachMenuRef.current = desktopAttachMenu;
   const [attachMenuOpen, setAttachMenuOpen] = React.useState(false);
+  const [attachMenuDesktop, setAttachMenuDesktop] = React.useState(false);
   const [attachButton, setAttachButton] = React.useState<HTMLElement | null>(
     null
   );
@@ -196,7 +218,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     const container = containerRef.current;
     if (!container || disabled) return;
     const attachButtonOf = (event: Event) =>
-      prefersAttachMenu()
+      prefersAttachMenu() || desktopAttachMenuRef.current
         ? (event.target as Element | null)?.closest?.<HTMLElement>(
             ".trix-button--icon-attach"
           )
@@ -212,6 +234,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       event.preventDefault();
       event.stopPropagation();
       setAttachButton(button);
+      setAttachMenuDesktop(!prefersAttachMenu());
       setAttachMenuOpen((open) => !open);
     };
     container.addEventListener("mousedown", handleMouseDown, true);
@@ -221,6 +244,25 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       container.removeEventListener("click", handleClick, true);
     };
   }, [disabled]);
+  // Trix keeps its buttons out of the tab order; an attach button with a
+  // menu joins it, so Tab reaches the menu. The toolbar is set up once the
+  // actions slot is in. A phone's toolbar is the format menu's to order.
+  React.useEffect(() => {
+    if (!desktopAttachMenu || !actionsSlot || videoClipInAttachMenu) return;
+    const button = containerRef.current?.querySelector<HTMLElement>(
+      ".trix-button--icon-attach"
+    );
+    if (!button) return;
+    button.tabIndex = 0;
+    button.setAttribute("aria-haspopup", "menu");
+    button.setAttribute("aria-expanded", "false");
+    setAttachButton(button);
+    return () => {
+      button.tabIndex = -1;
+      button.removeAttribute("aria-haspopup");
+      button.removeAttribute("aria-expanded");
+    };
+  }, [desktopAttachMenu, actionsSlot, videoClipInAttachMenu]);
   React.useEffect(() => {
     if (!attachButton) return;
     attachButton.setAttribute("aria-haspopup", "menu");
@@ -657,9 +699,22 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
         open={attachMenuOpen}
         onOpenChange={setAttachMenuOpen}
         onPick={insertPickedFiles}
+        desktop={attachMenuDesktop}
+        onRecordVoice={
+          showVoiceClips && voiceRecorder.status === "idle"
+            ? () => void voiceRecorder.start()
+            : undefined
+        }
         onRecordVideo={
           showVideoClips && voiceRecorder.status === "idle"
             ? () => void videoRecorder.open()
+            : undefined
+        }
+        create={disabled ? undefined : createActions}
+        // Escape with a mouse or keyboard: back to the editor
+        onEscape={
+          attachMenuDesktop
+            ? () => (editorRef.current as HTMLElement | null)?.focus()
             : undefined
         }
       />
