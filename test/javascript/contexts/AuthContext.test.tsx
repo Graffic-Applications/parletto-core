@@ -19,6 +19,7 @@ import {
   readCachedUser,
 } from "../../../app/javascript/react/lib/utils/organizationCache";
 import type { Organization, User } from "../../../app/javascript/react/types";
+import { registerOfflineShell } from "../../../app/javascript/react/lib/utils/offlineShell";
 
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { current: jest.fn(), update: jest.fn() },
@@ -33,10 +34,18 @@ jest.mock("../../../app/javascript/react/lib/services/assetAuth", () => ({
   assetAuthService: { issueAssetCookie: jest.fn().mockResolvedValue(false) },
 }));
 
+jest.mock("../../../app/javascript/react/lib/utils/offlineShell", () => ({
+  ...jest.requireActual("../../../app/javascript/react/lib/utils/offlineShell"),
+  registerOfflineShell: jest.fn(),
+}));
+
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+let refreshUser: (() => Promise<void>) | null = null;
+
 const Probe = () => {
-  const { user, loading } = useAuth();
+  const { user, loading, refreshUser: refresh } = useAuth();
+  refreshUser = refresh;
   return <div data-testid="state">{loading ? "loading" : user ? user.name : "logged-out"}</div>;
 };
 
@@ -104,6 +113,37 @@ describe("AuthProvider", () => {
 
     expect(state()).toBe("logged-out");
     expect(consoleError).toHaveBeenCalledWith("Failed to fetch current user:", expect.any(ApiError));
+  });
+
+  // PCORE-892: the sign-in pages sign in with fetch and go on without a
+  // page load, so the app's offline shell starts here
+  it("registers the offline shell once when someone signs in on a page served signed out", async () => {
+    document.body.dataset.loggedIn = "false";
+    (registerOfflineShell as jest.Mock).mockClear();
+    await render();
+    expect(registerOfflineShell).not.toHaveBeenCalled();
+
+    current.mockResolvedValue({ user: { id: 1, name: "Ana" } });
+    await act(async () => {
+      await refreshUser!();
+    });
+    await act(async () => {
+      await refreshUser!();
+    });
+
+    expect(state()).toBe("Ana");
+    expect(registerOfflineShell).toHaveBeenCalledTimes(1);
+    expect(registerOfflineShell).toHaveBeenCalledWith({ signedInHere: true });
+  });
+
+  it("leaves a page served signed in to the entry point's registration", async () => {
+    document.body.dataset.loggedIn = "true";
+    (registerOfflineShell as jest.Mock).mockClear();
+    current.mockResolvedValue({ user: { id: 1, name: "Ana" } });
+
+    await render();
+
+    expect(registerOfflineShell).not.toHaveBeenCalled();
   });
 
   it("loads the user when the page was served with a session", async () => {

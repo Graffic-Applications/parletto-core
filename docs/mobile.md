@@ -551,6 +551,36 @@ iOS is unchanged apart from the error page, which asks the bridge for the
 server there; that path was not run. On iOS a main-frame 5xx still shows
 the server's (or proxy's) page.
 
+## What was verified in PCORE-892
+
+Opening offline (PCORE-879) and unsent messages (PCORE-882) in the Android
+app, with no shell change: Android 14 emulator (Pixel 3a, API 34, Android
+System WebView 113), a debug build of the shell at `e83b5e6e` (PCORE-859,
+the last shell change) against a dev server through `adb reverse`.
+Airplane mode doesn't cut an `adb reverse`d `localhost`; the reverse was
+removed too, so the server was really out of reach.
+
+- The web view registers the service worker (`localhost` is a secure
+  context), but the app never loaded a page after signing in: the sign-in
+  is client-side, so nothing was registered (PCORE-895), and a worker only
+  keeps a page it serves, which the app never loads before it is closed.
+  A cold start offline showed the bundled "You're offline" page. Now the
+  page registers the worker on sign-in, and a page the worker didn't serve
+  asks it to keep the app (`lib/utils/offlineShell.ts`).
+- A cold start drops the Rails session cookie (it has no expiry); the
+  sign-in's `session_id` cookie stays. Opened offline, no page load sets
+  the session's organization or token again, so back online every API
+  call was a 422. The tab's `X-Parletto-Organization-Id` now answers with
+  no organization in the session, and a write refused for its CSRF token
+  gets the session's own token from `/api/v1/csrf_token` and goes once more.
+- Verified after the fix: sign in, open a channel and a DM, close the app,
+  airplane mode, open it: the sidebar, the DM's last messages and "You're
+  offline"; back online, two messages posted meanwhile show. A message
+  sent offline shows "Sending…", and after closing and opening the app it
+  is back as "Not sent · Tap to retry" (also when opened online: it isn't
+  sent by itself); a tap posts it once. Logout empties localStorage and
+  drops the kept page (the login page's favicons stay, as on the web).
+
 ## What was verified in PCORE-457
 
 - Catch-up: a system test drops the cable from the server while the edit,

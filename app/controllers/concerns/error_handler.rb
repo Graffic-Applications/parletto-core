@@ -114,9 +114,12 @@ module ErrorHandler
 
     respond_to do |format|
       format.json do
+        # The web app asks for the session's token and sends it again
+        # (lib/utils/csrf.ts)
         render json: {
           success: false,
-          errors: [ message ]
+          errors: [ message ],
+          code: "invalid_csrf_token"
         }, status: :unprocessable_entity
       end
       format.html do

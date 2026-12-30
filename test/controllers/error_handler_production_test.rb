@@ -82,7 +82,7 @@ class ErrorHandlerProductionTest < ActionController::TestCase
     get :invalid_token, format: :json
 
     assert_response :unprocessable_entity
-    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ] }, response.parsed_body)
+    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ], "code" => "invalid_csrf_token" }, response.parsed_body)
   end
 
   test "any other error gives 500 JSON" do

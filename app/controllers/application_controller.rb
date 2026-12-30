@@ -49,8 +49,13 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # The tab's organization (set_current_organization) answers even when the
+  # session has none: an app opened offline sends its requests before any
+  # page load sets it again (PCORE-892)
   def current_organization
-    @current_organization ||= Organization.find(session[:current_organization_id]) if session[:current_organization_id]
+    return @current_organization if @current_organization
+
+    @current_organization = Organization.find(session[:current_organization_id]) if session[:current_organization_id]
   rescue ActiveRecord::RecordNotFound
     session[:current_organization_id] = nil
   end

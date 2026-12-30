@@ -93,7 +93,14 @@ function loadWorker(fetchImpl) {
     return response;
   };
 
-  return { fetch, caches, request };
+  // The page asking it to keep the app (offlineShell.ts)
+  const message = async (data) => {
+    const pending = [];
+    listeners.message({ data, waitUntil: (promise) => pending.push(promise) });
+    await Promise.all(pending);
+  };
+
+  return { fetch, caches, request, message };
 }
 
 const appPage = (text = "app", { notice = "", encoding } = {}) =>
@@ -188,5 +195,61 @@ describe("service worker opening offline", () => {
     expect(await worker.request("/api/v1/channels")).toBeNull();
     expect(await worker.request("/rails/active_storage/blobs/1")).toBeNull();
     expect(worker.fetch).not.toHaveBeenCalled();
+  });
+
+  describe("asked by a page it didn't serve (PCORE-892)", () => {
+    const keepIt = (assets) => ({ type: "keep-offline-shell", assets });
+    const urlOf = (input) => (typeof input === "string" ? input : input.url);
+
+    it("keeps the signed-in app page and the bundles the page loaded", async () => {
+      const worker = loadWorker(async (input) =>
+        urlOf(input) === `${ORIGIN}/`
+          ? appPage("shell")
+          : new Response(`bundle ${urlOf(input)}`, { headers: { "Content-Type": "text/javascript" } })
+      );
+
+      await worker.message(
+        keepIt([
+          `${ORIGIN}/vite/assets/react-abc.js`,
+          "/assets/tailwind-123.css",
+          "https://cdn.example.com/vite/assets/other.js",
+          `${ORIGIN}/api/v1/channels`,
+        ])
+      );
+
+      const fetched = worker.fetch.mock.calls.map(([input]) => urlOf(input));
+      expect(fetched).toEqual([
+        `${ORIGIN}/`,
+        `${ORIGIN}/vite/assets/react-abc.js`,
+        `${ORIGIN}/assets/tailwind-123.css`,
+      ]);
+      const kept = [...worker.caches.stores.get(CACHE).keys()];
+      expect(kept).toEqual([
+        `${ORIGIN}/__offline/shell`,
+        `${ORIGIN}/vite/assets/react-abc.js`,
+        `${ORIGIN}/assets/tailwind-123.css`,
+      ]);
+    });
+
+    it("keeps nothing when the page comes back signed out", async () => {
+      const worker = loadWorker(async () =>
+        new Response('<body data-logged-in="false">', { headers: { "Content-Type": "text/html" } })
+      );
+
+      await worker.message(keepIt([`${ORIGIN}/vite/assets/react-abc.js`]));
+
+      expect(worker.fetch).toHaveBeenCalledTimes(1);
+      expect(worker.caches.stores.has(CACHE)).toBe(false);
+    });
+
+    it("ignores other messages and survives the network failing", async () => {
+      const worker = loadWorker(offline);
+
+      await worker.message({ type: "something-else" });
+      expect(worker.fetch).not.toHaveBeenCalled();
+
+      await expect(worker.message(keepIt([]))).resolves.toBeUndefined();
+      expect(worker.caches.stores.has(CACHE)).toBe(false);
+    });
   });
 });

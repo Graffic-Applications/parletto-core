@@ -9,10 +9,25 @@ import {
 import { notifyUnauthorized } from "./utils/signedOut";
 import { organizationHeaders } from "./utils/tabOrganization";
 import { noteResponseBuild } from "./utils/appBuild";
+import { INVALID_CSRF_TOKEN_CODE, refreshCSRFToken } from "./utils/csrf";
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean>;
   returnRawResponse?: boolean;
+  /** Already sent again with a fresh CSRF token */
+  csrfRetried?: boolean;
+}
+
+async function isInvalidCSRFToken(response: Response): Promise<boolean> {
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    return false;
+  }
+  try {
+    const data = await response.clone().json();
+    return data?.code === INVALID_CSRF_TOKEN_CODE;
+  } catch {
+    return false;
+  }
 }
 
 export interface FormSubmitResponse {
@@ -59,7 +74,8 @@ class ApiClient {
   }
 
   async request<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-    const { params, returnRawResponse, ...fetchOptions } = options;
+    const { params, returnRawResponse, csrfRetried, ...fetchOptions } =
+      options;
 
     const url = this.buildUrl(endpoint, params);
 
@@ -85,6 +101,18 @@ class ApiClient {
         headers,
         credentials: "same-origin",
       });
+
+      // A page's token from another session (opened offline from the page
+      // the service worker kept): with the session's own, the write goes
+      // once more. The server refused it, so nothing was done (PCORE-892).
+      if (
+        response.status === 422 &&
+        !csrfRetried &&
+        (await isInvalidCSRFToken(response)) &&
+        (await refreshCSRFToken())
+      ) {
+        return this.request<T>(endpoint, { ...options, csrfRetried: true });
+      }
 
       // Possibly signed out on another device
       if (response.status === 401) notifyUnauthorized();
