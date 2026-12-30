@@ -36,6 +36,7 @@ import {
 } from "../../../lib/hooks/useNewItemsPill";
 import { NewItemsPill } from "../NewItemsPill";
 import { ThreadPanelHeader } from "./ThreadPanelHeader";
+import { ConnectionBar } from "../../layout/ConnectionBar";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
 import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
@@ -689,6 +690,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
         root={rootDeleted ? undefined : root}
         currentUserId={currentUserId}
       />
+      {/* A computer shows the channel's, beside the panel */}
+      <ConnectionBar className="md:hidden" />
 
       <ThreadRepliesList
         rootMessage={root}

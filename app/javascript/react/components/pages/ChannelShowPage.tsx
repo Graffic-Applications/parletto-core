@@ -73,6 +73,7 @@ import type {
   ChannelWithMembership,
   NotificationLevel,
 } from "../../types";
+import { ConnectionBar } from "../layout/ConnectionBar";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import {
   composerLabel,
@@ -729,6 +730,7 @@ const ChannelShowPageContent: React.FC = () => {
               )
             }
           />
+          <ConnectionBar />
           <ChannelDetailsDialog
             channel={channel}
             tab={detailsTab}
