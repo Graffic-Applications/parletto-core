@@ -68,6 +68,22 @@ class PhoneTabBarTest < ApplicationSystemTestCase
     assert_no_selector BAR
   end
 
+  # Slack mobile's DMs: each row has a line of its last message (PCORE-880)
+  test "a DM's row shows its last message and changes when a new one comes in" do
+    await_cable_subscription { on_phone { visit "/organizations/#{@organization.id}/dms" } }
+    row = "[data-dms-page] a[data-dm-row='#{@dm.id}']"
+    assert_selector "#{row} [data-dm-preview]", text: "A direct hello"
+    assert_selector row, text: /1\s+unread message/
+
+    message = Message.create!(user: @other, channel: @dm, content: "<div>See you at <strong>3</strong></div>")
+    MessageNotificationService.new(message: message, organization: @organization).broadcast
+
+    assert_selector "#{row} [data-dm-preview]", exact_text: "See you at 3"
+    assert_selector "#{row} [data-dm-unread]", text: "Grace Hopper"
+    assert_selector row, text: /2\s+unread messages/
+    assert_selector "#{row} [data-dm-time]", text: /\d:\d\d/
+  end
+
   private
 
   def cdp(command, **params)

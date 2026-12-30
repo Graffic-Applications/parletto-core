@@ -1,4 +1,5 @@
 import {
+  differenceInCalendarDays,
   format,
   isThisYear,
   isToday,
@@ -80,3 +81,17 @@ export function formatRelativeTime(dateString: string): string {
   return formatDistanceToNow(date, { addSuffix: true });
 }
 
+
+/**
+ * Format a date string for a conversation list, as Slack mobile's DMs:
+ * "3:45 PM" today, "Yesterday", "Mon" within the week, "Jan 15" this year
+ * and "Jan 15, 2024" before it
+ */
+export function formatListTime(dateString: string): string {
+  const date = new Date(dateString);
+  if (isToday(date)) return formatTime(date);
+  if (isYesterday(date)) return "Yesterday";
+  if (differenceInCalendarDays(new Date(), date) < 7) return format(date, "EEE");
+  if (isThisYear(date)) return format(date, "MMM d");
+  return format(date, "MMM d, yyyy");
+}

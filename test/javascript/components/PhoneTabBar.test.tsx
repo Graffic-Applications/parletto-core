@@ -97,6 +97,13 @@ jest.mock("../../../app/javascript/react/lib/hooks/useChannels", () => ({
         kind: "direct_message",
         dm_user_ids: [2],
         last_message_at: "2026-12-01T10:00:00Z",
+        last_message: {
+          id: 5,
+          user_id: 2,
+          preview: "see you at 3",
+          created_at: "2026-12-01T10:00:00Z",
+          kind: "text",
+        },
       },
       {
         id: 22,
@@ -216,6 +223,19 @@ describe("Phone tab bar", () => {
     expect(tab("you")!.querySelector("[data-you-presence]")!.getAttribute("data-you-presence")).toBe(
       "active"
     );
+  });
+
+  it("shows the last message only on the DMs tab, not in the sidebar's DM rows (PCORE-880)", async () => {
+    setPhone(false);
+    await render("/organizations/7");
+    expect(container.textContent).toContain("Grace");
+    expect(container.textContent).not.toContain("see you at 3");
+
+    setPhone(true);
+    await render("/organizations/7/dms");
+    expect(
+      container.querySelector('[data-dms-page] [data-dm-row="21"] [data-dm-preview]')!.textContent
+    ).toBe("see you at 3");
   });
 
   it("is absent from md up, on every tab's screen", async () => {

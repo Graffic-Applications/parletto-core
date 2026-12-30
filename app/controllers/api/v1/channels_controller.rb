@@ -60,10 +60,14 @@ module Api
         # Closed ones are left out, starred or filed ones too, until a
         # message or opening it reopens it (PCORE-827). The 5 recent are
         # picked first, so closing one doesn't bring up an older one.
-        direct_messages = direct_messages.where.not(id: current_user.channel_memberships.where.not(closed_at: nil).select(:channel_id))
+        direct_messages = direct_messages.where.not(id: current_user.channel_memberships.where.not(closed_at: nil).select(:channel_id)).to_a
+        # The phone's DMs tab shows each one's last message (PCORE-880)
+        last_messages = LastMessagePreview.for_channels(direct_messages.map(&:id))
 
         render json: {
-          channels: direct_messages.map { |c| channel_json(c, include_dm_display_name: true) }
+          channels: direct_messages.map do |c|
+            channel_json(c, include_dm_display_name: true).merge(last_message: last_messages[c.id])
+          end
         }
       end
 

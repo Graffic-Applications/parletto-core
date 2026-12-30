@@ -6,6 +6,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { useNotifications } from "../../contexts/NotificationsContext";
 import { useDirectMessages } from "../../lib/hooks/useChannels";
 import { useSidebarActivity } from "../../lib/hooks/useSidebarActivity";
+import { useDmLastMessages } from "../../lib/hooks/useDmLastMessages";
 import { sortSidebarRows } from "../../lib/utils/sidebarFilters";
 import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
@@ -16,8 +17,8 @@ import { DirectMessageRow } from "./DirectMessageRow";
 
 /**
  * The phone's DMs tab (PCORE-878), as Slack's: the sidebar's direct
- * messages, newest activity first, with their unread badges and a button
- * to start a new one.
+ * messages, newest activity first, with a line of each one's last message
+ * (PCORE-880), their unread badges and a button to start a new one.
  */
 export const DirectMessagesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -29,6 +30,8 @@ export const DirectMessagesPage: React.FC = () => {
   // A live message moves its conversation to the top
   const activity = useSidebarActivity(directMessages, unreadCounts);
   const rows = sortSidebarRows(directMessages, "recent", activity);
+  // Each row's last message, kept in step live (PCORE-880)
+  const lastMessages = useDmLastMessages(directMessages, organizationId);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden" data-dms-page>
@@ -62,6 +65,7 @@ export const DirectMessagesPage: React.FC = () => {
                   channel={channel}
                   organizationId={organizationId ?? ""}
                   unreadCount={unreadCounts[channel.id] || 0}
+                  lastMessage={lastMessages[channel.id]}
                 />
               </li>
             ))}
