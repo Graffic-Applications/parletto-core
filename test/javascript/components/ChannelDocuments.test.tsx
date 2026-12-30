@@ -299,9 +299,16 @@ describe("ChannelDocsPanel", () => {
   let root: Root;
   let openId: number | null;
 
-  const Harness: React.FC<{ readOnly?: boolean }> = ({ readOnly }) => {
+  let createRequested = false;
+
+  const Harness: React.FC<{ readOnly?: boolean; requested?: boolean }> = ({
+    readOnly,
+    requested = false,
+  }) => {
     const [open, setOpen] = React.useState<number | null>(null);
+    const [request, setRequest] = React.useState(requested);
     openId = open;
+    createRequested = request;
     return (
       <ChannelDocsPanel
         channelId={3}
@@ -309,11 +316,15 @@ describe("ChannelDocsPanel", () => {
         openDocumentId={open}
         onOpenDocument={setOpen}
         readOnly={readOnly}
+        createRequested={request}
+        onCreateRequestHandled={() => setRequest(false)}
       />
     );
   };
 
-  const render = async (props: { readOnly?: boolean } = {}) => {
+  const render = async (
+    props: { readOnly?: boolean; requested?: boolean } = {}
+  ) => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -389,6 +400,32 @@ describe("ChannelDocsPanel", () => {
     expect(title?.value).toBe("Untitled");
     expect(document.activeElement).toBe(title);
     expect(container.querySelector('textarea[name="message[content]"]')).toBeTruthy();
+  });
+
+  // The composer's attach menu, Create → Document (PCORE-913)
+  it("makes one at once when the composer asks, once", async () => {
+    list.mockResolvedValue({ success: true, documents: [] });
+    get.mockResolvedValue({ success: true, document: doc({ id: 9, title: "Untitled" }) });
+    create.mockResolvedValue({
+      success: true,
+      document: doc({ id: 9, title: "Untitled", version: 1, body: "" }),
+    });
+    await render({ requested: true });
+    await flush();
+
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(create).toHaveBeenCalledWith(3, "Untitled");
+    expect(createRequested).toBe(false);
+    expect(openId).toBe(9);
+    expect(container.querySelector<HTMLInputElement>("#document-title-9")?.value).toBe("Untitled");
+  });
+
+  it("makes none when the composer asks in a read-only channel", async () => {
+    list.mockResolvedValue({ success: true, documents: [] });
+    await render({ readOnly: true, requested: true });
+
+    expect(create).not.toHaveBeenCalled();
+    expect(createRequested).toBe(false);
   });
 
   it("refetches the list when a member changes one of this channel's documents", async () => {

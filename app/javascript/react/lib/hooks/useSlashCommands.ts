@@ -468,5 +468,7 @@ export const useSlashCommands = ({
     intercept,
     reminder,
     closeReminder: useCallback(() => setReminder(null), []),
+    // The same dialog, empty: the attach menu's Remind me (PCORE-913)
+    openReminder: useCallback(() => setReminder({ text: "", at: null }), []),
   };
 };

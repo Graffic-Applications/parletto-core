@@ -1214,3 +1214,28 @@ The API change is additive, so bots and scripts need no change:
 - **Bookmarks:** `PATCH /api/v1/channels/:channel_id/bookmarks/:id` accepts a `position` to move a bookmark (see [docs/bots-api.md](docs/bots-api.md)).
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.42 → v0.1.43
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.42 needs no restore: run v0.1.42 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.42. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.43 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.43
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, images and videos a reader hid and the playback speed they picked stay in their browser's storage; v0.1.42 ignores them, so they are harmless and need nothing. Browser caches from the new version are harmless to an older server too.
+
+The Content-Security-Policy gains `frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com`, so YouTube and Vimeo link previews can play in place. If your reverse proxy passes Parletto's own header, nothing changes for you. If it sets its own `Content-Security-Policy`, add that `frame-src` there (see [TLS in DEPLOYMENT.md](DEPLOYMENT.md#tls)), or those previews can't play.
+
+There is no API change. Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

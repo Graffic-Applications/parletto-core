@@ -2,9 +2,12 @@ require "application_system_test_case"
 
 # PCORE-618: on Android the attach button opened the Files app. On a touch
 # screen it now opens a menu: Photos & videos (the Android Photo Picker),
-# Camera and File. A mouse keeps Trix's plain file dialog. A picked GIF is
-# sent as it is, so it keeps animating.
+# Camera and File. A picked GIF is sent as it is, so it keeps animating.
+# PCORE-913: with a mouse it opens Slack's "+" menu (Upload from your
+# computer, the recorders), and both menus end with Create: Poll, Remind me,
+# Document.
 class ComposerAttachMenuTest < ApplicationSystemTestCase
+  ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36".freeze
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
   ATTACH = "trix-toolbar .trix-button--icon-attach".freeze
   MENU = "[role='menu'][aria-label='Attach']".freeze
@@ -19,7 +22,9 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
   end
 
   def teardown
+    cdp("Emulation.clearDeviceMetricsOverride")
     cdp("Emulation.setTouchEmulationEnabled", enabled: false)
+    cdp("Emulation.setUserAgentOverride", userAgent: "")
   end
 
   test "on a touch screen a GIF picked from Photos & videos is sent as it is" do
@@ -30,7 +35,8 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
     find(ATTACH).click
     within(MENU) do
       # Record video clip (PCORE-893) has no room in a phone's toolbar
-      assert_equal [ "Photos & videos", "Camera", "Record video clip", "File" ], all("[role='menuitem']").map(&:text)
+      assert_equal [ "Photos & videos", "Camera", "Record video clip", "File", "Poll", "Remind me", "Document" ],
+        all("[role='menuitem']").map(&:text)
       find("[role='menuitem']", text: "Photos & videos").click
     end
     assert_no_selector MENU
@@ -49,14 +55,77 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
     assert_equal file_fixture("tiny.gif").binread, blob.download
   end
 
-  test "with a mouse the attach button opens Trix's file dialog, no menu" do
+  test "with a mouse the attach button opens the menu, and Poll the poll dialog" do
     open_channel
     assert_not evaluate_script("matchMedia('(pointer: coarse)').matches")
 
     find(ATTACH).click
-    # Trix's own input, which it adds to the body and clicks
-    assert_selector "body > input[type='file'][multiple]:not([accept])", visible: false
+    within(MENU) do
+      assert_equal [ "Upload from your computer", "Record voice clip", "Record video clip", "Poll", "Remind me", "Document" ],
+        all("[role='menuitem']").map(&:text)
+      assert_selector "[role='group']", text: "Create"
+    end
+    # No file dialog of Trix's own
+    assert_no_selector "body > input[type='file']", visible: false
+
+    # Keyboard: the first item has focus, arrows move, Escape goes back to the editor
+    assert_equal "Upload from your computer", evaluate_script("document.activeElement.textContent")
+    page.driver.browser.action.send_keys(:arrow_down).perform
+    assert_equal "Record voice clip", evaluate_script("document.activeElement.textContent")
+    page.driver.browser.action.send_keys(:escape).perform
     assert_no_selector MENU
+    assert evaluate_script("document.activeElement.matches(#{COMPOSER.to_json})")
+
+    find(ATTACH).click
+    within(MENU) { find("[role='menuitem']", text: "Poll").click }
+    assert_no_selector MENU
+    assert_selector "[role='dialog']", text: "Create a poll"
+  end
+
+  test "Document makes a new document in the channel's Docs tab" do
+    open_channel
+
+    find(ATTACH).click
+    within(MENU) { find("[role='menuitem']", text: "Document").click }
+
+    assert_selector "#document-title-#{wait_for_document.id}"
+    assert_equal "Untitled", @channel.documents.sole.title
+    assert_current_path(/tab=docs/)
+  end
+
+  test "Upload from your computer attaches the picked file" do
+    open_channel
+
+    find(ATTACH).click
+    within(MENU) { find("[role='menuitem']", text: "Upload from your computer").click }
+    assert_no_selector MENU
+    find("input[data-attach-input='upload']", visible: false)
+      .attach_file(file_fixture("tiny.gif"), make_visible: true)
+
+    assert_selector "#{COMPOSER} figure.attachment--preview[data-trix-attachment*='data-trix-blob-id']"
+  end
+
+  test "on a 390px phone the menu fits on screen and Remind me opens its dialog" do
+    cdp("Emulation.setUserAgentOverride", userAgent: ANDROID_UA)
+    cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
+    cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+    open_channel
+
+    find(ATTACH).click
+    assert_selector MENU, text: "Remind me"
+    rect = evaluate_script(<<~JS)
+      (() => {
+        const r = document.querySelector(#{MENU.to_json}).getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      })()
+    JS
+    assert_operator rect["top"], :>=, 0
+    assert_operator rect["left"], :>=, 0
+    assert_operator rect["right"], :<=, 390
+
+    within(MENU) { find("[role='menuitem']", text: "Remind me").click }
+    assert_no_selector MENU
+    assert_selector "[role='dialog']", text: "Remind me to"
   end
 
   private
@@ -70,6 +139,12 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
     # A touch screen doesn't focus the composer on open (PCORE-682)
     assert_selector COMPOSER
     assert_selector "main", style: { transform: "none" }
+  end
+
+  def wait_for_document
+    document = nil
+    wait_until { (document = @channel.documents.first) }
+    document
   end
 
   def wait_until(timeout: 10)

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { FileText, Plus } from "lucide-react";
@@ -31,6 +31,10 @@ interface ChannelDocsPanelProps {
   // Archived, or previewed by someone who hasn't joined: shown, not edited
   readOnly?: boolean;
   readOnlyNote?: string;
+  // The composer's Create → Document: make one at once, as New document
+  // does, then onCreateRequestHandled (PCORE-913)
+  createRequested?: boolean;
+  onCreateRequestHandled?: () => void;
 }
 
 /**
@@ -47,6 +51,8 @@ export const ChannelDocsPanel: React.FC<ChannelDocsPanelProps> = ({
   openThreadId = null,
   readOnly = false,
   readOnlyNote,
+  createRequested = false,
+  onCreateRequestHandled,
 }) => {
   const queryClient = useQueryClient();
   const queryKey = channelDocumentsQueryKey(channelId);
@@ -95,6 +101,21 @@ export const ChannelDocsPanel: React.FC<ChannelDocsPanelProps> = ({
       setCreating(false);
     }
   };
+
+  // Once per request, also when Strict Mode runs the effect twice
+  const handledRequest = useRef(false);
+  const createRef = useRef(create);
+  createRef.current = create;
+  useEffect(() => {
+    if (!createRequested) {
+      handledRequest.current = false;
+      return;
+    }
+    if (handledRequest.current) return;
+    handledRequest.current = true;
+    onCreateRequestHandled?.();
+    if (!readOnly) void createRef.current();
+  }, [createRequested, onCreateRequestHandled, readOnly]);
 
   if (openDocumentId !== null) {
     return (
