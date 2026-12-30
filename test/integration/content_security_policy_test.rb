@@ -30,4 +30,16 @@ class ContentSecurityPolicyTest < ActionDispatch::IntegrationTest
     assert second_nonce.present?
     assert_not_equal first_nonce, second_nonce
   end
+
+  test "frames are only this app and the YouTube and Vimeo players; nothing else opens them up" do
+    get signup_path
+    directives = response.headers["Content-Security-Policy"].split(";").map(&:strip)
+      .to_h { |directive| directive.split(/\s+/, 2) }
+
+    assert_equal "'self' https://www.youtube-nocookie.com https://player.vimeo.com", directives["frame-src"]
+    # frame-src falls back to child-src, then default-src: neither allows more
+    assert_not directives.key?("child-src")
+    assert_equal "'self'", directives["default-src"]
+    assert_equal "'none'", directives["frame-ancestors"]
+  end
 end
