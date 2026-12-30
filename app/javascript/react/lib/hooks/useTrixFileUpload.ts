@@ -8,6 +8,7 @@ import {
   ATTACHMENT_TOO_LARGE_ERROR,
   MAX_ATTACHMENT_SIZE,
 } from "../utils/attachmentLimits";
+import { downscaleImage, isDownscalablePhoto } from "../utils/downscaleImage";
 import { isVoiceClipName } from "../utils/voiceClip";
 import { policyDenial } from "../utils/policyDenial";
 import type { TrixAttachment, TrixEditorElement } from "../types/trix";
@@ -180,18 +181,39 @@ export function useTrixFileUpload(
 
   const uploadAttachment = useCallback(
     async (attachment: TrixAttachment) => {
-      const file: File | null = attachment.file ?? null;
-      if (!file) return;
+      const original: File | null = attachment.file ?? null;
+      if (!original) return;
+
+      // A photo is resized first, as in Slack; the bar shows 0 % meanwhile
+      // so a big photo doesn't look stuck. Anything else goes on at once.
+      const resizing = isDownscalablePhoto(original);
+      if (resizing) {
+        startUpload();
+        showProgress(0);
+      }
+      const file = resizing ? await downscaleImage(original) : original;
 
       // Before sending it: the server would refuse it after the whole upload
       if (file.size > MAX_ATTACHMENT_SIZE) {
         attachment.remove();
+        if (resizing) finishUpload();
         toast.error(`${file.name}: ${ATTACHMENT_TOO_LARGE_ERROR}`);
         return;
       }
 
-      startUpload();
-      showProgress(0);
+      if (file !== original) {
+        // The caption under the preview: the name and size actually sent
+        attachment.setAttributes({
+          filename: file.name,
+          filesize: file.size,
+          contentType: file.type,
+        });
+      }
+
+      if (!resizing) {
+        startUpload();
+        showProgress(0);
+      }
 
       const formData = new FormData();
       formData.append("file", file);
