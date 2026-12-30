@@ -45,7 +45,7 @@ class ApiCsrfProtectionTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :unprocessable_entity
-    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ] }, response.parsed_body)
+    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ], "code" => "invalid_csrf_token" }, response.parsed_body)
   end
 
   test "a session-cookie write with the page's CSRF token succeeds" do
@@ -66,6 +66,29 @@ class ApiCsrfProtectionTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :unprocessable_entity
+  end
+
+  # The Android app opened offline from the page its service worker kept,
+  # after a cold start dropped the session cookie: the page's token is the
+  # old session's. The 422 says so, and the session's own token from
+  # /api/v1/csrf_token makes the write go (lib/utils/csrf.ts, PCORE-892).
+  test "a page's token from a dropped session is a coded 422 and the session's token works" do
+    stale = page_csrf_token
+    cookies.delete("_chat_app_session")
+    headers = { "X-Parletto-Organization-Id" => @organization.id.to_s }
+
+    assert_no_difference -> { @channel.pins.count } do
+      pin(headers: headers.merge("X-CSRF-Token" => stale))
+    end
+    assert_response :unprocessable_entity
+    assert_equal "invalid_csrf_token", response.parsed_body["code"]
+
+    get "/api/v1/csrf_token", headers: headers, as: :json
+    assert_response :success
+    assert_difference -> { @channel.pins.count }, 1 do
+      pin(headers: headers.merge("X-CSRF-Token" => response.parsed_body["token"]))
+    end
+    assert_response :success
   end
 
   # request.format.json? passes for a .json path, so an ordinary

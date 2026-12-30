@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Fixed
 
+- The Android app opens offline too, checked on an Android 14 emulator with the current app: before, closed and opened again in airplane mode after a sign-in, it showed its own "You're offline" page, because what Parletto opens offline from was only kept on a later page load, which the app never does. It is now kept as soon as you sign in, and on the first load of a signed-in page. Back online after opening offline, the conversation catches up and messages send: they were refused before ("Please set up your organization", "Your session expired") once the phone had closed the app, until the app was reloaded. The same held for a browser restarted offline. No new app build, no migration; a refused write's JSON has a new `code` (`invalid_csrf_token`). (PCORE-892)
 - The installed web app shows up in the system share sheet when nobody is signed in on it too: its service worker is now registered on every page, not only for signed-in people or those who turned on notifications. (PCORE-886)
 
 ## [0.1.40] - 2026-12-30

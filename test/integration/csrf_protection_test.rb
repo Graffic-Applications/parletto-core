@@ -18,7 +18,7 @@ class CsrfProtectionTest < ActionDispatch::IntegrationTest
     delete session_path, as: :json
 
     assert_response :unprocessable_entity
-    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ] }, response.parsed_body)
+    assert_equal({ "success" => false, "errors" => [ "Your session expired. Please try again." ], "code" => "invalid_csrf_token" }, response.parsed_body)
   end
 
   test "HTML request without a CSRF token redirects to login with a message" do

@@ -37,6 +37,25 @@ class TabOrganizationTest < ActionDispatch::IntegrationTest
     assert_equal 200, laptop.response.status
   end
 
+  # The Android app opened offline from the page its service worker kept,
+  # after a cold start dropped the session cookie: its first requests back
+  # online carry only the header, before any page load sets the session
+  # (PCORE-892)
+  test "a tab's header answers when the session has no organization yet" do
+    log_in_as @user
+    # The app's process died: the Rails session cookie had no expiry and is
+    # gone, the sign-in's session_id cookie stays
+    cookies.delete("_chat_app_session")
+
+    get "/api/v1/channels/#{@channel_a.id}/messages", as: :json, headers: { HEADER => @org_a.id.to_s }
+    assert_response :success
+
+    get "/api/v1/channels", as: :json, headers: { HEADER => @org_b.id.to_s }
+    assert_response :success
+    assert_includes response.body, "b-only"
+    assert_not_includes response.body, "a-only"
+  end
+
   test "a tab's header keeps its organization after another tab of the browser switched" do
     log_in_as @user
     # Tab 1 opened org A, then tab 2 opened org B: the shared session is on B
