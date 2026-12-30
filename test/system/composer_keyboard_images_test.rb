@@ -81,7 +81,7 @@ class ComposerKeyboardImagesTest < ApplicationSystemTestCase
     assert_no_selector "#{COMPOSER} figure"
 
     find(COMPOSER).send_keys(:enter)
-    within("#messages") { assert_text "plain words from the clipboard" }
+    within("#messages") { assert_selector "[data-message-id]", text: "plain words from the clipboard" }
     assert_empty @channel.messages.order(:id).last.content.embeds
   end
 

@@ -38,7 +38,7 @@ class ComposerEmojiSystemTest < ApplicationSystemTestCase
     assert_equal "Great work 👍 \n", trix_text
 
     find("button[aria-label='Send message']").click
-    within("#messages") { assert_selector "article", text: "Great work 👍" }
+    within("#messages") { assert_selector "[data-message-id]", text: "Great work 👍" }
     assert_includes @channel.messages.order(:id).last.content.to_s, "Great work 👍"
   end
 

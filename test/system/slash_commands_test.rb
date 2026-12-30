@@ -22,7 +22,7 @@ class SlashCommandsTest < ApplicationSystemTestCase
     editor.click
     editor.send_keys("/shrug fine by me", :enter)
 
-    within("#messages") { assert_text 'fine by me ¯\_(ツ)_/¯' }
+    within("#messages") { assert_selector "[data-message-id]", text: 'fine by me ¯\_(ツ)_/¯' }
     assert_includes @channel.messages.last.content.to_s, 'fine by me ¯\_(ツ)_/¯'
     assert_not_includes @channel.messages.last.content.to_s, "/shrug"
   end
