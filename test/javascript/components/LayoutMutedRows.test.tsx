@@ -268,8 +268,9 @@ describe("Muted rows in the sidebar", () => {
 
     await choose("beta", "Mute channel");
     expect(service.setNotificationLevel).toHaveBeenCalledWith(12, "muted");
-    // No waiting on the server: the row is dimmed and last already
-    expect(dimmed("beta")).toBe(true);
+    // No waiting on the server: the row is dimmed and last while its answer
+    // is still held (React Query renders it on a setTimeout, hence waitFor)
+    await waitFor(() => expect(dimmed("beta")).toBe(true));
     expect(rows("Channels")).toEqual(["gamma", "alpha", "beta"]);
     await act(async () => answer!.resolve());
     await waitFor(() => expect(service.list).toHaveBeenCalledTimes(2));
@@ -278,7 +279,7 @@ describe("Muted rows in the sidebar", () => {
 
     await choose("Grace", "Unmute conversation");
     expect(service.setNotificationLevel).toHaveBeenLastCalledWith(21, "all");
-    expect(dimmed("Grace")).toBe(false);
+    await waitFor(() => expect(dimmed("Grace")).toBe(false));
     expect(rows("Direct messages")).toEqual(["Grace", "Alan"]);
     await act(async () => answer!.resolve());
     // The DM list refetches too, and keeps it unmuted
@@ -291,7 +292,7 @@ describe("Muted rows in the sidebar", () => {
     await render();
 
     await choose("alpha", "Unmute channel");
-    expect(rows("Channels")).toEqual(["alpha", "beta", "gamma"]);
+    await waitFor(() => expect(rows("Channels")).toEqual(["alpha", "beta", "gamma"]));
     await act(async () => answer!.reject(new Error("nope")));
 
     await waitFor(() => expect(rows("Channels")).toEqual(["beta", "gamma", "alpha"]));
