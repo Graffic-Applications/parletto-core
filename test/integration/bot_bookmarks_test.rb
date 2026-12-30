@@ -93,6 +93,17 @@ class BotBookmarksTest < ActionDispatch::IntegrationTest
     assert_includes updates.map(&:first), @user
   end
 
+  test "a bot moves a bookmark to the front of the bar" do
+    first = existing(by: @user)
+    second = existing(by: @user)
+
+    patch path(@channel, second), params: { position: 0 }, headers: auth, as: :json
+
+    assert_response :success
+    assert_equal 0, response.parsed_body.dig("bookmark", "position")
+    assert_equal [ second, first ], @channel.channel_bookmarks.ordered.to_a
+  end
+
   test "an invalid bookmark is a 422 in the bot error shape" do
     add(url: "javascript:alert(1)")
 
