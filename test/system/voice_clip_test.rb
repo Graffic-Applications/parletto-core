@@ -77,6 +77,20 @@ class VoiceClipTest < ApplicationSystemTestCase
         assert_no_selector "figcaption"
         play.click
         assert_selector "[data-voice-clip-play][aria-label^='Pause']"
+
+        # PCORE-883: speed 1× → 1.5× → 2× → 1×, mid-playback, kept on the device
+        speed = find("[data-voice-clip-speed]")
+        assert_equal "1×", speed.text
+        speed.click
+        assert_selector "[data-voice-clip-speed][aria-label='Playback speed, 1.5×']", text: "1.5×"
+        assert_equal 1.5, evaluate_script("document.querySelector('#{PLAYER} audio').playbackRate")
+        assert_equal "1.5", evaluate_script("localStorage.getItem('parletto:audio-speed')")
+        speed.click
+        assert_selector "[data-voice-clip-speed]", text: "2×"
+        assert_equal 2, evaluate_script("document.querySelector('#{PLAYER} audio').playbackRate")
+        speed.click
+        assert_selector "[data-voice-clip-speed]", text: "1×"
+        assert_equal 1, evaluate_script("document.querySelector('#{PLAYER} audio').playbackRate")
       end
       assert_equal 200, fetch_status(url)
     end
