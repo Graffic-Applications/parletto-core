@@ -1261,6 +1261,7 @@ curl -X PATCH -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application
   "$PARLETTO_URL/api/v1/channels/$CHANNEL_ID/bookmarks/$BOOKMARK_ID"
 ```
 
+- A `position` in the same `PATCH` moves the bookmark to that place in the bar, `0` being the first; one past the end puts it last. The others shift along, and the bar is numbered `0`, `1`, `2`… again. Anything but a whole number of 0 or more is a `422`.
 - `GET /api/v1/channels/:channel_id/bookmarks` lists them in bar order as `{ "success": true, "bookmarks": [ … ] }`. It is a read; adding, editing and removing are [writes](#rate-limits).
 - `DELETE /api/v1/channels/:channel_id/bookmarks/:id` removes one and answers `{ "success": true }`.
 - A title over 80 characters, a URL that isn't http or https, or a 51st bookmark in the channel is a `422`.

@@ -25,6 +25,7 @@ jest.mock("../../../app/javascript/react/lib/services/channelBookmarks", () => (
     list: jest.fn(),
     create: jest.fn(),
     update: jest.fn(),
+    move: jest.fn(),
     remove: jest.fn(),
   },
 }));
@@ -43,6 +44,7 @@ const list = channelBookmarksService.list as jest.Mock;
 const create = channelBookmarksService.create as jest.Mock;
 const update = channelBookmarksService.update as jest.Mock;
 const remove = channelBookmarksService.remove as jest.Mock;
+const move = channelBookmarksService.move as jest.Mock;
 
 const bookmark = (id: number, overrides: Partial<ChannelBookmark> = {}): ChannelBookmark => ({
   id,
@@ -142,6 +144,7 @@ describe("channel bookmarks", () => {
     create.mockReset();
     update.mockReset();
     remove.mockReset().mockResolvedValue({ success: true });
+    move.mockReset().mockResolvedValue({ success: true });
     (toast.success as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     mockNotify = undefined;
@@ -155,10 +158,19 @@ describe("channel bookmarks", () => {
     container.remove();
   });
 
-  it("is hidden while the channel has no bookmarks", async () => {
-    await render(<ChannelBookmarksBar channelId={3} onAdd={jest.fn()} onEdit={jest.fn()} />);
+  it("with no bookmarks shows only Add bookmark, and only to those who may add", async () => {
+    const onAdd = jest.fn();
+    await render(<ChannelBookmarksBar channelId={3} onAdd={onAdd} onEdit={jest.fn()} />);
 
     expect(list).toHaveBeenCalledWith(3);
+    expect(links()).toHaveLength(0);
+    expect(button("Add bookmark")?.textContent).toBe("Add bookmark");
+    act(() => button("Add bookmark")!.click());
+    expect(onAdd).toHaveBeenCalledTimes(1);
+
+    await render(<ChannelBookmarksBar channelId={3} readOnly onAdd={jest.fn()} onEdit={jest.fn()} />);
+    expect(bar()).toBeNull();
+    await render(<ChannelBookmarksBar channelId={3} />);
     expect(bar()).toBeNull();
   });
 
@@ -204,6 +216,8 @@ describe("channel bookmarks", () => {
     expect(options.getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement?.textContent?.trim()).toBe("Edit bookmark");
     pressKey("ArrowDown");
+    expect(document.activeElement?.textContent?.trim()).toBe("Move left");
+    pressKey("ArrowDown");
     expect(document.activeElement?.textContent?.trim()).toBe("Remove bookmark");
     pressKey("Escape");
     expect(document.querySelector('[role="menu"]')).toBeNull();
@@ -223,8 +237,96 @@ describe("channel bookmarks", () => {
     expect(links().map((a) => a.textContent)).toEqual(["Link 1"]);
   });
 
-  it("refreshes when a member changes this channel's bookmarks", async () => {
+  it("moves a bookmark left or right, offering only the ways it can go", async () => {
+    list.mockResolvedValue({ success: true, bookmarks: [bookmark(1), bookmark(2), bookmark(3)] });
     await render(<ChannelBookmarksBar channelId={3} onAdd={jest.fn()} onEdit={jest.fn()} />);
+
+    const items = () =>
+      Array.from(document.querySelectorAll('[role="menuitem"]')).map((item) => item.textContent?.trim());
+    act(() => button("Options for bookmark Link 1")!.click());
+    expect(items()).toEqual(["Edit bookmark", "Move right", "Remove bookmark"]);
+    act(() => button("Options for bookmark Link 1")!.click());
+    act(() => button("Options for bookmark Link 3")!.click());
+    expect(items()).toEqual(["Edit bookmark", "Move left", "Remove bookmark"]);
+
+    list.mockResolvedValue({ success: true, bookmarks: [bookmark(1), bookmark(3), bookmark(2)] });
+    act(() => button("Move left")!.click());
+    await settle();
+    expect(move).toHaveBeenCalledWith(3, 3, 1);
+    expect(links().map((a) => a.textContent)).toEqual(["Link 1", "Link 3", "Link 2"]);
+    expect(document.activeElement).toBe(button("Options for bookmark Link 3"));
+
+    act(() => button("Options for bookmark Link 3")!.click());
+    act(() => button("Move right")!.click());
+    await settle();
+    expect(move).toHaveBeenLastCalledWith(3, 3, 2);
+  });
+
+  describe("in a narrow window", () => {
+    // The nav is 300px wide, each pill 100, Add 30 and "+N" 40
+    let restore: (() => void)[] = [];
+    const stub = (prop: "offsetWidth" | "clientWidth", get: (el: HTMLElement) => number) => {
+      // clientWidth is Element's, so HTMLElement's own is only this stub
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, prop);
+      Object.defineProperty(HTMLElement.prototype, prop, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return get(this);
+        },
+      });
+      restore.push(() =>
+        original
+          ? Object.defineProperty(HTMLElement.prototype, prop, original)
+          : delete (HTMLElement.prototype as unknown as Record<string, unknown>)[prop]
+      );
+    };
+
+    beforeEach(() => {
+      stub("clientWidth", (el) => (el.tagName === "NAV" ? 300 : 0));
+      stub("offsetWidth", (el) =>
+        el.getAttribute("aria-label") === "Add bookmark"
+          ? 30
+          : el.parentElement?.getAttribute("aria-hidden") === "true"
+            ? 100
+            : 40
+      );
+    });
+
+    afterEach(() => {
+      restore.forEach((fn) => fn());
+      restore = [];
+    });
+
+    it("collapses the bookmarks that don't fit into a +N menu", async () => {
+      list.mockResolvedValue({ success: true, bookmarks: [1, 2, 3, 4, 5].map((id) => bookmark(id)) });
+      await render(<ChannelBookmarksBar channelId={3} onAdd={jest.fn()} onEdit={jest.fn()} />);
+
+      expect(links().map((a) => a.textContent)).toEqual(["Link 1", "Link 2"]);
+      const more = button("3 more bookmarks")!;
+      expect(more.textContent).toBe("+3");
+      act(() => more.click());
+      const menuLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[role="menu"] a'));
+      expect(menuLinks.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([
+        ["Link 3", "https://example.com/3", "_blank"],
+        ["Link 4", "https://example.com/4", "_blank"],
+        ["Link 5", "https://example.com/5", "_blank"],
+      ]);
+      expect(document.activeElement).toBe(menuLinks[0]);
+      pressKey("ArrowDown");
+      expect(document.activeElement).toBe(menuLinks[1]);
+    });
+
+    it("shows them all when they fit", async () => {
+      list.mockResolvedValue({ success: true, bookmarks: [bookmark(1), bookmark(2)] });
+      await render(<ChannelBookmarksBar channelId={3} onAdd={jest.fn()} onEdit={jest.fn()} />);
+
+      expect(links().map((a) => a.textContent)).toEqual(["Link 1", "Link 2"]);
+      expect(button("1 more bookmark")).toBeUndefined();
+    });
+  });
+
+  it("refreshes when a member changes this channel's bookmarks", async () => {
+    await render(<ChannelBookmarksBar channelId={3} onEdit={jest.fn()} />);
     expect(bar()).toBeNull();
 
     list.mockResolvedValue({ success: true, bookmarks: [bookmark(1)] });
@@ -289,6 +391,44 @@ describe("channel bookmarks", () => {
     await settle();
 
     expect(update).toHaveBeenCalledWith(3, 2, { url: "https://example.com/2", title: "Grafana" });
+  });
+
+  it("lists the bookmarks in the channel details, to open, edit and remove", async () => {
+    list.mockResolvedValue({ success: true, bookmarks: [bookmark(1, { title: "Runbook" }), bookmark(2)] });
+    const onEditBookmark = jest.fn();
+    const onClose = jest.fn();
+    const details = (props: { onAddBookmark?: () => void; onEditBookmark?: (b: ChannelBookmark) => void }) => (
+      <ChannelDetailsDialog channel={channel()} tab="about" onTabChange={jest.fn()} onClose={onClose} {...props} />
+    );
+    await render(details({ onAddBookmark: jest.fn(), onEditBookmark }));
+
+    const section = document.querySelector<HTMLElement>('ul[aria-label="Bookmarks"]')!;
+    const rows = Array.from(section.querySelectorAll("a"));
+    expect(rows.map((a) => [a.textContent, a.getAttribute("href"), a.getAttribute("target")])).toEqual([
+      ["Runbookexample.com", "https://example.com/1", "_blank"],
+      ["Link 2example.com", "https://example.com/2", "_blank"],
+    ]);
+
+    act(() => button("Edit Runbook")!.click());
+    expect(onClose).toHaveBeenCalled();
+    expect(onEditBookmark).toHaveBeenCalledWith(expect.objectContaining({ id: 1 }));
+
+    act(() => button("Move Runbook down")!.click());
+    await settle();
+    expect(move).toHaveBeenCalledWith(3, 1, 1);
+    expect(button("Move Runbook up")).toBeUndefined();
+
+    list.mockResolvedValue({ success: true, bookmarks: [bookmark(2)] });
+    act(() => button("Remove Runbook")!.click());
+    await settle();
+    expect(remove).toHaveBeenCalledWith(3, 1);
+    expect(document.querySelectorAll('ul[aria-label="Bookmarks"] li')).toHaveLength(1);
+
+    // Read-only: the links, without Edit or Remove
+    await render(details({}));
+    expect(document.querySelectorAll('ul[aria-label="Bookmarks"] a')).toHaveLength(1);
+    expect(button("Edit Link 2")).toBeUndefined();
+    expect(button("Remove Link 2")).toBeUndefined();
   });
 
   it("offers Add bookmark in the channel details when it is allowed", async () => {

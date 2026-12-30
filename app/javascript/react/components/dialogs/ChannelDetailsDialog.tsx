@@ -3,7 +3,6 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AtSign,
-  Bookmark,
   Bell,
   BellOff,
   Check,
@@ -29,6 +28,7 @@ import {
 } from "../ui/dialog";
 import { ChannelMembersList } from "./ChannelMembersDialog";
 import { PinnedMessagesList } from "./PinnedMessagesDialog";
+import { ChannelBookmarksSection } from "./ChannelBookmarksSection";
 import { SharedFileRow } from "../files/SharedFileRow";
 import {
   formatDMRecipients,
@@ -38,7 +38,11 @@ import {
 import { formatCreatedOn } from "../messages/ChannelIntro";
 import { filesService } from "../../lib/services/files";
 import { copyToClipboard } from "../../lib/utils/clipboard";
-import type { ChannelWithMembership, NotificationLevel } from "../../types";
+import type {
+  ChannelBookmark,
+  ChannelWithMembership,
+  NotificationLevel,
+} from "../../types";
 
 export type ChannelDetailsTab = "about" | "members" | "pinned" | "files";
 
@@ -72,7 +76,10 @@ interface ChannelDetailsDialogProps {
   notificationLevel?: NotificationLevel;
   onSetNotificationLevel?: (level: NotificationLevel) => void;
   onRename?: () => void;
+  // The Bookmarks section's Add and each bookmark's Edit (and with it
+  // Remove and Move)
   onAddBookmark?: () => void;
+  onEditBookmark?: (bookmark: ChannelBookmark) => void;
   onToggleOnlyOwnersCanPost?: () => void;
   // "Show when people join or leave": owners and the channel's creator
   onToggleJoinLeaveMessages?: () => void;
@@ -302,6 +309,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onSetNotificationLevel,
   onRename,
   onAddBookmark,
+  onEditBookmark,
   onToggleOnlyOwnersCanPost,
   onToggleJoinLeaveMessages,
   onMakePrivate,
@@ -442,6 +450,18 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
         </div>
       </dl>
 
+      <ChannelBookmarksSection
+        channelId={channel.id}
+        onAdd={closeThen(onAddBookmark)}
+        onEdit={
+          onEditBookmark &&
+          ((bookmark) => {
+            onClose();
+            onEditBookmark(bookmark);
+          })
+        }
+      />
+
       <div className="py-1">
         {onToggleStar && (
           <button
@@ -474,12 +494,6 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
           <button type="button" onClick={closeThen(onRename)} className={actionClass}>
             <Pencil className="w-4 h-4" aria-hidden="true" />
             Rename channel
-          </button>
-        )}
-        {onAddBookmark && (
-          <button type="button" onClick={closeThen(onAddBookmark)} className={actionClass}>
-            <Bookmark className="w-4 h-4" aria-hidden="true" />
-            Add bookmark
           </button>
         )}
         {!isDM && onToggleOnlyOwnersCanPost && (

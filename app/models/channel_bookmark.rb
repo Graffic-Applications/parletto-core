@@ -32,6 +32,19 @@ class ChannelBookmark < ApplicationRecord
     false
   end
 
+  # Moves this bookmark to index in bar order (0 is first; past the end is
+  # last) and numbers the channel's bookmarks 0, 1, 2… again
+  def move_to(index)
+    channel.with_lock do
+      others = channel.channel_bookmarks.ordered.where.not(id: id).to_a
+      others.insert(index.clamp(0, others.size), self)
+      others.each_with_index do |bookmark, position|
+        bookmark.update_column(:position, position) unless bookmark.position == position
+        bookmark.position = position
+      end
+    end
+  end
+
   def as_client_json
     {
       id: id,
