@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A "↑ N new messages" pill at the top of a channel or DM, as in Slack: scrolled down past the "New messages" divider, it shows how many messages are new from there (up to "99+", or just "↑ New messages" when the first unread one is older than the loaded history) and takes you back to the divider; it goes once you are back at it, or when the divider goes. The list still opens on the divider, so the pill shows only once you have scrolled past it, and the "New messages ↓" pill for newer messages below waits until it has gone. It sits under the header and the connection strip, on the phone and the computer. No migration, no API change. (PCORE-884)
+
 ## [0.1.40] - 2026-12-30
 
 On the phone, a bottom tab bar (Home, DMs, Activity, You) as in Slack mobile, and the DMs tab shows each conversation's last message and its time. Activity has filter chips (All, Mentions, Threads, Reactions, Invitations). Parletto opens offline from the last loaded sidebar and conversations, and messages that were still sending or not sent survive a reload or a relaunch as "Not sent · Tap to retry". Upgrading from v0.1.39 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The service worker now registers for everyone signed in, so the first load after the upgrade fetches it once. The API change is additive: a nullable `last_message` on each DM in `GET /api/v1/channels/direct_messages` and on DM message events; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0139--v0140).
