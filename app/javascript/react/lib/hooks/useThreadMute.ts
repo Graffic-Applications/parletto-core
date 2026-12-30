@@ -9,7 +9,7 @@ import { reportChannelNotFound } from "../utils/channelAccess";
 // flipped optimistically and the server is asked for exactly that state, so
 // a click always does what the bell showed.
 export function useThreadMute(
-  message: Message,
+  message: Pick<Message, "id" | "channel_id">,
   threadParticipationMuted: boolean | undefined,
   onThreadMuteChange?: (muted: boolean) => Promise<void>
 ) {

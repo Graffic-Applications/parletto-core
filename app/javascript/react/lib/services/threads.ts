@@ -25,6 +25,9 @@ export interface ThreadSummary {
   first_new_reply_id: number | null;
   // Whether the row offers "Reply…": not in archived channels or Parletto's DM
   replies_open: boolean;
+  // Whether the user turned the thread's notifications off: the row menu's
+  // "Thread notifications" (PCORE-871)
+  muted?: boolean;
 }
 
 export interface ThreadsPage {

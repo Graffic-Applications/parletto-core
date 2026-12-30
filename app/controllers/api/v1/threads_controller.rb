@@ -36,8 +36,9 @@ module Api
         preload_summary_members(roots.map(&:channel))
 
         last_replies = last_replies_for(root_ids)
-        new_counts = ThreadParticipation.where(user: current_user, root_message_id: root_ids)
-          .pluck(:root_message_id, :unread_count).to_h
+        states = ThreadParticipation.where(user: current_user, root_message_id: root_ids)
+          .pluck(:root_message_id, :unread_count, :muted).to_h { |id, count, muted| [ id, [ count, muted ] ] }
+        new_counts = states.transform_values(&:first)
         first_new = Message.first_new_reply_ids(current_user, root_ids.select { |id| new_counts[id].to_i > 0 })
 
         render json: {
@@ -57,7 +58,10 @@ module Api
               first_new_reply_id: first_new[root.id],
               # Whether the row offers "Reply…": archived channels and
               # Parletto's DM refuse replies, as in the thread
-              replies_open: !root.channel.archived? && !root.channel.system_dm?
+              replies_open: !root.channel.archived? && !root.channel.system_dm?,
+              # The row menu's "Thread notifications" (PCORE-871). Without a
+              # participation the thread is muted, as the bell takes it
+              muted: states.fetch(root.id, [ 0, true ]).last
             }
           end,
           page: page,

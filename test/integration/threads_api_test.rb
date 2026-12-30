@@ -330,6 +330,23 @@ class ThreadsApiTest < ActionDispatch::IntegrationTest
     assert_equal({ open.id => true, archived.id => false, root.id => false }, open_by_root)
   end
 
+  # The row menu's "Thread notifications" (PCORE-871), as the bell has it
+  test "says whether the user muted each thread" do
+    heard = root_in(@alpha, "Heard", user: @user)
+    reply(heard, "Loud", at: 3.minutes.ago)
+    hushed = root_in(@beta, "Hushed", user: @user)
+    reply(hushed, "Quiet", at: 2.minutes.ago)
+    patch "/api/v1/channels/#{@beta.id}/messages/#{hushed.id}/thread/mute", params: { muted: true }, as: :json
+    assert_response :success
+    followed = root_in(@alpha, "Followed")
+    reply(followed, "Others talk", at: 1.minute.ago)
+    ThreadParticipation.where(user: @user, root_message: followed).delete_all
+    ThreadParticipation.create!(user: @user, root_message: followed, following: true)
+
+    muted_by_root = list["threads"].to_h { |t| [ t["id"], t["muted"] ] }
+    assert_equal({ heard.id => false, hushed.id => true, followed.id => false }, muted_by_root)
+  end
+
   test "needs a login" do
     delete session_path
     get "/api/v1/threads", as: :json
