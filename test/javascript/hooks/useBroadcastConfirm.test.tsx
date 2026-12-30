@@ -117,6 +117,30 @@ describe("useBroadcastConfirm", () => {
     expect(dialog()).toBeNull();
   });
 
+  it("waits for the channel the page is still loading, without fetching again", async () => {
+    let finishLoad: () => void = () => {};
+    const queryFn = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          finishLoad = () =>
+            resolve({ channel: { id: 7, name: "general", kind: "public_channel", member_count: 6 } });
+        })
+    );
+    void queryClient.fetchQuery({ queryKey: ["channel", 7], queryFn });
+
+    let answer: Promise<boolean>;
+    await act(async () => {
+      answer = confirm("<div>@channel hi</div>");
+    });
+    expect(dialog()).toBeNull();
+    await act(async () => finishLoad());
+
+    expect(dialog()?.textContent).toContain("Notify 5 people?");
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    await act(async () => button("Send").click());
+    await expect(answer!).resolves.toBe(true);
+  });
+
   it("sends without asking when the channel isn't loaded", async () => {
     await expect(confirm("<div>@channel hi</div>")).resolves.toBe(true);
     expect(dialog()).toBeNull();

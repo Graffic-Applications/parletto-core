@@ -3,6 +3,7 @@ import { QueryClientContext } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import {
   broadcastToConfirm,
+  findBroadcastKeyword,
   type BroadcastChannel,
   type BroadcastKeyword,
 } from "../utils/broadcastKeywords";
@@ -46,16 +47,25 @@ export function useBroadcastConfirm(channelId: number, userId?: number) {
   }, []);
 
   const confirm = useCallback<ConfirmBroadcast>(
-    (html, previousHtml) => {
-      const loaded = queryClient?.getQueryData<{ channel?: BroadcastChannel }>([
-        "channel",
-        channelId,
-      ])?.channel;
-      const channel =
-        loaded ??
+    async (html, previousHtml) => {
+      // Most messages: nothing to look up
+      if (!findBroadcastKeyword(html)) return true;
+      const key = ["channel", channelId];
+      const known = () =>
+        queryClient?.getQueryData<{ channel?: BroadcastChannel }>(key)?.channel ??
         (userId ? readCachedConversation(userId, channelId)?.channel : undefined);
+      let channel = known();
+      // Sent while the channel page is still loading the channel: wait for
+      // that load (fetchQuery joins it rather than fetching again)
+      if (
+        channel?.member_count === undefined &&
+        queryClient?.getQueryState(key)?.fetchStatus === "fetching"
+      ) {
+        await queryClient.fetchQuery({ queryKey: key }).catch(() => undefined);
+        channel = known();
+      }
       const keyword = broadcastToConfirm(channel, html, previousHtml);
-      if (!keyword || !channel) return Promise.resolve(true);
+      if (!keyword || !channel) return true;
       // A second ask replaces the first, which keeps its text
       pendingRef.current?.resolve(false);
       return new Promise<boolean>((resolve) => {
