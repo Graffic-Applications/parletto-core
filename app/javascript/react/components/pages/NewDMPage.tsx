@@ -504,6 +504,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
             showSendButton
             onSubmit={handleEditorSubmit}
             voiceClips
+            videoClips
             className="chat-trix-editor"
           />
         </div>

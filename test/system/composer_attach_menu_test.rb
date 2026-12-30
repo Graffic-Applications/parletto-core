@@ -29,7 +29,8 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
 
     find(ATTACH).click
     within(MENU) do
-      assert_equal [ "Photos & videos", "Camera", "File" ], all("[role='menuitem']").map(&:text)
+      # Record video clip (PCORE-893) has no room in a phone's toolbar
+      assert_equal [ "Photos & videos", "Camera", "Record video clip", "File" ], all("[role='menuitem']").map(&:text)
       find("[role='menuitem']", text: "Photos & videos").click
     end
     assert_no_selector MENU
