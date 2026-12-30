@@ -312,6 +312,6 @@ describe("MessageList older messages", () => {
     expect(ids()).toEqual(range(1, 35));
     expect(sentinel()).toBeNull();
     expect(mockScrollDelayed).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Jump to latest messages");
+    expect(container.textContent).toContain("Jump to present ↓");
   });
 });

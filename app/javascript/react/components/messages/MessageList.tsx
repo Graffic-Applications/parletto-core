@@ -51,6 +51,7 @@ import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
 import { isNearBottom } from "../../lib/hooks/useNewItemsPill";
+import { useJumpToPresentPill } from "../../lib/hooks/useJumpToPresentPill";
 import {
   UNREAD_DIVIDER_OFFSET_PX,
   unreadJumpPillLabel,
@@ -206,7 +207,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const [positioned, setPositioned] = useState(false);
     // After opening a message link the loaded history can stop short of the
     // newest message. Live messages aren't appended then, as they would
-    // leave a gap; "Jump to latest" loads the newest page instead.
+    // leave a gap; "Jump to present" loads the newest page instead.
     const [hasNewer, setHasNewer] = useState(false);
     const hasNewerRef = useRef(false);
     hasNewerRef.current = hasNewer;
@@ -738,6 +739,13 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       onJumpToLatest?.();
     };
     jumpToLatestRef.current = jumpToLatest;
+    // Away from the newest messages: "Jump to present ↓" (PCORE-914)
+    const jumpToPresentPill = useJumpToPresentPill(containerRef, {
+      listMounted,
+      hasNewer,
+      newItemsPillVisible: newMessagesPill.visible,
+      loadNewest: jumpToLatest,
+    });
     // A date divider's menu: null is "Most recent". Like jumpToLatest it
     // drops ?message=, as the list leaves the linked message.
     const jumpToDate = (date: Date | null) => {
@@ -752,7 +760,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // The cable reconnected: add the messages posted while it was down, and
     // apply the edits and deletes made meanwhile to the loaded ones. More
     // than a page of either loads the newest page instead, as a gap would be
-    // left otherwise. Away from the newest page, "Jump to latest" stays and
+    // left otherwise. Away from the newest page, "Jump to present" stays and
     // only the loaded messages are updated.
     const catchUp = async () => {
       if (loading) return;
@@ -1116,17 +1124,6 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             ))}
           </div>
           {!hasNewer && <PendingMessageRows pending={pendingSends} />}
-          {hasNewer && (
-            <div className="sticky bottom-0 flex justify-center py-2 pointer-events-none">
-              <button
-                type="button"
-                onClick={jumpToLatest}
-                className="pointer-events-auto rounded-full bg-parletto-plum px-4 py-1.5 text-sm font-medium text-off-white shadow-md hover:bg-parletto-plum/90 cursor-pointer"
-              >
-                Jump to latest messages
-              </button>
-            </div>
-          )}
           {editingMessage && currentOrganization && (
             <MessageEditDialog
               message={editingMessage}
@@ -1154,6 +1151,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
             onClick={newMessagesPill.jumpToNewest}
           >
             New messages ↓
+          </NewItemsPill>
+        )}
+        {jumpToPresentPill.visible && (
+          <NewItemsPill
+            data-jump-to-present-pill
+            onClick={jumpToPresentPill.jumpToPresent}
+          >
+            Jump to present ↓
           </NewItemsPill>
         )}
 

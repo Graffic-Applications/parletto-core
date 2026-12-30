@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
+- "Jump to present ↓", as in Slack: away from the newest messages of a channel or DM (after a message link, a search result or "Jump to date", or more than two screens up), a pill at the bottom of the list takes you back to them, and goes once you are there. It replaces the "Jump to latest messages" button and sits where "New messages ↓" does, which takes its place while new messages are waiting. A channel opened as usual shows no pill. No migration, no API change. (PCORE-914)
 
 ## [0.1.43] - 2026-12-30
 

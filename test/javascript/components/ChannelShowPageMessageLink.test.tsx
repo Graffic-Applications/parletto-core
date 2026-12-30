@@ -223,7 +223,7 @@ describe("ChannelShowPage message link", () => {
     expect(index).not.toHaveBeenCalled();
     expect(highlighted()).toEqual(["5"]);
     expect(mockScrollDelayed).not.toHaveBeenCalled();
-    expect(container.textContent).toContain("Jump to latest messages");
+    expect(container.textContent).toContain("Jump to present ↓");
   });
 
   it("jumps to the newest page from an old message", async () => {
@@ -238,14 +238,14 @@ describe("ChannelShowPage message link", () => {
     await renderAt("/organizations/1/channels/1?message=5");
 
     const jump = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === "Jump to latest messages"
+      (b) => b.textContent === "Jump to present ↓"
     )!;
     await act(async () => jump.click());
     await flush();
 
     expect(index).toHaveBeenCalledWith(1, undefined);
     expect(container.querySelector('[data-message-id="85"]')).not.toBeNull();
-    expect(container.textContent).not.toContain("Jump to latest messages");
+    expect(container.textContent).not.toContain("Jump to present ↓");
   });
 
   const location = () =>
@@ -264,7 +264,7 @@ describe("ChannelShowPage message link", () => {
     expect(location().url).toBe("/organizations/1/channels/1?message=5");
 
     const jump = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === "Jump to latest messages"
+      (b) => b.textContent === "Jump to present ↓"
     )!;
     await act(async () => jump.click());
     await flush();
@@ -275,7 +275,7 @@ describe("ChannelShowPage message link", () => {
     expect(around).toHaveBeenCalledTimes(1);
     expect(index).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-message-id="85"]')).not.toBeNull();
-    expect(container.textContent).not.toContain("Jump to latest messages");
+    expect(container.textContent).not.toContain("Jump to present ↓");
   });
 
   it("drops ?message= from the URL when sending your own message jumps to the newest page", async () => {
@@ -301,7 +301,7 @@ describe("ChannelShowPage message link", () => {
     expect(location().url).toBe("/organizations/1/channels/1");
     expect(location().navigationType).toBe("REPLACE");
     expect(index).toHaveBeenCalledWith(1, undefined);
-    expect(container.textContent).not.toContain("Jump to latest messages");
+    expect(container.textContent).not.toContain("Jump to present ↓");
   });
 
   it("keeps the thread in the URL when jumping to the newest page from a thread link", async () => {
@@ -319,7 +319,7 @@ describe("ChannelShowPage message link", () => {
     expect(thread).toHaveBeenCalledWith(1, 10, { around: 11 });
 
     const jump = Array.from(container.querySelectorAll("button")).find(
-      (b) => b.textContent === "Jump to latest messages"
+      (b) => b.textContent === "Jump to present ↓"
     )!;
     await act(async () => jump.click());
     await flush();
