@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Record video clip in the Android app: the recorded clip waiting for Send or Discard showed the system's grey play icon over the whole video instead of a picture; it now shows the camera's picture from the start of the clip. Checked on the Android emulator (WebView 113): the camera and microphone prompts, front and back cameras, recording WebM, playing it back, sending and closing all work. No migration, no API change. (PCORE-900)
+
 ## [0.1.41] - 2026-12-30
 
 A "↑ N new messages" pill that takes you back to the unread divider, a playback speed button (1×, 1.5×, 2×) on voice clips and audio files, and Record video clip from the composer, as in Slack. The Android app now opens offline right after sign-in, and after opening offline it catches up and sends once the network is back; the installed web app shows up in the share sheet when nobody is signed in too. Upgrading from v0.1.40 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. In the installed web app the service worker is now registered on signed-out pages too. The API changes are additive: a refused write's JSON has a new `code` (`invalid_csrf_token`), and `X-Parletto-Organization-Id` picks the organization when the session has none; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0140--v0141).
