@@ -142,7 +142,7 @@ export const MentionAutocompleteDropdown = <T extends SuggestionItem>({
                 {/* A bot in the channel */}
                 {member.bot && (
                   <span
-                    className="ml-2 px-1 py-px rounded bg-gray-200 text-gray-600 text-[10px] font-semibold tracking-wide"
+                    className="ml-2 px-1 py-px rounded bg-gray-200 text-gray-600 text-[0.625rem] font-semibold tracking-wide"
                     data-testid="bot-badge"
                   >
                     BOT

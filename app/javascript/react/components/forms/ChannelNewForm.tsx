@@ -348,7 +348,7 @@ export const ChannelNewForm: React.FC = () => {
           {/* The shortcut that brings you back here, desktop only */}
           <kbd
             aria-hidden="true"
-            className="hidden md:inline absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[10px] font-mono border rounded px-1 text-gray-400"
+            className="hidden md:inline absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[0.625rem] font-mono border rounded px-1 text-gray-400"
           >
             {shortcut.kbd}
           </kbd>

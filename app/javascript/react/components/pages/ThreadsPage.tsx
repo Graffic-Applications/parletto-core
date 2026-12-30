@@ -239,7 +239,7 @@ const ThreadRow: React.FC<{
         {thread.new_reply_count > 0 && (
           <div
             data-thread-new-divider
-            className="mt-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-parletto-plum"
+            className="mt-2 flex items-center gap-2 text-[0.6875rem] font-semibold uppercase tracking-wide text-parletto-plum"
           >
             <span className="h-px flex-1 bg-parletto-plum/40" />
             New
