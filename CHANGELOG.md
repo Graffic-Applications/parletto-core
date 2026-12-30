@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.43] - 2026-12-30
+
+A reader can hide a message's images, video and link preview for themselves, a message with @channel or @here asks before it notifies a channel of more than five people, code blocks have a Copy button, YouTube and Vimeo link previews play in place, videos have the voice clips' 1× / 1.5× / 2× speed button, and a message's time links to the message with the full date on hover, all as in Slack. Recorded video clips show their length before they are played, and tall videos no longer fill the message list. Upgrading from v0.1.42 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change. The Content-Security-Policy gains a `frame-src` for youtube-nocookie.com and player.vimeo.com: a reverse proxy that sets its own CSP must add it (see [TLS in DEPLOYMENT.md](DEPLOYMENT.md#tls)); everyone else needs nothing. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0142--v0143).
+
 ### Added
 
 - A reader can hide a message's images, video and link preview for themselves, as with Slack's collapse chevron. On a computer a small chevron appears before them on hover ("▾ 2 images"). On a phone it is "Hide 2 images" (or "Hide preview") in the long-press sheet, and it is also in the message's "…" menu. Hidden, they show as one line, "▸ 2 images · Show", a single file's name, or the link's domain. Files and voice clips are unchanged. This is kept on the device (the last 2000 messages per person and organization), not shared with anyone. No migration, no API change. (PCORE-903)
@@ -1180,7 +1184,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...HEAD
+[0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.39...v0.1.40
