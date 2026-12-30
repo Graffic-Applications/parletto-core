@@ -7,6 +7,7 @@ import {
 } from "../utils/messageSubmission";
 import type { TrixEditorElement } from "../types/trix";
 import { handleApiError } from "../utils/errorHandling";
+import type { ConfirmBroadcast } from "./useBroadcastConfirm";
 
 export interface UseMessageSubmissionOptions {
   formRef: React.RefObject<HTMLFormElement | null>;
@@ -36,6 +37,11 @@ export interface UseMessageSubmissionOptions {
     /** The editor's plain text, untrimmed */
     text: string;
   }) => Promise<InterceptResult> | InterceptResult;
+  /**
+   * Asks before a message with @channel or @here goes out
+   * (useBroadcastConfirm): false keeps the text in the composer
+   */
+  confirmSend?: ConfirmBroadcast;
 }
 
 export type InterceptResult = { send: string } | { handled: boolean };
@@ -45,6 +51,9 @@ export interface SubmitOverrides {
   onSubmit?: NonNullable<UseMessageSubmissionOptions["onSubmit"]>;
   // Runs instead of onSuccess
   onSuccess?: () => void;
+  // An edit: the message's content before it, so confirmSend asks only
+  // about a keyword the edit adds
+  editedFrom?: string;
 }
 
 export interface UseMessageSubmissionReturn {
@@ -68,6 +77,7 @@ export function useMessageSubmission({
   enabled = true,
   queue,
   intercept,
+  confirmSend,
 }: UseMessageSubmissionOptions): UseMessageSubmissionReturn {
   const clearEditor = useCallback(() => {
     const editor = formRef.current?.querySelector(
@@ -155,6 +165,12 @@ export function useMessageSubmission({
       content = outcome.send;
     }
 
+    // Before "Send later" schedules it too, so it doesn't ask again when
+    // it goes out
+    if (confirmSend && !(await confirmSend(content, overrides?.editedFrom))) {
+      return;
+    }
+
     const submit = overrides?.onSubmit ?? onSubmit;
     if (queue && !overrides?.onSubmit) {
       clearEditor();
@@ -201,6 +217,7 @@ export function useMessageSubmission({
     onError,
     queue,
     intercept,
+    confirmSend,
     clearEditor,
     restoreEditor,
   ]);

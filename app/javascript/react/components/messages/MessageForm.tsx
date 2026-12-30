@@ -29,6 +29,7 @@ import { SendLaterMenu } from "./SendLaterMenu";
 import { SlashRemindDialog } from "./SlashRemindDialog";
 import { ScheduledCountBar, ScheduledForChip } from "./ScheduledNotices";
 import { useSendLater } from "../../lib/hooks/useSendLater";
+import { useBroadcastConfirm } from "../../lib/hooks/useBroadcastConfirm";
 
 interface MessageFormProps {
   channelId: number;
@@ -106,10 +107,14 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     channelActions: slashChannelActions,
   });
 
+  // "Notify N people?" before @channel or @here in a big channel
+  const broadcast = useBroadcastConfirm(channelId, userId);
+
   const { submitForm } = useMessageSubmission({
     formRef,
     enabled: !channelArchived,
     intercept: slashCommands.intercept,
+    confirmSend: broadcast.confirm,
     // Shown in the list as "Sending…" at once and retried on a bad
     // connection, instead of bouncing back into the composer (PCORE-874)
     queue: (content) =>
@@ -239,6 +244,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
         onClose={() => setScheduledDialogOpen(false)}
         onChanged={refreshScheduled}
       />
+      {broadcast.dialog}
       {/* Mounted while /remind has it open */}
       {slashCommands.reminder && (
         <SlashRemindDialog
