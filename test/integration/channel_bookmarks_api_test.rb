@@ -115,6 +115,31 @@ class ChannelBookmarksApiTest < ActionDispatch::IntegrationTest
     assert broadcasts.any? { |b| b[:payload][:type] == "bookmark_update" }
   end
 
+  test "a member moves a bookmark with position, and the channel hears about it" do
+    first = existing(title: "First")
+    second = existing(title: "Second", url: "https://example.com/2")
+    third = existing(title: "Third", url: "https://example.com/3")
+
+    broadcasts = capture_broadcasts { patch path(@channel, third), params: { position: 0 }, as: :json }
+
+    assert_response :success
+    assert_equal 0, response.parsed_body.dig("bookmark", "position")
+    assert_equal [ third, first, second ], @channel.channel_bookmarks.ordered.to_a
+    assert broadcasts.any? { |b| b[:payload][:type] == "bookmark_update" }
+
+    # A title and a position in one request
+    patch path(@channel, third), params: { title: "Last", position: "2" }, as: :json
+    assert_response :success
+    assert_equal [ "First", "Second", "Last" ], @channel.channel_bookmarks.ordered.pluck(:title)
+
+    [ -1, "1.5", "left" ].each do |position|
+      patch path(@channel, first), params: { position: position }, as: :json
+      assert_response :unprocessable_entity
+      assert_includes response.parsed_body["errors"], "Position must be a whole number of 0 or more"
+    end
+    assert_equal [ "First", "Second", "Last" ], @channel.channel_bookmarks.ordered.pluck(:title)
+  end
+
   test "people outside a public channel can list its bookmarks for the preview, and get a 404 for every change" do
     bookmark = existing
     log_in_as @outsider
@@ -125,6 +150,8 @@ class ChannelBookmarksApiTest < ActionDispatch::IntegrationTest
     add
     assert_response :not_found
     patch path(@channel, bookmark), params: { title: "Mine now" }, as: :json
+    assert_response :not_found
+    patch path(@channel, bookmark), params: { position: 0 }, as: :json
     assert_response :not_found
     delete path(@channel, bookmark), as: :json
     assert_response :not_found
@@ -153,6 +180,8 @@ class ChannelBookmarksApiTest < ActionDispatch::IntegrationTest
     add
     assert_response :forbidden
     patch path(@channel, bookmark), params: { title: "Changed" }, as: :json
+    assert_response :forbidden
+    patch path(@channel, bookmark), params: { position: 0 }, as: :json
     assert_response :forbidden
     delete path(@channel, bookmark), as: :json
     assert_response :forbidden

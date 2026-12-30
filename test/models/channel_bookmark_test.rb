@@ -45,6 +45,25 @@ class ChannelBookmarkTest < ActiveSupport::TestCase
     assert_equal [ first, second ], @channel.channel_bookmarks.ordered.to_a
   end
 
+  test "move_to puts a bookmark at an index and numbers the bar again" do
+    one, two, three = %w[One Two Three].map { |title| bookmark(title: title).tap(&:save!) }
+    # Positions with a gap and a duplicate, as a race could leave them
+    one.update_column(:position, 4)
+    two.update_column(:position, 4)
+    three.update_column(:position, 9)
+
+    three.move_to(0)
+    assert_equal [ [ "Three", 0 ], [ "One", 1 ], [ "Two", 2 ] ], @channel.channel_bookmarks.ordered.pluck(:title, :position)
+    assert_equal 0, three.position
+
+    three.move_to(99)
+    assert_equal %w[One Two Three], @channel.channel_bookmarks.ordered.pluck(:title)
+    assert_equal 2, three.position
+
+    one.move_to(1)
+    assert_equal %w[Two One Three], @channel.channel_bookmarks.ordered.pluck(:title)
+  end
+
   test "a channel holds at most 50 bookmarks" do
     50.times { |i| bookmark(title: "Link #{i}", url: "https://example.com/#{i}").save! }
 

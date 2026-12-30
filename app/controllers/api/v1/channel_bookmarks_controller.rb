@@ -26,8 +26,17 @@ module Api
         render json: { success: true, bookmark: bookmark.as_client_json }, status: :created
       end
 
+      # position moves the bookmark to that place in the bar, 0 being first
       def update
-        @bookmark.update!(bookmark_params)
+        position = params[:position]
+        if position.present? && !position.to_s.match?(/\A\d+\z/)
+          return render json: { success: false, errors: [ "Position must be a whole number of 0 or more" ] }, status: :unprocessable_entity
+        end
+
+        ChannelBookmark.transaction do
+          @bookmark.update!(bookmark_params) if bookmark_params.present?
+          @bookmark.move_to(position.to_i) if position.present?
+        end
         ChannelBookmark.broadcast_change(channel: @channel)
         render json: { success: true, bookmark: @bookmark.as_client_json }
       end
