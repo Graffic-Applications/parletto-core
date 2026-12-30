@@ -17,11 +17,16 @@ import App from "../react/App";
 import { installShellBack } from "../react/lib/utils/shellBack";
 import { installKeyboardInset } from "../react/lib/utils/keyboardInset";
 import { registerOfflineShell } from "../react/lib/utils/offlineShell";
+import { registerShareServiceWorker } from "../react/lib/utils/shareStash";
 
 installShellBack();
 installKeyboardInset();
 // Signed in, the app opens offline from what it last loaded (PCORE-879)
 registerOfflineShell();
+// The installed web app receives shares from other apps through the same
+// worker, signed in or not (PCORE-688). Registering it twice is harmless: the
+// browser keeps the one registration for the script and scope.
+registerShareServiceWorker();
 
 const container = document.getElementById("react-root");
 if (container) {
