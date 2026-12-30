@@ -738,6 +738,23 @@ trix-editor figure.attachment.attachment--preview .attachment-delete:hover {
   margin: 0;
 }
 
+/* Videos are capped in height, as in Slack: a portrait clip (a phone's
+   720×1280) shrinks in width with its aspect ratio kept, instead of filling
+   the message list. Half the screen on a phone. (PCORE-904) */
+.trix-content figure.attachment.attachment--preview video {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 50vh;
+}
+
+@media (min-width: 768px) {
+  .trix-content figure.attachment.attachment--preview video {
+    max-height: 360px;
+  }
+}
+
 /* Hide fallback badge in rendered content - show image instead */
 .trix-content figure.attachment.attachment--preview .attachment__fallback {
   display: none;

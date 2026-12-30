@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- Recorded video clips show their length and can be scrubbed straight away: Chrome's recording had no duration, so the player in the review and in the sent message showed "0:00" with no total and could not seek until the clip had played through. The length is now written into the clip before it is sent, so the stored file is right everywhere (clips sent before this keep the problem). Videos in messages are also capped in height, as in Slack: a portrait video is at most half the screen on a phone and 360 px on a computer, keeping its shape, instead of filling the message list. No migration, no API change. (PCORE-904)
+
 ## [0.1.42] - 2026-12-30
 
 Several photos in one message show as a grid, channel bookmarks work like Slack's bookmarks bar (an "+ Add bookmark" pill, a "+N" menu, Move left and right, and a Bookmarks section in the channel details on the phone), and the composer has more of Slack's slash commands (`/remind`, `/dnd`, `/mute`, `/leave`, `/join`, `/invite`, `/msg`, `/search`, `/archive`). Photos are made smaller before they upload, and the Android app's recorded video clip shows a picture instead of a grey play icon. Upgrading from v0.1.41 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The API change is additive: `PATCH /api/v1/channels/:channel_id/bookmarks/:id` accepts a `position`; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0141--v0142).
