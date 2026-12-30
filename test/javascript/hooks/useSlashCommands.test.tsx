@@ -15,6 +15,16 @@ import { usersService } from "../../../app/javascript/react/lib/services/users";
 import { channelCommandsService } from "../../../app/javascript/react/lib/services/channelCommands";
 import { ApiError } from "../../../app/javascript/react/lib/api";
 import { SHRUG } from "../../../app/javascript/react/lib/utils/slashCommands";
+import {
+  clearSharedItems,
+  readSharedItems,
+} from "../../../app/javascript/react/lib/utils/sharedItems";
+import { OPEN_MESSAGE_SEARCH_EVENT } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
+
+const mockNavigate = jest.fn();
+jest.mock("react-router-dom", () => ({
+  useNavigate: () => mockNavigate,
+}));
 
 jest.mock("sonner", () => ({
   toast: { info: jest.fn(), error: jest.fn(), success: jest.fn() },
@@ -24,14 +34,22 @@ const mockRefreshUser = jest.fn().mockResolvedValue(undefined);
 const mockSetUser = jest.fn();
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({
-    user: { name: "Ana" },
+    user: { id: 1, name: "Ana" },
     refreshUser: mockRefreshUser,
     setUser: mockSetUser,
   }),
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
-  channelsService: { update: jest.fn() },
+  channelsService: {
+    update: jest.fn(),
+    search: jest.fn(),
+    join: jest.fn(),
+    members: jest.fn(),
+    dmMembers: jest.fn(),
+    checkExistingDM: jest.fn(),
+    createDM: jest.fn(),
+  },
 }));
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { update: jest.fn() },
@@ -58,9 +76,16 @@ describe("useSlashCommands", () => {
   let onTopicChanged: jest.Mock;
   let queryClient: QueryClient;
 
-  const render = (props: { isDirectMessage?: boolean; canEditTopic?: boolean }) => {
+  const render = (
+    props: Partial<Parameters<typeof useSlashCommands>[0]>
+  ) => {
     const Harness = () => {
-      hook = useSlashCommands({ channelId: 5, onTopicChanged, ...props });
+      hook = useSlashCommands({
+        channelId: 5,
+        organizationId: 3,
+        onTopicChanged,
+        ...props,
+      });
       return null;
     };
     act(() =>
@@ -291,6 +316,209 @@ describe("useSlashCommands", () => {
         send: "<div>/deploy-all now</div>",
       });
       expect(channelCommandsService.run).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Slack's everyday commands", () => {
+    const actions = () => ({
+      setMuted: jest.fn(),
+      leave: jest.fn(),
+      archive: jest.fn(),
+      canAddPeople: true,
+      search: jest.fn(),
+    });
+
+    it("are offered only with the channel actions they need", () => {
+      render({});
+      const names = hook.commands.map((c) => c.name);
+      expect(names).toEqual(
+        expect.arrayContaining(["remind", "dnd", "join", "msg", "dm", "search"])
+      );
+      for (const name of ["mute", "unmute", "leave", "invite", "archive"]) {
+        expect(names).not.toContain(name);
+      }
+      render({ channelActions: actions() });
+      expect(hook.commands.map((c) => c.name)).toEqual(
+        expect.arrayContaining(["mute", "unmute", "leave", "invite", "archive"])
+      );
+    });
+
+    it("/remind opens the Remind me dialog filled in, sending nothing", async () => {
+      expect(await run("/remind me in 20 minutes to call Bo")).toEqual({
+        handled: true,
+      });
+      await settle();
+      expect(hook.reminder?.text).toBe("call Bo");
+      expect(hook.reminder?.at).toBeInstanceOf(Date);
+      act(() => hook.closeReminder());
+      expect(hook.reminder).toBeNull();
+    });
+
+    it("/remind for a channel or someone else is refused", async () => {
+      expect(await run("/remind #general to stand up at 9am")).toEqual({
+        handled: false,
+      });
+      expect(hook.reminder).toBeNull();
+    });
+
+    it("/dnd pauses notifications for the time given, /dnd off resumes", async () => {
+      (usersService.update as jest.Mock).mockResolvedValue({
+        success: true,
+        user: { id: 1 },
+      });
+      const before = Date.now();
+      expect(await run("/dnd 1 hour")).toEqual({ handled: true });
+      const until = new Date(
+        (usersService.update as jest.Mock).mock.calls[0][0]
+          .notifications_paused_until
+      ).getTime();
+      expect(until - before).toBeGreaterThanOrEqual(60 * 60 * 1000);
+      expect(until - before).toBeLessThan(61 * 60 * 1000);
+
+      // Not paused (the mocked user has no pause): nothing to resume
+      expect(await run("/dnd off")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Notifications aren't paused",
+        expect.anything()
+      );
+      expect(await run("/dnd for a while")).toEqual({ handled: false });
+    });
+
+    it("/mute and /unmute set the conversation's notifications", async () => {
+      const channelActions = actions();
+      render({ channelActions });
+      expect(await run("/mute")).toEqual({ handled: true });
+      expect(channelActions.setMuted).toHaveBeenLastCalledWith(true);
+      expect(await run("/unmute")).toEqual({ handled: true });
+      expect(channelActions.setMuted).toHaveBeenLastCalledWith(false);
+    });
+
+    it("/leave and /archive use the page's actions, which confirm", async () => {
+      const channelActions = actions();
+      render({ channelActions });
+      expect(await run("/leave")).toEqual({ handled: true });
+      expect(channelActions.leave).toHaveBeenCalled();
+      expect(await run("/archive")).toEqual({ handled: true });
+      expect(channelActions.archive).toHaveBeenCalled();
+
+      render({});
+      expect(await run("/archive")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "You can't archive this channel",
+        expect.anything()
+      );
+    });
+
+    it("/join joins the channel by name and opens it", async () => {
+      (channelsService.search as jest.Mock).mockResolvedValue({
+        channels: [
+          { id: 7, name: "design-review", is_member: false },
+          { id: 8, name: "design", is_member: false },
+        ],
+        direct_messages: [],
+      });
+      (channelsService.join as jest.Mock).mockResolvedValue({ success: true });
+      expect(await run("/join #Design")).toEqual({ handled: true });
+      expect(channelsService.join).toHaveBeenCalledWith(8);
+      expect(mockNavigate).toHaveBeenCalledWith("/organizations/3/channels/8");
+      expect(toast.success).toHaveBeenCalledWith("You joined #design");
+    });
+
+    it("/join a channel that isn't there sends nothing and says so", async () => {
+      (channelsService.search as jest.Mock).mockResolvedValue({
+        channels: [{ id: 7, name: "design-review", is_member: true }],
+        direct_messages: [],
+      });
+      expect(await run("/join #design")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "There's no channel named #design",
+        expect.anything()
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("/invite adds the people named who aren't in the channel yet", async () => {
+      render({ channelActions: actions() });
+      (channelsService.members as jest.Mock).mockResolvedValue([
+        { id: 1, name: "Ana" },
+        { id: 2, name: "Bo Diaz", addable: true },
+        { id: 4, name: "Cy Young", addable: true },
+      ]);
+      (channelsService.update as jest.Mock).mockResolvedValue({ success: true });
+      // A picked mention chip is U+FFFC in the text, named in the HTML
+      const result = await hook.intercept({
+        html: '<div>/invite <figure data-trix-attachment="{}" data-trix-content-type="text/x-mention"><span class="mention">@Bo Diaz</span></figure> @cy</div>',
+        text: "/invite \uFFFC @cy\n",
+      });
+      expect(result).toEqual({ handled: true });
+      expect(channelsService.update).toHaveBeenCalledWith(5, {
+        member_ids: [2, 4],
+      });
+      expect(toast.success).toHaveBeenCalledWith(
+        "Added Bo Diaz, Cy Young to the channel"
+      );
+    });
+
+    it("/invite someone unknown adds no one", async () => {
+      render({ channelActions: actions() });
+      (channelsService.members as jest.Mock).mockResolvedValue([
+        { id: 2, name: "Bo Diaz", addable: true },
+      ]);
+      expect(await run("/invite @Bo Diaz @zed")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "No one named @zed can be added",
+        expect.anything()
+      );
+      expect(channelsService.update).not.toHaveBeenCalled();
+    });
+
+    it("/msg opens the DM with the text waiting in its composer, unsent", async () => {
+      clearSharedItems();
+      (channelsService.dmMembers as jest.Mock).mockResolvedValue([
+        { id: 2, name: "Bo Diaz" },
+      ]);
+      (channelsService.checkExistingDM as jest.Mock).mockResolvedValue({
+        exists: false,
+      });
+      (channelsService.createDM as jest.Mock).mockResolvedValue({
+        success: true,
+        channel_id: 12,
+      });
+      expect(await run("/msg @Bo Diaz hello there")).toEqual({ handled: true });
+      expect(channelsService.createDM).toHaveBeenCalledWith({
+        member_ids: [1, 2],
+      });
+      expect(mockNavigate).toHaveBeenCalledWith("/organizations/3/channels/12");
+      expect(readSharedItems()).toMatchObject({
+        channel_id: 12,
+        text: "hello there",
+      });
+      clearSharedItems();
+
+      (channelsService.checkExistingDM as jest.Mock).mockResolvedValue({
+        exists: true,
+        channel_id: 13,
+      });
+      expect(await run("/dm @bo")).toEqual({ handled: true });
+      expect(mockNavigate).toHaveBeenLastCalledWith(
+        "/organizations/3/channels/13"
+      );
+      expect(readSharedItems()).toBeNull();
+    });
+
+    it("/search opens search with the text", async () => {
+      const opened = jest.fn();
+      const listener = (event: Event) =>
+        opened((event as CustomEvent).detail.query);
+      window.addEventListener(OPEN_MESSAGE_SEARCH_EVENT, listener);
+      expect(await run("/search launch plan")).toEqual({ handled: true });
+      window.removeEventListener(OPEN_MESSAGE_SEARCH_EVENT, listener);
+      expect(opened).toHaveBeenCalledWith("launch plan");
+
+      const channelActions = actions();
+      render({ channelActions });
+      await run("/search budget");
+      expect(channelActions.search).toHaveBeenCalledWith("budget");
     });
   });
 });

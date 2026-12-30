@@ -44,6 +44,8 @@ import {
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
+import { ArchiveChannelDialog } from "../dialogs/ArchiveChannelDialog";
+import type { SlashChannelActions } from "../../lib/hooks/useSlashCommands";
 import {
   LeaveChannelDialog,
   leaveNeedsConfirmation,
@@ -137,6 +139,8 @@ const ChannelShowPageContent: React.FC = () => {
     searchParams.get(MESSAGE_LINK_PARAM)
   );
   const [showChoiceDialog, setShowChoiceDialog] = useState(false);
+  // /archive asks first
+  const [showArchiveDialog, setShowArchiveDialog] = useState(false);
   const [showDeleteConfirmDialog, setShowDeleteConfirmDialog] = useState(false);
   const [showMakePrivateDialog, setShowMakePrivateDialog] = useState(false);
   const [showConvertDialog, setShowConvertDialog] = useState(false);
@@ -589,6 +593,7 @@ const ChannelShowPageContent: React.FC = () => {
       });
       toast.success("Channel archived successfully");
       setShowChoiceDialog(false);
+      setShowArchiveDialog(false);
       navigate(organizationId ? `/organizations/${organizationId}` : "/");
     },
     onError: handleMutationError("Failed to archive channel"),
@@ -706,6 +711,23 @@ const ChannelShowPageContent: React.FC = () => {
       : undefined,
     onToggleStar: memberOnly(() => starChannel(channelId, !isStarred)),
     isStarred,
+  };
+
+  // The composer's /mute, /leave, /archive, /invite and /search: the
+  // menus' own actions and confirmations
+  const slashChannelActions: SlashChannelActions = {
+    setMuted: (muted) =>
+      channelActions.onSetNotificationLevel?.(muted ? "muted" : "all"),
+    leave: isDirectMessage
+      ? channelActions.onCloseConversation
+      : channelActions.onLeave,
+    archive:
+      canDelete && !channel.archived
+        ? () => setShowArchiveDialog(true)
+        : undefined,
+    canAddPeople,
+    // A phone has no sidebar search: its full-screen one
+    search: isDesktop ? openMessageSearch : setSearchOverlayQuery,
   };
 
   return (
@@ -877,6 +899,12 @@ const ChannelShowPageContent: React.FC = () => {
               setShowDeleteConfirmDialog(true);
             }}
             channelName={channel.name}
+            isArchiving={archiveMutation.isPending}
+          />
+          <ArchiveChannelDialog
+            channelName={showArchiveDialog ? channel.name : null}
+            onClose={() => setShowArchiveDialog(false)}
+            onConfirm={() => archiveMutation.mutate()}
             isArchiving={archiveMutation.isPending}
           />
           <DeleteChannelConfirmDialog
@@ -1062,6 +1090,7 @@ const ChannelShowPageContent: React.FC = () => {
                 isDirectMessage={channel.kind === "direct_message"}
                 canEditTopic={canEditTopic}
                 onTopicChanged={applyTopic}
+                slashChannelActions={slashChannelActions}
                 onMessageSent={() => {
                   // Refresh messages or scroll to bottom
                 }}

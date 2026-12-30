@@ -1,5 +1,7 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { addHours } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
 import { ApiError } from "../api";
@@ -7,19 +9,29 @@ import { channelsService } from "../services/channels";
 import { channelCommandsService } from "../services/channelCommands";
 import { usersService } from "../services/users";
 import { useManualAway } from "./useManualAway";
+import { useNotificationsPause } from "./useNotificationsPause";
 import { reportChannelNotFound } from "../utils/channelAccess";
 import { handleApiError } from "../utils/errorHandling";
+import { openMessageSearch } from "../utils/messageSearchFilters";
+import { writeSharedItems } from "../utils/sharedItems";
 import {
+  attachmentMentionNames,
   DEFAULT_STATUS_EMOJI,
   meHtml,
+  parseChannelArg,
+  parseDndArgs,
+  parseRemindArgs,
   parseSlashCommand,
   parseStatusArgs,
   shrugHtml,
   SLASH_COMMANDS,
   stripLeadingText,
+  takePeople,
   type SlashCommand,
+  type SlashCommandName,
 } from "../utils/slashCommands";
 import type { InterceptResult } from "./useMessageSubmission";
+import type { SlashReminder } from "../../components/messages/SlashRemindDialog";
 import type { Channel } from "../../types";
 
 // "Sent /deploy to Deploybot" goes quickly, like "Scheduled for ..."
@@ -31,14 +43,46 @@ export const channelCommandsQueryKey = (channelId: number) => [
   channelId,
 ];
 
+/**
+ * The channel page's own actions, so /mute, /leave, /archive and /search
+ * do what its menus do (the same confirmations and toasts). Left out
+ * where there is no channel page around the composer: those commands
+ * aren't offered there.
+ */
+export interface SlashChannelActions {
+  /** Mute, or unmute back to all messages */
+  setMuted?: (muted: boolean) => void;
+  /** As the menu's Leave: a private channel asks first, a DM closes */
+  leave?: () => void;
+  /** Asks "Archive #name?" first; only where the menu offers archiving */
+  archive?: () => void;
+  canAddPeople?: boolean;
+  /** Opens search with the text; the sidebar search by default */
+  search?: (query: string) => void;
+}
+
+/** Offered only with their channel action */
+const NEEDS_ACTION: Partial<
+  Record<SlashCommandName, (actions: SlashChannelActions) => boolean>
+> = {
+  mute: (actions) => !!actions.setMuted,
+  unmute: (actions) => !!actions.setMuted,
+  leave: (actions) => !!actions.leave,
+  archive: (actions) => !!actions.archive,
+  invite: (actions) => !!actions.canAddPeople,
+};
+
 interface UseSlashCommandsOptions {
   channelId: number;
+  /** For /join and /msg, which open another conversation */
+  organizationId?: number;
   isDirectMessage?: boolean;
   /** The channel's topic may be changed by this user */
   canEditTopic?: boolean;
   onTopicChanged?: (channel: Channel) => void;
   /** Off in an archived channel: no bot commands are fetched */
   enabled?: boolean;
+  channelActions?: SlashChannelActions;
 }
 
 /**
@@ -51,14 +95,22 @@ interface UseSlashCommandsOptions {
  */
 export const useSlashCommands = ({
   channelId,
+  organizationId,
   isDirectMessage = false,
   canEditTopic = false,
   onTopicChanged,
   enabled = true,
+  channelActions,
 }: UseSlashCommandsOptions) => {
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const { setAway } = useManualAway();
+  const { pausedUntil, pausedBySchedule, pause, resume } =
+    useNotificationsPause();
+  const paused = pausedUntil !== null;
+  // /remind's dialog, filled in (SlashRemindDialog)
+  const [reminder, setReminder] = useState<SlashReminder | null>(null);
 
   const { data: botCommands } = useQuery({
     queryKey: channelCommandsQueryKey(channelId),
@@ -70,9 +122,11 @@ export const useSlashCommands = ({
 
   const commands = useMemo<SlashCommand[]>(
     () => [
-      ...SLASH_COMMANDS.filter(
-        (command) => command.name !== "topic" || canEditTopic
-      ),
+      ...SLASH_COMMANDS.filter((command) => {
+        if (command.name === "topic") return canEditTopic;
+        const needs = NEEDS_ACTION[command.name];
+        return !needs || needs(channelActions ?? {});
+      }),
       ...(botCommands ?? []).map((command) => ({
         name: command.name,
         args: command.args ?? undefined,
@@ -80,7 +134,7 @@ export const useSlashCommands = ({
         botName: command.bot.name,
       })),
     ],
-    [canEditTopic, botCommands]
+    [canEditTopic, botCommands, channelActions]
   );
 
   const updateUser = useCallback(
@@ -204,6 +258,183 @@ export const useSlashCommands = ({
           case "active":
             await setAway(false);
             return { handled: true };
+
+          case "remind": {
+            const remind = parseRemindArgs(args);
+            if (remind.for === "other") {
+              return refuse(
+                "Reminders are just for you, e.g. /remind me in 20 minutes to call Bo"
+              );
+            }
+            setReminder({ text: remind.text, at: remind.at });
+            return { handled: true };
+          }
+
+          // The same as Pause notifications in the user menu
+          case "dnd": {
+            const dnd = parseDndArgs(args);
+            if (dnd.type === "invalid") {
+              return refuse("Try /dnd 1 hour, /dnd until 5pm or /dnd off");
+            }
+            const resuming =
+              dnd.type === "off" || (dnd.type === "toggle" && paused);
+            if (resuming && pausedBySchedule) {
+              return refuse(
+                "Your notification schedule paused them: change it in Settings → Notifications"
+              );
+            }
+            if (dnd.type === "off" && !paused) {
+              return refuse("Notifications aren't paused");
+            }
+            if (resuming) await resume();
+            else
+              await pause(
+                dnd.type === "until" ? dnd.until : addHours(new Date(), 1)
+              );
+            return { handled: true };
+          }
+
+          case "mute":
+          case "unmute":
+            if (!channelActions?.setMuted) {
+              return refuse(`/${name} works in a channel or a DM`);
+            }
+            channelActions.setMuted(name === "mute");
+            return { handled: true };
+
+          case "leave":
+            if (!channelActions?.leave) {
+              return refuse("/leave works in a channel you're in");
+            }
+            channelActions.leave();
+            return { handled: true };
+
+          case "archive":
+            if (isDirectMessage) {
+              return refuse("Direct messages can't be archived");
+            }
+            if (!channelActions?.archive) {
+              return refuse("You can't archive this channel");
+            }
+            channelActions.archive();
+            return { handled: true };
+
+          case "join": {
+            const channelName = parseChannelArg(args);
+            if (!channelName) return refuse("Add a channel, e.g. /join #design");
+            const { channels } = await channelsService.search(channelName, {
+              includePrivate: true,
+            });
+            const found = channels.find(
+              (channel) =>
+                channel.name.toLowerCase() === channelName.toLowerCase()
+            );
+            if (!found) return refuse(`There's no channel named #${channelName}`);
+            if (!found.is_member) {
+              await channelsService.join(found.id);
+              queryClient.invalidateQueries({
+                queryKey: ["channels", organizationId],
+              });
+              toast.success(`You joined #${found.name}`);
+            }
+            navigate(`/organizations/${organizationId}/channels/${found.id}`);
+            return { handled: true };
+          }
+
+          // The Add people dialog's call
+          case "invite": {
+            if (!channelActions?.canAddPeople) {
+              return refuse(
+                isDirectMessage
+                  ? "People can't be added to a direct message"
+                  : "You can't add people to this channel"
+              );
+            }
+            const candidates = await channelsService.members(channelId, {
+              includeAddable: true,
+            });
+            const { found, unknown } = takePeople(
+              args,
+              attachmentMentionNames(html),
+              candidates
+            );
+            if (unknown.length > 0) {
+              return refuse(`No one named ${unknown.join(", ")} can be added`);
+            }
+            if (found.length === 0) return refuse("Add people, e.g. /invite @Bo");
+            const adding = candidates.filter(
+              (candidate) =>
+                candidate.addable &&
+                found.some((person) => person.id === candidate.id)
+            );
+            if (adding.length === 0) {
+              return refuse(
+                found.length === 1
+                  ? `${found[0].name} is already in this channel`
+                  : "They're already in this channel"
+              );
+            }
+            await channelsService.update(channelId, {
+              member_ids: adding.map((person) => person.id),
+            });
+            queryClient.invalidateQueries({
+              queryKey: ["channelMembers", channelId],
+            });
+            toast.success(
+              `Added ${adding.map((person) => person.name).join(", ")} to the channel`
+            );
+            return { handled: true };
+          }
+
+          // The DM opened as from the People page; the text waits in its
+          // composer, unsent, as a share does
+          case "msg":
+          case "dm": {
+            if (!user) return { handled: false };
+            const people = await channelsService.dmMembers({
+              includeBots: true,
+            });
+            const { found, unknown, rest } = takePeople(
+              args,
+              attachmentMentionNames(html),
+              people
+            );
+            if (unknown.length > 0) {
+              return refuse(`There's no one named ${unknown[0]} to message`);
+            }
+            if (found.length === 0) {
+              return refuse(`Add a person, e.g. /${name} @Bo hello`);
+            }
+            const memberIds = Array.from(
+              new Set([user.id, ...found.map((person) => person.id)])
+            );
+            const existing = await channelsService.checkExistingDM(memberIds);
+            const dmId =
+              existing.exists && existing.channel_id
+                ? existing.channel_id
+                : (await channelsService.createDM({ member_ids: memberIds }))
+                    .channel_id;
+            if (dmId === channelId) {
+              return refuse("You're already in this conversation");
+            }
+            if (rest) {
+              writeSharedItems({
+                organization_id: organizationId,
+                title: null,
+                text: rest,
+                url: null,
+                files: [],
+                errors: [],
+                channel_id: dmId,
+              });
+            }
+            navigate(`/organizations/${organizationId}/channels/${dmId}`);
+            return { handled: true };
+          }
+
+          case "search":
+            (channelActions?.search ?? openMessageSearch)(args);
+            return { handled: true };
         }
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {
@@ -221,9 +452,21 @@ export const useSlashCommands = ({
       onTopicChanged,
       updateUser,
       setAway,
-      user?.name,
+      user,
+      organizationId,
+      navigate,
+      paused,
+      pausedBySchedule,
+      pause,
+      resume,
+      channelActions,
     ]
   );
 
-  return { commands, intercept };
+  return {
+    commands,
+    intercept,
+    reminder,
+    closeReminder: useCallback(() => setReminder(null), []),
+  };
 };
