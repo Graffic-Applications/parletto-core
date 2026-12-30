@@ -123,18 +123,16 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     page.current_window.resize_to(*SCREEN_SIZE) unless page.current_window.size == SCREEN_SIZE
   end
 
-  # Also unregisters the service worker and empties Cache Storage, so the
-  # next test starts with no worker answering its pages from what it kept
+  # Also deletes the service worker and Cache Storage, so the next test
+  # starts with no worker answering its pages from what it kept. Chrome
+  # deletes them outright: a page's unregister() only marks a worker that
+  # controls the page, and the next test's register() brought it back
+  # without activating it again, so its page never got a controller.
   def clear_app_storage
     visit "/robots.txt"
     execute_script("localStorage.clear(); sessionStorage.clear()")
-    evaluate_async_script(<<~JS)
-      const done = arguments[0];
-      Promise.all([
-        navigator.serviceWorker.getRegistrations().then((all) => Promise.all(all.map((r) => r.unregister()))),
-        caches.keys().then((names) => Promise.all(names.map((name) => caches.delete(name)))),
-      ]).then(() => done(), () => done());
-    JS
+    page.driver.browser.execute_cdp("Storage.clearDataForOrigin",
+      origin: Capybara.current_session.server.base_url, storageTypes: "service_workers,cache_storage")
   end
 
   # Console errors and failed requests (e.g. a 401) the page logged since the
