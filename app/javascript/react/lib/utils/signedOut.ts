@@ -10,6 +10,7 @@ import { clearUserRecentSearches } from "./recentSearches";
 import { clearOrganizationCache } from "./organizationCache";
 import { loadPage } from "./fullPageLoad";
 import { clearAppBadge } from "./appBadge";
+import { clearOfflineShell } from "./offlineShell";
 
 // SessionsController#new turns this into "You were signed out of this device."
 export const SIGNED_OUT_PATH = "/login?signed_out=1";
@@ -26,8 +27,12 @@ let signingOut = false;
 
 export const setSigningOut = (value: boolean) => {
   signingOut = value;
-  // The installed app's icon must not keep this person's unread count
-  if (value) clearAppBadge();
+  // The installed app's icon must not keep this person's unread count, nor
+  // the device their app to open offline
+  if (value) {
+    clearAppBadge();
+    clearOfflineShell();
+  }
 };
 
 const sessionEnded = async (): Promise<boolean> => {

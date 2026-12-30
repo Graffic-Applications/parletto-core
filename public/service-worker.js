@@ -4,8 +4,9 @@
 // from the origin root so its scope is the whole app, with Cache-Control:
 // no-cache so a deploy's
 // change is picked up on the browser's next update check
-// (lib/middleware/public_file_cache_control.rb). It caches nothing for
-// pages and touches only one fetch, the share target's POST /share.
+// (lib/middleware/public_file_cache_control.rb). It takes the share
+// target's POST /share, and keeps the last signed-in app page and its
+// scripts and styles so the app opens offline (PCORE-879, below).
 //
 // A push carries JSON: { title, body, tag, url }. The tag replaces an earlier
 // notification with the same tag (one per channel or thread, and one per
@@ -20,7 +21,9 @@ self.addEventListener("install", () => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    Promise.all([self.clients.claim(), dropOldOfflineCaches()])
+  );
 });
 
 self.addEventListener("push", (event) => {
@@ -211,4 +214,114 @@ async function stashShare(request) {
     // Storage full or a malformed POST: the screen opens with nothing to share
   }
   return Response.redirect(new URL(SHARE_PATH, self.location.origin).href, 303);
+}
+
+// Opening offline (PCORE-879). Pages and the app's scripts and styles
+// always come from the network; what came back is kept, and only answers
+// when the network fails (offline, or the server unreachable), so a deploy
+// is never held back. The page kept is the last signed-in app page without
+// a flash message; any page served signed out drops it, as signing out does
+// from the page (app/javascript/react/lib/utils/offlineShell.ts, same
+// cache name). The app then draws from this device's cache of the user's
+// sidebar and conversations (lib/utils/organizationCache.ts) and catches up
+// once back online. API answers are never kept here.
+const OFFLINE_CACHE = "parletto-offline-v1";
+const OFFLINE_SHELL_KEY = "/__offline/shell";
+// Vite's bundles (/vite/assets in production) and the asset pipeline's
+// (Tailwind, Action Text styles, favicons)
+const OFFLINE_ASSET_PREFIXES = ["/vite", "/assets/"];
+// Old bundles go once there are more than this (a deploy brings new ones)
+const OFFLINE_MAX_ASSETS = 300;
+
+function dropOldOfflineCaches() {
+  return caches.keys().then((names) =>
+    Promise.all(
+      names
+        .filter((name) => name.startsWith("parletto-offline") && name !== OFFLINE_CACHE)
+        .map((name) => caches.delete(name))
+    )
+  );
+}
+
+self.addEventListener("fetch", (event) => {
+  const request = event.request;
+  if (request.method !== "GET") return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (request.mode === "navigate") {
+    event.respondWith(offlineNavigation(event));
+  } else if (OFFLINE_ASSET_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) {
+    event.respondWith(offlineAsset(event));
+  }
+});
+
+async function offlineNavigation(event) {
+  try {
+    const response = await fetch(event.request);
+    event.waitUntil(keepShell(response.clone()).catch(() => {}));
+    return response;
+  } catch (error) {
+    const cached = await caches.match(OFFLINE_SHELL_KEY, { cacheName: OFFLINE_CACHE });
+    if (cached) return cached;
+    throw error;
+  }
+}
+
+async function keepShell(response) {
+  const type = response.headers.get("Content-Type") || "";
+  if (!response.ok || response.redirected || response.type !== "basic" || !type.includes("text/html")) {
+    return;
+  }
+  const html = await response.text();
+  if (html.includes('data-logged-in="false"')) {
+    await caches.delete(OFFLINE_CACHE);
+    return;
+  }
+  // Not the app's layout, or a toast that would show again on every
+  // offline launch
+  if (
+    !html.includes('data-logged-in="true"') ||
+    !html.includes('data-toast-notice-value=""') ||
+    !html.includes('data-toast-alert-value=""')
+  ) {
+    return;
+  }
+  const cache = await caches.open(OFFLINE_CACHE);
+  await cache.put(OFFLINE_SHELL_KEY, new Response(html, {
+    status: response.status,
+    headers: response.headers,
+  }));
+  await trimOfflineAssets(cache);
+}
+
+async function offlineAsset(event) {
+  const request = event.request;
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.type === "basic") {
+      event.waitUntil(keepAsset(request, response.clone()).catch(() => {}));
+    }
+    return response;
+  } catch (error) {
+    const cached = await caches.match(request, { cacheName: OFFLINE_CACHE });
+    if (cached) return cached;
+    throw error;
+  }
+}
+
+async function keepAsset(request, response) {
+  // Bundles hold no one's data: kept signed out too, until trimmed
+  const cache = await caches.open(OFFLINE_CACHE);
+  await cache.put(request, response);
+}
+
+async function trimOfflineAssets(cache) {
+  const keys = (await cache.keys()).filter(
+    (request) => new URL(request.url).pathname !== OFFLINE_SHELL_KEY
+  );
+  const extra = keys.length - OFFLINE_MAX_ASSETS;
+  if (extra <= 0) return;
+  // Oldest first, as they were added
+  await Promise.all(keys.slice(0, extra).map((request) => cache.delete(request)));
 }
