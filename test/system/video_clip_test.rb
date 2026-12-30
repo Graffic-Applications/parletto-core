@@ -68,7 +68,7 @@ class VideoClipTest < ApplicationSystemTestCase
     end
     assert evaluate_script("window.fakeCameraTracks.every((track) => track.readyState === 'ended')"),
       "every track stopped once recorded"
-    # Chrome's recording says how long it is before it is played (PCORE-904)
+    # The clip says how long it is before it is played (PCORE-904)
     review_duration = loaded_duration("video[data-video-recorder-review]")
     assert_in_delta 1.5, review_duration, 1.0, "the review knows the length: #{review_duration}"
 
@@ -81,6 +81,11 @@ class VideoClipTest < ApplicationSystemTestCase
     assert_equal "video/webm", blob.content_type
     assert_match(/\AVideo clip \d{4}-\d{2}-\d{2} at [\d.]+\.webm\z/, blob.filename.to_s)
     assert_operator blob.byte_size, :>, 0
+    # The stored file has a Duration, in milliseconds (the default timecode
+    # scale), as long as the review said (PCORE-904). This Chrome finishes
+    # the file itself; older Chrome's, written without one, is patched
+    # (webmDuration.test.ts, on a Chrome recording of that kind).
+    assert_in_delta review_duration * 1000, webm_duration_ms(blob.download), 1
     assert blob.key.start_with?("organizations/#{@organization.id}/files/"), "stored like any attachment: #{blob.key}"
     assert_no_selector "#{COMPOSER} figure"
     assert_selector "[data-message-id='#{message.id}'] video", visible: :all
@@ -167,6 +172,38 @@ class VideoClipTest < ApplicationSystemTestCase
     evaluate_script(<<~JS)
       (() => { const v = document.querySelector(#{selector.to_json}); return Number.isFinite(v.duration) && v.currentTime === 0 ? v.duration : String(v.duration); })()
     JS
+  end
+
+  # The Segment Info's Duration in a WebM file, walking its elements
+  def webm_duration_ms(data)
+    data = data.b
+    vint = lambda do |at, keep_marker|
+      length = 8 - Math.log2(data.getbyte(at)).floor
+      bytes = data.byteslice(at, length).bytes
+      bytes[0] &= 0xFF >> length unless keep_marker
+      [ bytes.inject(0) { |value, byte| (value << 8) | byte }, length ]
+    end
+    element = lambda do |at|
+      id, id_length = vint.call(at, true)
+      size, size_length = vint.call(at + id_length, false)
+      [ id, at + id_length + size_length, size ]
+    end
+    _, start, size = element.call(0)
+    _, at, = element.call(start + size) # the Segment
+    loop do
+      id, start, size = element.call(at)
+      break if id == 0x1549A966
+      flunk "no Info before the clusters" if id == 0x1F43B675
+      at = start + size
+    end
+    finish = start + size
+    at = start
+    while at < finish
+      id, start, size = element.call(at)
+      return data.byteslice(start, size).unpack1(size == 8 ? "G" : "g") if id == 0x4489
+      at = start + size
+    end
+    flunk "no Duration in the Info"
   end
 
   def wait_until(timeout: 10)

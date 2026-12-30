@@ -3,6 +3,8 @@
  * Segment's Info from the recorded time, in the file's timecode scale, and
  * everything else is left as recorded.
  */
+import { readFileSync } from "fs";
+import { join } from "path";
 import {
   patchWebmDurationHead,
   withWebmDuration,
@@ -98,6 +100,13 @@ function infoDuration(file: Uint8Array): number | undefined {
   return duration;
 }
 
+function indexOf(data: Uint8Array, needle: number[]): number {
+  for (let i = 0; i + needle.length <= data.length; i++) {
+    if (needle.every((byte, j) => data[i + j] === byte)) return i;
+  }
+  return -1;
+}
+
 function blobBytes(blob: Blob): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -108,6 +117,28 @@ function blobBytes(blob: Blob): Promise<Uint8Array> {
 }
 
 describe("withWebmDuration", () => {
+  // Recorded by Chrome 159's MediaRecorder with a timeslice (1.2 s, 64×48
+  // VP8): written as it records, as older Chrome and Android's WebView 113
+  // write every clip, with a Segment of unknown size and no Duration
+  it("adds the Duration to a recording from Chrome", async () => {
+    const recorded = new Uint8Array(
+      readFileSync(join(__dirname, "../fixtures/chrome-live-recording.webm"))
+    );
+    expect(infoDuration(recorded)).toBeUndefined();
+
+    const patched = await withWebmDuration(
+      new Blob([recorded], { type: "video/webm;codecs=vp8" }),
+      1_203.5
+    );
+
+    const file = await blobBytes(patched);
+    expect(file.length).toBe(recorded.length + 11);
+    // TimecodeScale 1 ms: video.duration reads 1.2035
+    expect(infoDuration(file)).toBe(1_203.5);
+    const infoAt = indexOf(recorded, [0x15, 0x49, 0xa9, 0x66]);
+    expect(file.subarray(0, infoAt)).toEqual(recorded.subarray(0, infoAt));
+  });
+
   it("adds the Duration to a recording like Chrome's, keeping the rest", async () => {
     // A cluster bigger than the head that is rewritten
     const tail = concat(TRACKS, cluster(100_000));
@@ -144,18 +175,23 @@ describe("withWebmDuration", () => {
     expect(infoDuration(file)).toBe(25_000);
   });
 
-  it("replaces a Duration that is there, float or double", async () => {
-    for (const length of [4, 8] as const) {
-      const recorded = concat(
+  it("fills in a zero Duration, float or double, and keeps one the recorder wrote", async () => {
+    const withDuration = (value: number, length: 4 | 8) =>
+      concat(
         EBML_HEADER,
         SEGMENT_UNKNOWN,
-        info(concat(TIMECODE_SCALE(1_000_000), element([0x44, 0x89], float(1, length)))),
+        info(concat(TIMECODE_SCALE(1_000_000), element([0x44, 0x89], float(value, length)))),
         TRACKS
       );
+    for (const length of [4, 8] as const) {
+      const recorded = withDuration(0, length);
       const patched = await withWebmDuration(new Blob([recorded]), 3_000);
       expect(patched.size).toBe(recorded.length);
       expect(infoDuration(await blobBytes(patched))).toBe(3_000);
     }
+
+    const written = new Blob([withDuration(2_960, 8)]);
+    expect(await withWebmDuration(written, 3_000)).toBe(written);
   });
 
   it("widens Info's size when it outgrows it, and grows a Segment of known size", async () => {

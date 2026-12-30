@@ -1,8 +1,10 @@
-// MediaRecorder's WebM has no Duration (PCORE-904): Chrome writes the file
-// as it records, before the length is known, so a player reads the duration
-// as Infinity until it has played the clip through: no total time and no
-// seeking. The length is known once recording stops, so it is written into
-// the Segment's Info here, before the clip is sent.
+// MediaRecorder's WebM has no Duration (PCORE-904): older Chrome (Android's
+// WebView 113, in PCORE-900) writes the file as it records, before the
+// length is known, so a player reads the duration as Infinity until it
+// has played the clip through: no total time and no seeking. The length is
+// known once recording stops, so it is written into the Segment's Info
+// here, before the clip is sent. Newer Chrome finishes the file itself
+// (a Duration, a SeekHead and Cues), and that is kept as it is.
 //
 // Only the start of the file is read and rewritten; the clusters after it
 // are passed through as they are. Anything unexpected leaves the clip as
@@ -148,6 +150,10 @@ export function patchWebmDurationHead(
   const ticks = (durationMs * 1_000_000) / timecodeScale;
   let infoData: Uint8Array;
   if (duration && (duration.size === 4 || duration.size === 8)) {
+    const read = new DataView(head.buffer, head.byteOffset + duration.dataStart, duration.size);
+    const written = duration.size === 8 ? read.getFloat64(0) : read.getFloat32(0);
+    // The recorder knows better than the clock: only a zero is filled in
+    if (written > 0) return null;
     infoData = head.slice(info.dataStart, infoEnd);
     const view = new DataView(infoData.buffer, duration.dataStart - info.dataStart, duration.size);
     if (duration.size === 8) view.setFloat64(0, ticks);
