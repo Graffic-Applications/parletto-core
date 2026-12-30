@@ -8,12 +8,16 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.42] - 2026-12-30
+
+Several photos in one message show as a grid, channel bookmarks work like Slack's bookmarks bar (an "+ Add bookmark" pill, a "+N" menu, Move left and right, and a Bookmarks section in the channel details on the phone), and the composer has more of Slack's slash commands (`/remind`, `/dnd`, `/mute`, `/leave`, `/join`, `/invite`, `/msg`, `/search`, `/archive`). Photos are made smaller before they upload, and the Android app's recorded video clip shows a picture instead of a grey play icon. Upgrading from v0.1.41 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The API change is additive: `PATCH /api/v1/channels/:channel_id/bookmarks/:id` accepts a `position`; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0141--v0142).
+
 ### Added
 
 - Photos are made smaller before they upload, as in Slack mobile: a JPEG, WebP or HEIC photo (HEIC where the browser can read it) over 2048 px on its long edge or over 2 MB is sent as a JPEG of at most 2048 px, at quality 0.85, the right way up. A 4000×3000 camera photo of 7.9 MB went up as 1.3 MB. The upload bar shows 0 % while it is resized. PNG screenshots, GIFs, SVGs, videos, voice clips and other files are sent as they are, and a photo that can't be read or would not get smaller is sent as it is. It applies on the computer too, where Slack sends the original; a 2048 px JPEG is all anyone sees there anyway. No migration, no API change. (PCORE-896)
 - Several photos in one message show as a grid, as in Slack, instead of a tall stack: two side by side, three as one wide over two, four as 2×2, and five or more as 2×2 with "+N" over the fourth tile. Tiles are square-cropped; a tap opens the viewer at that photo with all of the message's photos, and "+N" opens at the first one it stands for. A single photo and the composer are unchanged. No migration, no API change. (PCORE-897)
 - Channel bookmarks work more like Slack's bookmarks bar. On a computer, a member sees "+ Add bookmark" under the header even before the channel has any bookmarks. Bookmarks that don't fit collapse into a "+N" menu instead of the bar scrolling sideways. A bookmark's menu has Move left and Move right. On a phone the bar is gone from under the header: the channel details have a Bookmarks section to open, add, edit and remove them, and a computer can also move them up and down there. Bots and scripts can move a bookmark with a `position` in `PATCH /api/v1/channels/:channel_id/bookmarks/:id` (additive). No migration. (PCORE-898)
-- More of Slack's slash commands in the composer, listed in the "/" suggestions with their arguments: `/remind me in 20 minutes to …` opens Remind me filled in (the reminder is set on a note in your own DM), `/dnd 1 hour` pauses notifications (`/dnd off` resumes, `/dnd` alone toggles), `/mute` and `/unmute`, `/leave`, `/join #channel`, `/invite @name`, `/msg @name text` (or `/dm`) opens the DM with the text waiting in its composer, `/search text`, and `/archive` (asks first). Nothing is sent as a message, and a command that can't run says why and keeps your text.
+- More of Slack's slash commands in the composer, listed in the "/" suggestions with their arguments: `/remind me in 20 minutes to …` opens Remind me filled in (the reminder is set on a note in your own DM), `/dnd 1 hour` pauses notifications (`/dnd off` resumes, `/dnd` alone toggles), `/mute` and `/unmute`, `/leave`, `/join #channel`, `/invite @name`, `/msg @name text` (or `/dm`) opens the DM with the text waiting in its composer, `/search text`, and `/archive` (asks first). Nothing is sent as a message, and a command that can't run says why and keeps your text. (PCORE-902)
 
 ### Fixed
 
@@ -1162,7 +1166,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...HEAD
+[0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.39...v0.1.40
 [0.1.39]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.38...v0.1.39
