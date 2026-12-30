@@ -371,6 +371,34 @@ trix-editor pre,
   tab-size: 4;
 }
 
+/* A sent code block's Copy button (PCORE-908), in its top-right corner
+   (inside the pre's top margin and border) while the pointer is over the
+   block or the button has focus. Touch screens copy from the long-press
+   sheet instead. The button is white/gray 200 in the light theme and the
+   dark theme's dark gray, so it stands out from the block either way. */
+.trix-content [data-code-block] {
+  position: relative;
+}
+
+.trix-content [data-code-block-copy] {
+  position: absolute;
+  top: calc(0.25rem + 5px);
+  right: 5px;
+  opacity: 0;
+  transition: opacity 100ms;
+}
+
+.trix-content [data-code-block]:hover [data-code-block-copy],
+.trix-content [data-code-block-copy]:focus-within {
+  opacity: 1;
+}
+
+@media (pointer: coarse) {
+  .trix-content [data-code-block-copy] {
+    display: none;
+  }
+}
+
 /* Quotes ("> " at the start of a line), in the editor and in sent
    messages: a bar on the left, like the rest of the app's quoted text. */
 trix-editor blockquote,

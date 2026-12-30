@@ -51,6 +51,7 @@ import {
   layoutImageGalleries,
 } from "../../lib/utils/imageGallery";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
+import { useCodeBlockCopyButtons } from "./CodeBlockCopy";
 import { useVideoAttachmentSpeeds } from "./VideoAttachmentSpeeds";
 import { createPortal } from "react-dom";
 import { MediaToggle } from "./MediaToggle";
@@ -419,6 +420,8 @@ export const Message: React.FC<MessageProps> = ({
 
   // Audio attachments (voice clips) get a player with a waveform
   const audioPlayers = useAudioAttachmentPlayers(messageContentRef, contentHtml);
+  // A Copy button over each code block (PCORE-908)
+  const codeCopyButtons = useCodeBlockCopyButtons(messageContentRef, contentHtml);
   // Video attachments get the same speed button, over the frame
   const videoSpeeds = useVideoAttachmentSpeeds(messageContentRef, contentHtml);
 
@@ -706,6 +709,7 @@ export const Message: React.FC<MessageProps> = ({
                 />
               )}
               {audioPlayers}
+              {codeCopyButtons}
               {videoSpeeds}
               {media &&
                 mediaToggleHost &&

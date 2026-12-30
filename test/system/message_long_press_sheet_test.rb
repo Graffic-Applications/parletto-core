@@ -241,7 +241,42 @@ class MessageLongPressSheetTest < ApplicationSystemTestCase
     assert_equal "", evaluate_script("document.body.style.overflow")
   end
 
+  # A phone has no hover Copy button on a code block; the sheet has "Copy
+  # code", straight away for one block, as a list for several (PCORE-908)
+  test "Copy code copies a code block on a phone" do
+    cdp("Browser.grantPermissions", permissions: %w[clipboardReadWrite clipboardSanitizedWrite])
+    one = Message.create!(user: @other, channel: @channel, content: "<div>One block</div><pre>make test</pre>")
+    two = Message.create!(user: @other, channel: @channel,
+                          content: "<div>Two blocks</div><pre>SELECT 1;</pre><pre>puts 1\nputs 2</pre>")
+    open_channel_on_phone
+    assert_text "Two blocks"
+    assert_no_selector "[data-code-block-copy] button", visible: true
+
+    open_sheet(text_of(one))
+    sheet = find(SHEET)
+    sheet.assert_selector "button", text: "Copy text"
+    tap(sheet.find("button", text: "Copy code"))
+    assert_text "Code copied"
+    assert_no_selector SHEET
+    assert_equal "make test", clipboard_text
+
+    open_sheet(text_of(two))
+    sheet = find(SHEET)
+    tap(sheet.find("button", text: "Copy code"))
+    sheet.assert_selector "[role='group'][aria-label='Copy code'] button", count: 2
+    save_screenshot_if_requested("long-press-sheet-copy-code")
+    tap(sheet.find("[role='group'][aria-label='Copy code'] button", text: "puts 1"))
+    assert_no_selector SHEET
+    assert_equal "puts 1\nputs 2", clipboard_text
+  ensure
+    cdp("Browser.resetPermissions")
+  end
+
   private
+
+  def clipboard_text
+    page.evaluate_async_script("navigator.clipboard.readText().then(arguments[0])")
+  end
 
   def cdp(command, **params)
     page.driver.browser.execute_cdp(command, **params)
