@@ -23,11 +23,16 @@ import {
 } from "../../lib/hooks/useChannelMembershipMutations";
 import { useSidebarSections } from "../../lib/hooks/useSidebarSections";
 import { useActivitySectionCollapsed } from "../../lib/hooks/useActivitySectionCollapsed";
-import { useSidebarPreferences } from "../../lib/hooks/useSidebarPreferences";
-import { useDirectMessageActivity } from "../../lib/hooks/useDirectMessageActivity";
+import {
+  useSidebarPreferences,
+  type SidebarSortSection,
+} from "../../lib/hooks/useSidebarPreferences";
+import { useSidebarActivity } from "../../lib/hooks/useSidebarActivity";
+import type { SidebarRowMenuItem } from "./SidebarRowMenu";
 import {
   keptByUnreadsOnly,
-  sortDirectMessages,
+  sortSidebarRows,
+  type SidebarSort,
 } from "../../lib/utils/sidebarFilters";
 import { SidebarMenuButton } from "./SidebarRowMenu";
 import { ChannelActionsSheet } from "./ChannelActionsSheet";
@@ -55,14 +60,12 @@ import { OnlineDot } from "../ui/OnlineDot";
 import { StatusEmoji } from "../ui/StatusEmoji";
 import {
   ArrowDown,
-  ArrowDownAZ,
   ArrowUp,
   AtSign,
   Bell,
   BellOff,
   Bookmark,
   CheckCheck,
-  Clock,
   Ellipsis,
   Files,
   FolderInput,
@@ -154,24 +157,41 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     0
   );
   useUnreadIndicator(totalUnread);
-  // "Unreads only" and the order of Direct messages, remembered on this
-  // device as in Slack's sidebar Filter and Sort
+  // "Unreads only" and each section's order, remembered on this device as
+  // in Slack's sidebar Filter and Sort
   const sidebarPreferences = useSidebarPreferences(
     user?.id,
     currentOrganization?.id
   );
-  const { unreadsOnly } = sidebarPreferences;
-  // Newest activity first by default: the server's order, with a DM that
-  // just got a message moved to the top
-  const dmActivity = useDirectMessageActivity(
-    loadedDirectMessages.map((channel) => channel.id),
+  const { unreadsOnly, sortOf } = sidebarPreferences;
+  // When each row last had a message, a live one moving it to the top
+  const activity = useSidebarActivity(
+    [...channels, ...loadedDirectMessages],
     unreadCounts
   );
-  const directMessages = sortDirectMessages(
+  // Direct messages by recent activity by default
+  const directMessages = sortSidebarRows(
     loadedDirectMessages,
-    sidebarPreferences.dmSort,
-    dmActivity
+    sortOf("direct-messages"),
+    activity
   );
+  // A section's rows by recent activity when chosen; alphabetically they
+  // keep the server's A–Z order, channels before DMs (PCORE-872)
+  const ordered = (rows: Channel[], section: SidebarSortSection) =>
+    sortOf(section) === "recent" ? sortSidebarRows(rows, "recent", activity) : rows;
+  // The "Sort" group of a section's header menu, as in Slack
+  const sortMenuItems = (section: SidebarSortSection): SidebarRowMenuItem[] =>
+    (
+      [
+        ["alphabetical", "Alphabetically"],
+        ["recent", "By recent activity"],
+      ] as [SidebarSort, string][]
+    ).map(([sort, label]) => ({
+      label,
+      group: "Sort",
+      checked: sortOf(section) === sort,
+      onSelect: () => sidebarPreferences.setSort(section, sort),
+    }));
 
   // Match both legacy and new URL patterns
   const currentChannelId =
@@ -358,7 +378,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       ? "text-parletto-plum"
       : `text-gray-400 ${channel.muted ? "opacity-60" : ""}`;
 
-  const channelItems = channels.map((channel) => {
+  const channelItem = (channel: Channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
     const mentions = mentionCount(channel);
@@ -399,9 +419,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       menuItems: rowMenu(channel, unreadCount),
       onPhoneLongPress: () => setActionsChannel(channel),
     };
-  });
+  };
 
-  const dmItems = directMessages.map((channel) => {
+  const dmItem = (channel: Channel) => {
     const isActive = currentChannelId === String(channel.id);
     const unreadCount = unreadCounts[channel.id] || 0;
     // Only a one-to-one DM has a single person to show as online, or whose
@@ -441,38 +461,36 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       menuItems: rowMenu(channel, unreadCount),
       onPhoneLongPress: () => setActionsChannel(channel),
     };
-  });
+  };
+  const dmIds = new Set(directMessages.map((channel) => channel.id));
+  const itemFor = (channel: Channel) =>
+    dmIds.has(channel.id) ? dmItem(channel) : channelItem(channel);
 
   // Starred rows move to their own section above Channels and Direct
   // messages, channels first, each keeping its badge and menu
-  const starredItems = [
-    ...channelItems.filter((_, i) => channels[i].starred && shown(channels[i])),
-    ...dmItems.filter(
-      (_, i) => directMessages[i].starred && shown(directMessages[i])
+  const starredItems = ordered(
+    [...channels, ...directMessages].filter(
+      (channel) => channel.starred && shown(channel)
     ),
-  ];
+    "starred"
+  ).map(itemFor);
   // Rows in one of the user's sections leave Channels and Direct messages
   // for it, channels first
-  const unstarredChannelItems = channelItems.filter(
-    (_, i) =>
-      !channels[i].starred &&
-      sectionOf(channels[i]) === null &&
-      shown(channels[i])
-  );
-  const unstarredDmItems = dmItems.filter(
-    (_, i) =>
-      !directMessages[i].starred &&
-      sectionOf(directMessages[i]) === null &&
-      shown(directMessages[i])
-  );
+  const unstarred = (channel: Channel) =>
+    !channel.starred && sectionOf(channel) === null && shown(channel);
+  const unstarredChannelItems = ordered(
+    channels.filter(unstarred),
+    "channels"
+  ).map(channelItem);
+  const unstarredDmItems = directMessages.filter(unstarred).map(dmItem);
   const customSectionConfigs = customSections.map((section, index) => {
     const inSection = (channel: Channel) => sectionOf(channel) === section.id;
-    const items = [
-      ...channelItems.filter((_, i) => inSection(channels[i]) && shown(channels[i])),
-      ...dmItems.filter(
-        (_, i) => inSection(directMessages[i]) && shown(directMessages[i])
+    const items = ordered(
+      [...channels, ...directMessages].filter(
+        (channel) => inSection(channel) && shown(channel)
       ),
-    ];
+      section.id
+    ).map(itemFor);
     // Its rows' numbers: mentions in channels, unread in DMs
     const badge =
       channels
@@ -531,6 +549,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
               icon: Trash2,
               onSelect: () => setDeletingSection(section),
             },
+            ...sortMenuItems(section.id),
           ]}
         >
           <Ellipsis className="w-4 h-4" />
@@ -557,6 +576,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
               icon: FolderPlus,
               onSelect: () => setSectionNameDialog({ mode: "create" }),
             },
+            ...sortMenuItems("channels"),
           ]}
         >
           <Ellipsis className="w-4 h-4" />
@@ -604,22 +624,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     title: "Direct messages",
     headerAction: (
       <div className="flex items-center gap-1 md:gap-0.5">
-        {/* Newest activity first, or A–Z; channels are always A–Z */}
+        {/* Newest activity first, or A–Z */}
         <SidebarMenuButton
           label="Direct message options"
-          items={[
-            sidebarPreferences.dmSort === "recent"
-              ? {
-                  label: "Sort A–Z",
-                  icon: ArrowDownAZ,
-                  onSelect: () => sidebarPreferences.setDmSort("alphabetical"),
-                }
-              : {
-                  label: "Sort by recent activity",
-                  icon: Clock,
-                  onSelect: () => sidebarPreferences.setDmSort("recent"),
-                },
-          ]}
+          items={sortMenuItems("direct-messages")}
         >
           <Ellipsis className="w-4 h-4" />
         </SidebarMenuButton>
@@ -914,7 +922,17 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
           ]
         : []),
       ...(starredItems.length > 0
-        ? [{ title: "Starred", items: starredItems }]
+        ? [
+            {
+              title: "Starred",
+              headerAction: (
+                <SidebarMenuButton label="Starred options" items={sortMenuItems("starred")}>
+                  <Ellipsis className="w-4 h-4" />
+                </SidebarMenuButton>
+              ),
+              items: starredItems,
+            },
+          ]
         : []),
       // Under "Unreads only" a section with nothing left goes away
       ...customSectionConfigs.filter(

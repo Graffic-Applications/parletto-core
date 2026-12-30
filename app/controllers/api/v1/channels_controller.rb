@@ -908,6 +908,8 @@ module Api
           deleted_at: channel.deleted_at&.iso8601,
           created_at: channel.created_at.iso8601,
           updated_at: channel.updated_at.iso8601,
+          # The sidebar's "By recent activity" order (PCORE-872)
+          last_message_at: channel.last_message_at&.iso8601,
           membership: membership ? {
             id: membership.id,
             muted: membership.muted,

@@ -432,4 +432,45 @@ describe("Custom sidebar sections", () => {
     press("ArrowUp");
     expect(document.activeElement?.textContent).toBe("Mute channel");
   });
+
+  it("sorts a section by recent activity from its menu, live, and keeps it per section", async () => {
+    window.localStorage.clear();
+    sections = [{ id: 1, name: "Projects", position: 0, collapsed: false }];
+    placement = { 11: 1, 12: 1, 21: 1 };
+    service.list.mockImplementation(async () => ({
+      channels: [
+        { id: 11, name: "general", kind: "public_channel", sidebar_section_id: 1, last_message_at: "2026-12-29T08:00:00Z" },
+        { id: 12, name: "random", kind: "public_channel", sidebar_section_id: 1, last_message_at: "2026-12-29T10:00:00Z" },
+      ],
+    }) as Awaited<ReturnType<typeof channelsService.list>>);
+    service.directMessages.mockImplementation(async () => ({
+      channels: [
+        { id: 21, name: "Grace", kind: "direct_message", dm_user_ids: [2], sidebar_section_id: 1, last_message_at: "2026-12-29T09:00:00Z" },
+      ],
+    }) as Awaited<ReturnType<typeof channelsService.directMessages>>);
+    await render();
+    // Channels first, A–Z
+    expect(listed()["Projects"]).toEqual(["general", "random", "Grace"]);
+
+    act(() => button("Projects section options").click());
+    const sort = document.querySelector("[data-sidebar-row-menu] [role=group][aria-label=Sort]")!;
+    const choice = (label: string) =>
+      Array.from(sort.querySelectorAll<HTMLButtonElement>("[role=menuitemradio]")).find(
+        (item) => item.textContent === label
+      )!;
+    expect(choice("Alphabetically").getAttribute("aria-checked")).toBe("true");
+    await act(async () => choice("By recent activity").click());
+    await settle();
+    expect(listed()["Projects"]).toEqual(["random", "Grace", "general"]);
+
+    // A message in general comes over the cable
+    receive({ type: "new_message", organization_id: 7, channel_id: 11, message_id: 5 });
+    await settle();
+    expect(listed()["Projects"]).toEqual(["general", "random", "Grace"]);
+
+    act(() => button("Projects section options").click());
+    expect(
+      document.querySelector("[data-sidebar-row-menu] [role=menuitemradio][aria-checked=true]")!.textContent
+    ).toBe("By recent activity");
+  });
 });

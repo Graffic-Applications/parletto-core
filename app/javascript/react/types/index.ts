@@ -150,6 +150,9 @@ export interface Channel {
   deleted_at?: string;
   created_at: string;
   updated_at: string;
+  // When its last message was posted, for the sidebar's "By recent
+  // activity" order; null before the first one
+  last_message_at?: string | null;
   // Starred by the current user: listed under Starred in the sidebar
   starred?: boolean;
   // Muted by the current user: dimmed and listed last in its sidebar section

@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Check } from "lucide-react";
 
 export interface SidebarRowMenuItem {
   label: string;
@@ -7,7 +8,14 @@ export interface SidebarRowMenuItem {
   onSelect: () => void;
   // Destructive, e.g. Delete message: shown in red
   danger?: boolean;
+  // Items in a group sit under its heading, e.g. a section's "Sort"
+  group?: string;
+  // A choice of the group, with a check mark on the chosen one
+  checked?: boolean;
 }
+
+// Every kind of item the arrow keys move between
+const ITEM_SELECTOR = "[role='menuitem'], [role='menuitemradio']";
 
 interface SidebarRowMenuProps {
   // Accessible name of the menu, e.g. "general options"
@@ -21,6 +29,18 @@ interface SidebarRowMenuProps {
 
 // Keeps the menu this far from the viewport edges
 const EDGE = 8;
+
+// Runs of items with the same group, in order
+const groupItems = (items: SidebarRowMenuItem[]) =>
+  items.reduce<{ group?: string; items: SidebarRowMenuItem[] }[]>((runs, item) => {
+    const last = runs[runs.length - 1];
+    if (last && last.group === item.group) {
+      last.items.push(item);
+    } else {
+      runs.push({ group: item.group, items: [item] });
+    }
+    return runs;
+  }, []);
 
 // The menu a sidebar row opens on right click or long press.
 // Rendered into <body>: the sidebar is transformed while it slides, which
@@ -53,7 +73,7 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
   }, [position.x, position.y]);
 
   useEffect(() => {
-    menuRef.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
+    menuRef.current?.querySelector<HTMLButtonElement>(ITEM_SELECTOR)?.focus();
 
     const isOutside = (e: Event) =>
       !menuRef.current?.contains(e.target as Node | null);
@@ -70,7 +90,7 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
       } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
         // Tab closes the menu, so the arrow keys move between its items
         const items = Array.from(
-          menuRef.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? []
+          menuRef.current?.querySelectorAll<HTMLButtonElement>(ITEM_SELECTOR) ?? []
         );
         if (items.length === 0) return;
         e.preventDefault();
@@ -101,6 +121,40 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
     };
   }, []);
 
+  const renderItem = (item: SidebarRowMenuItem) => {
+    const Icon = item.icon;
+    const radio = item.checked !== undefined;
+    return (
+      <button
+        key={item.label}
+        type="button"
+        role={radio ? "menuitemradio" : "menuitem"}
+        aria-checked={radio ? item.checked : undefined}
+        onClick={() => {
+          item.onSelect();
+          onClose(true);
+        }}
+        className={`w-full flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm hover:bg-gray-50 focus:bg-gray-50 focus:outline-none ${
+          item.danger ? "text-error" : "text-gray-700"
+        }`}
+      >
+        {radio ? (
+          // The check stands where an item's icon does
+          <span className="w-4 h-4 shrink-0 text-parletto-plum">
+            {item.checked && <Check className="w-4 h-4" aria-hidden="true" />}
+          </span>
+        ) : (
+          Icon && (
+            <Icon
+              className={`w-4 h-4 ${item.danger ? "text-error" : "text-gray-500"}`}
+            />
+          )
+        )}
+        {item.label}
+      </button>
+    );
+  };
+
   return createPortal(
     <div
       ref={menuRef}
@@ -111,30 +165,22 @@ export const SidebarRowMenu: React.FC<SidebarRowMenuProps> = ({
       className="fixed z-50 min-w-48 py-1 bg-white border border-gray-200 rounded-lg shadow-lg whitespace-nowrap"
       onContextMenu={(e) => e.preventDefault()}
     >
-      {items.map((item) => {
-        const Icon = item.icon;
-        return (
-          <button
-            key={item.label}
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              item.onSelect();
-              onClose(true);
-            }}
-            className={`w-full flex items-center gap-3 px-3 py-2 min-h-11 md:min-h-0 text-sm hover:bg-gray-50 focus:bg-gray-50 focus:outline-none ${
-              item.danger ? "text-error" : "text-gray-700"
-            }`}
-          >
-            {Icon && (
-              <Icon
-                className={`w-4 h-4 ${item.danger ? "text-error" : "text-gray-500"}`}
-              />
-            )}
-            {item.label}
-          </button>
-        );
-      })}
+      {/* A line between runs of items, a group under its heading */}
+      {groupItems(items).map((run, index) => (
+        <div
+          key={run.group ?? `items-${index}`}
+          role={run.group ? "group" : undefined}
+          aria-label={run.group}
+          className={index > 0 ? "mt-1 pt-1 border-t border-gray-100" : undefined}
+        >
+          {run.group && (
+            <div aria-hidden="true" className="px-3 pt-1.5 pb-1 text-xs font-semibold text-gray-500">
+              {run.group}
+            </div>
+          )}
+          {run.items.map(renderItem)}
+        </div>
+      ))}
     </div>,
     document.body
   );
