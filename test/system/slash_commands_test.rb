@@ -111,10 +111,14 @@ class SlashCommandsTest < ApplicationSystemTestCase
 
     type_command("/msg @Bo Diaz see you at 3")
 
-    assert_selector "trix-editor", text: "see you at 3"
+    # The channel's own composer holds "/msg ... see you at 3" until the DM
+    # is created and opened, so wait for the navigation before the DB or the
+    # composer (PCORE-911)
+    assert_no_current_path organization_organization_channel_path(@organization, @channel)
     dm = ChannelMembership.where(user: bo).map(&:channel).find(&:dm?)
     assert dm, "No DM with Bo"
     assert_current_path organization_organization_channel_path(@organization, dm)
+    assert_selector "trix-editor[input='message_content_#{dm.id}']", text: "see you at 3"
     assert_equal 0, dm.messages.written.count
     assert_equal 0, @channel.messages.written.count
     assert_no_text "/msg"
