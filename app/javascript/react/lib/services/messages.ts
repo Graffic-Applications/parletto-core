@@ -8,6 +8,20 @@ import {
 } from "../../types";
 import { announceRecentEmoji } from "../utils/recentEmoji";
 
+// A send the server answers once per key, so a retry can't post twice
+export interface SendOptions {
+  idempotencyKey?: string;
+  signal?: AbortSignal;
+}
+
+const sendRequestInit = (options?: SendOptions): RequestInit | undefined =>
+  options && {
+    signal: options.signal,
+    headers: options.idempotencyKey
+      ? { "Idempotency-Key": options.idempotencyKey }
+      : undefined,
+  };
+
 export const messagesService = {
   index: (channelId: number, beforeId?: number) =>
     api.get<MessagesResponse>(
@@ -47,13 +61,22 @@ export const messagesService = {
       around_date: date,
     }),
 
-  create: (channelId: number, data: { content: string }) =>
+  // options: the Idempotency-Key a retry repeats, and the attempt's signal
+  create: (
+    channelId: number,
+    data: { content: string },
+    options?: SendOptions
+  ) =>
     api.post<{
       success: true;
       message: Message;
       html?: string;
       redirect_url?: string;
-    }>(`/api/v1/channels/${channelId}/messages`, { message: data }),
+    }>(
+      `/api/v1/channels/${channelId}/messages`,
+      { message: data },
+      sendRequestInit(options)
+    ),
 
   update: (channelId: number, messageId: number, data: { content: string }) =>
     api.patch<{ success: true; message: Message; html: string }>(
@@ -103,11 +126,13 @@ export const messagesService = {
   replies: (
     channelId: number,
     messageId: number,
-    data: { content: string; also_in_channel?: boolean }
+    data: { content: string; also_in_channel?: boolean },
+    options?: SendOptions
   ) =>
     api.post<{ success: true; message: Message; html: string }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/replies`,
-      { message: data }
+      { message: data },
+      sendRequestInit(options)
     ),
 
   // The server puts emoji first in the person's recent emoji, which the

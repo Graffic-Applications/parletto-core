@@ -10,7 +10,8 @@ import { handleApiError } from "../utils/errorHandling";
 
 export interface UseMessageSubmissionOptions {
   formRef: React.RefObject<HTMLFormElement | null>;
-  onSubmit: (
+  // Sends the message; optional with queue, which sends it instead
+  onSubmit?: (
     content: string
   ) => Promise<{ success: boolean; redirect_url?: string }>;
   onSuccess?: () => void;
@@ -23,6 +24,13 @@ export interface UseMessageSubmissionOptions {
    * nothing to send. A handled command clears the composer and runs onSuccess
    * when it worked, and leaves the text in place when it didn't.
    */
+  /**
+   * Sends the message in the background instead of awaiting onSubmit: the
+   * composer is cleared and onSuccess runs at once, and the message shows in
+   * the list as pending until the server has it (queuePendingMessage,
+   * PCORE-874). "Send later" still goes through its own onSubmit.
+   */
+  queue?: (content: string) => void;
   intercept?: (message: {
     html: string;
     /** The editor's plain text, untrimmed */
@@ -34,7 +42,7 @@ export type InterceptResult = { send: string } | { handled: boolean };
 
 export interface SubmitOverrides {
   // Sends the content another way, e.g. "Send later"; defaults to onSubmit
-  onSubmit?: UseMessageSubmissionOptions["onSubmit"];
+  onSubmit?: NonNullable<UseMessageSubmissionOptions["onSubmit"]>;
   // Runs instead of onSuccess
   onSuccess?: () => void;
 }
@@ -58,6 +66,7 @@ export function useMessageSubmission({
   onSuccess,
   onError,
   enabled = true,
+  queue,
   intercept,
 }: UseMessageSubmissionOptions): UseMessageSubmissionReturn {
   const clearEditor = useCallback(() => {
@@ -146,6 +155,15 @@ export function useMessageSubmission({
       content = outcome.send;
     }
 
+    const submit = overrides?.onSubmit ?? onSubmit;
+    if (queue && !overrides?.onSubmit) {
+      clearEditor();
+      queue(content);
+      (overrides?.onSuccess ?? onSuccess)?.();
+      return;
+    }
+    if (!submit) return;
+
     // Store content before clearing in case we need to restore on error
     const hiddenInput = form.querySelector(
       'input[name="message[content]"]'
@@ -156,7 +174,7 @@ export function useMessageSubmission({
     clearEditor();
 
     try {
-      const result = await (overrides?.onSubmit ?? onSubmit)(content);
+      const result = await submit(content);
 
       if (result.success) {
         if (result.redirect_url) {
@@ -181,6 +199,7 @@ export function useMessageSubmission({
     onSubmit,
     onSuccess,
     onError,
+    queue,
     intercept,
     clearEditor,
     restoreEditor,

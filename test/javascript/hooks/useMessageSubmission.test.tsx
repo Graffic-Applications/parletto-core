@@ -22,6 +22,7 @@ describe("useMessageSubmission", () => {
   let onError: jest.Mock | undefined;
   let onSuccess: jest.Mock;
   let intercept: jest.Mock | undefined;
+  let queue: jest.Mock | undefined;
   let pending: boolean;
   let loadHTML: jest.Mock;
 
@@ -33,6 +34,7 @@ describe("useMessageSubmission", () => {
       onSuccess,
       onError,
       intercept,
+      queue,
     });
     return (
       <form ref={formRef}>
@@ -49,6 +51,7 @@ describe("useMessageSubmission", () => {
     onError = undefined;
     onSuccess = jest.fn();
     intercept = undefined;
+    queue = undefined;
     (toast.info as jest.Mock).mockReset();
     (toast.error as jest.Mock).mockReset();
     container = document.createElement("div");
@@ -179,6 +182,38 @@ describe("useMessageSubmission", () => {
         await next;
       });
       expect(onSubmit).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // PCORE-874: queued, the message goes to the list as "Sending…" and the
+  // composer stays clear, whatever happens to the request
+  describe("with a queue", () => {
+    beforeEach(() => {
+      pending = false;
+      queue = jest.fn();
+      act(() => root.render(<Harness />));
+    });
+
+    it("clears the composer, queues the message and doesn't await a send", async () => {
+      await act(async () => {
+        await api.submitForm();
+      });
+
+      expect(queue).toHaveBeenCalledWith("<div>Look</div>");
+      expect(onSubmit).not.toHaveBeenCalled();
+      expect(loadHTML).toHaveBeenCalledTimes(1);
+      expect(loadHTML).toHaveBeenLastCalledWith("");
+      expect(onSuccess).toHaveBeenCalledTimes(1);
+    });
+
+    it("leaves Send later to its own onSubmit", async () => {
+      const sendLater = jest.fn().mockResolvedValue({ success: true });
+      await act(async () => {
+        await api.submitForm({ onSubmit: sendLater });
+      });
+
+      expect(sendLater).toHaveBeenCalledWith("<div>Look</div>");
+      expect(queue).not.toHaveBeenCalled();
     });
   });
 
