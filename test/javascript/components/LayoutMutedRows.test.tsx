@@ -114,8 +114,9 @@ describe("Muted rows in the sidebar", () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       return {
         channels: [
-          channel(21, "Grace", { kind: "direct_message", dm_user_ids: [2] }),
-          channel(22, "Alan", { kind: "direct_message", dm_user_ids: [3] }),
+          // Newest message first
+          channel(21, "Grace", { kind: "direct_message", dm_user_ids: [2], last_message_at: "2026-12-29T10:00:00Z" }),
+          channel(22, "Alan", { kind: "direct_message", dm_user_ids: [3], last_message_at: "2026-12-29T09:00:00Z" }),
         ],
       } as Awaited<ReturnType<typeof channelsService.directMessages>>;
     });

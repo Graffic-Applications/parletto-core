@@ -1,9 +1,10 @@
 /**
  * The sidebar's "Unreads only" filter hides channels and DMs with nothing
  * unread but the open one, brings a row back when a message arrives, and
- * says so when everything is read. Direct messages sort by recent activity
- * or A–Z. Both are kept per user and organization on this device
- * (PCORE-818).
+ * says so when everything is read. Each section sorts Alphabetically or By
+ * recent activity from its header menu, Direct messages by recent activity
+ * and the others A–Z by default. Both are kept per user and organization
+ * on this device (PCORE-818, PCORE-872).
  */
 import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -13,6 +14,7 @@ import { Layout } from "../../../app/javascript/react/components/layout/Layout";
 import { threadsService } from "../../../app/javascript/react/lib/services/threads";
 import {
   dmSortStorageKey,
+  sectionSortStorageKey,
   unreadsOnlyStorageKey,
 } from "../../../app/javascript/react/lib/hooks/useSidebarPreferences";
 
@@ -44,6 +46,8 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: mockOrganization, loading: false }),
 }));
 
+// The cable handlers the sidebar subscribed, for live message events
+const mockSubscribers = new Set<(data: Record<string, unknown>) => void>();
 let mockNotifications = {
   unreadCounts: {} as Record<number, number>,
   organizationCounts: {} as Record<number, number>,
@@ -51,7 +55,9 @@ let mockNotifications = {
 };
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
   useNotifications: () => mockNotifications,
-  useNotificationSubscription: () => {},
+  useNotificationSubscription: (handler: (data: Record<string, unknown>) => void) => {
+    mockSubscribers.add(handler);
+  },
 }));
 
 let mockChannels: Array<Record<string, unknown>> = [];
@@ -92,16 +98,18 @@ describe("sidebar Unreads only and DM sort", () => {
   beforeEach(() => {
     window.localStorage.clear();
     mockUser = { id: 1, name: "Ada" };
+    mockSubscribers.clear();
+    // A–Z, as the server sends them; random had the latest message
     mockChannels = [
-      { id: 3, name: "general", organization_id: 7 },
-      { id: 4, name: "launches", organization_id: 7 },
-      { id: 5, name: "random", organization_id: 7 },
-      { id: 6, name: "watercooler", organization_id: 7, starred: true },
+      { id: 3, name: "general", organization_id: 7, last_message_at: "2026-12-29T08:00:00Z" },
+      { id: 4, name: "launches", organization_id: 7, last_message_at: "2026-12-29T09:00:00Z" },
+      { id: 5, name: "random", organization_id: 7, last_message_at: "2026-12-29T10:00:00Z" },
+      { id: 6, name: "watercooler", organization_id: 7, starred: true, last_message_at: null },
     ];
     mockDirectMessages = [
-      { id: 20, name: "Zoe", kind: "direct_message", organization_id: 7 },
-      { id: 21, name: "Bea", kind: "direct_message", organization_id: 7 },
-      { id: 22, name: "Cal", kind: "direct_message", organization_id: 7 },
+      { id: 20, name: "Zoe", kind: "direct_message", organization_id: 7, last_message_at: "2026-12-29T10:30:00Z" },
+      { id: 21, name: "Bea", kind: "direct_message", organization_id: 7, last_message_at: "2026-12-29T10:20:00Z" },
+      { id: 22, name: "Cal", kind: "direct_message", organization_id: 7, last_message_at: "2026-12-29T10:10:00Z" },
     ];
     mockNotifications = counts({ 3: 0, 4: 2, 5: 0, 6: 0, 20: 0, 21: 0, 22: 0 });
     unread.mockReset();
@@ -157,13 +165,47 @@ describe("sidebar Unreads only and DM sort", () => {
     );
   const sectionTitles = () =>
     Array.from(container.querySelectorAll("nav .uppercase")).map((title) => title.textContent);
-  const dmLabels = () => {
+  const sectionLabels = (title: string) => {
     const header = Array.from(container.querySelectorAll("nav .uppercase")).find(
-      (title) => title.textContent === "Direct messages"
+      (element) => element.textContent === title
     )!;
     return Array.from(
       header.parentElement!.parentElement!.querySelectorAll("[data-sidebar-label]")
     ).map((label) => label.textContent);
+  };
+  const dmLabels = () => sectionLabels("Direct messages");
+
+  // Opens a section's header menu and picks one of its items
+  const choose = async (menuLabel: string, item: string) => {
+    const button = container.querySelector<HTMLButtonElement>(
+      `button[aria-label='${menuLabel}']`
+    )!;
+    await act(async () => button.click());
+    const option = Array.from(
+      document.querySelectorAll<HTMLButtonElement>("[data-sidebar-row-menu] button")
+    ).find((element) => element.textContent === item)!;
+    await act(async () => option.click());
+    await settle();
+  };
+  // The Sort choices of a section's menu and which one is checked, then closed
+  const sortChoices = async (menuLabel: string) => {
+    const button = container.querySelector<HTMLButtonElement>(
+      `button[aria-label='${menuLabel}']`
+    )!;
+    await act(async () => button.click());
+    const group = document.querySelector("[data-sidebar-row-menu] [role=group][aria-label=Sort]")!;
+    const choices = Array.from(group.querySelectorAll("[role=menuitemradio]")).map(
+      (item) => `${item.textContent}${item.getAttribute("aria-checked") === "true" ? " ✓" : ""}`
+    );
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    return choices;
+  };
+  // A message arriving over the cable
+  const message = async (type: string, channelId: number) => {
+    await act(async () => mockSubscribers.forEach((handler) => handler({ type, channel_id: channelId })));
+    await settle();
   };
 
   it("shows every row until switched on, then only unread ones and the open channel", async () => {
@@ -254,25 +296,93 @@ describe("sidebar Unreads only and DM sort", () => {
 
   it("sorts Direct messages A–Z from the section's menu, and back", async () => {
     await render();
-    const menuButton = () =>
-      container.querySelector<HTMLButtonElement>(
-        "button[aria-label='Direct message options']"
-      )!;
-    const choose = async (label: string) => {
-      await act(async () => menuButton().click());
-      const item = Array.from(
-        document.querySelectorAll<HTMLButtonElement>("[role=menuitem]")
-      ).find((button) => button.textContent === label)!;
-      await act(async () => item.click());
-      await settle();
-    };
+    expect(await sortChoices("Direct message options")).toEqual([
+      "Alphabetically",
+      "By recent activity ✓",
+    ]);
 
-    await choose("Sort A–Z");
+    await choose("Direct message options", "Alphabetically");
     expect(dmLabels()).toEqual(["Bea", "Cal", "Zoe"]);
     expect(window.localStorage.getItem(dmSortStorageKey(1, 7))).toBe("alphabetical");
+    expect(await sortChoices("Direct message options")).toEqual([
+      "Alphabetically ✓",
+      "By recent activity",
+    ]);
 
-    await choose("Sort by recent activity");
+    await choose("Direct message options", "By recent activity");
     expect(dmLabels()).toEqual(["Zoe", "Bea", "Cal"]);
     expect(window.localStorage.getItem(dmSortStorageKey(1, 7))).toBeNull();
+  });
+
+  it("sorts Channels alphabetically until By recent activity is chosen, and remembers it", async () => {
+    await render();
+    expect(sectionLabels("Channels")).toEqual(["general", "launches", "random"]);
+    expect(await sortChoices("Channel options")).toEqual([
+      "Alphabetically ✓",
+      "By recent activity",
+    ]);
+
+    await choose("Channel options", "By recent activity");
+    expect(sectionLabels("Channels")).toEqual(["random", "launches", "general"]);
+    expect(JSON.parse(window.localStorage.getItem(sectionSortStorageKey(1, 7))!)).toEqual({
+      channels: "recent",
+    });
+    // Direct messages keep their own
+    expect(dmLabels()).toEqual(["Zoe", "Bea", "Cal"]);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    await render();
+    expect(sectionLabels("Channels")).toEqual(["random", "launches", "general"]);
+    expect(await sortChoices("Channel options")).toEqual([
+      "Alphabetically",
+      "By recent activity ✓",
+    ]);
+
+    await choose("Channel options", "Alphabetically");
+    expect(sectionLabels("Channels")).toEqual(["general", "launches", "random"]);
+    expect(window.localStorage.getItem(sectionSortStorageKey(1, 7))).toBeNull();
+  });
+
+  it("moves a channel to the top live when a message arrives, not when it is unread", async () => {
+    await render();
+    await choose("Channel options", "By recent activity");
+    // launches has 2 unread, yet random's message is the latest
+    expect(sectionLabels("Channels")).toEqual(["random", "launches", "general"]);
+
+    await message("new_message", 3);
+    expect(sectionLabels("Channels")).toEqual(["general", "random", "launches"]);
+
+    // The user's own message counts too
+    await message("own_message", 4);
+    expect(sectionLabels("Channels")).toEqual(["launches", "general", "random"]);
+
+    // So does a rise in unread, as a muted channel gets no message event
+    await receive({ 3: 0, 4: 2, 5: 1, 6: 0, 20: 0, 21: 0, 22: 0 });
+    expect(sectionLabels("Channels")).toEqual(["random", "launches", "general"]);
+
+    // Alphabetically, nothing moves
+    await choose("Channel options", "Alphabetically");
+    await message("new_message", 5);
+    expect(sectionLabels("Channels")).toEqual(["general", "launches", "random"]);
+  });
+
+  it("sorts Starred by recent activity across channels and DMs", async () => {
+    mockDirectMessages[1] = { ...mockDirectMessages[1], starred: true };
+    await render();
+    // Channels before DMs, A–Z
+    expect(sectionLabels("Starred")).toEqual(["watercooler", "Bea"]);
+
+    await choose("Starred options", "By recent activity");
+    // watercooler never had a message
+    expect(sectionLabels("Starred")).toEqual(["Bea", "watercooler"]);
+    expect(JSON.parse(window.localStorage.getItem(sectionSortStorageKey(1, 7))!)).toEqual({
+      starred: "recent",
+    });
+
+    await message("new_message", 6);
+    expect(sectionLabels("Starred")).toEqual(["watercooler", "Bea"]);
+    // Channels stay A–Z
+    expect(sectionLabels("Channels")).toEqual(["general", "launches", "random"]);
   });
 });

@@ -103,8 +103,9 @@ describe("Close conversation in a sidebar row's menu", () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       return {
       channels: [
-        { id: 21, name: "Grace", kind: "direct_message", dm_user_ids: [2] },
-        { id: 22, name: "Alan, Edsger", kind: "direct_message", dm_user_ids: [3, 4] },
+        // Newest message first
+        { id: 21, name: "Grace", kind: "direct_message", dm_user_ids: [2], last_message_at: "2026-12-29T10:00:00Z" },
+        { id: 22, name: "Alan, Edsger", kind: "direct_message", dm_user_ids: [3, 4], last_message_at: "2026-12-29T09:00:00Z" },
       ].filter((dm) => !closed.has(dm.id)),
     } as Awaited<ReturnType<typeof channelsService.directMessages>>;
     });
