@@ -29,6 +29,7 @@ import {
   formatRelativeTime,
 } from "../../lib/utils/dateFormatting";
 import { useTimeFormat } from "../../lib/utils/timeFormat";
+import { MessageTimeLink } from "./MessageTimeLink";
 import { PollCard } from "./PollCard";
 import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
@@ -551,16 +552,18 @@ export const Message: React.FC<MessageProps> = ({
         {continuation ? (
           // The time, on hover or while the long-press sheet is open
           <div className="shrink-0 w-9 pt-0.5 text-right">
-            <time
-              dateTime={message.created_at}
-              title={time}
+            <MessageTimeLink
+              message={message}
               data-gutter-time
-              className={`text-[0.625rem] leading-5 text-gray-500 whitespace-nowrap group-hover:opacity-100 ${
-                showBottomSheet ? "opacity-100" : "opacity-0"
+              className={`text-[0.625rem] leading-5 text-gray-500 whitespace-nowrap group-hover:opacity-100 focus-visible:opacity-100 ${
+                // Not tappable while hidden on a touch screen
+                showBottomSheet
+                  ? "opacity-100"
+                  : "opacity-0 pointer-coarse:pointer-events-none"
               }`}
             >
               {formatGutterTime(message.created_at)}
-            </time>
+            </MessageTimeLink>
           </div>
         ) : compact ? null : (
           <div className="shrink-0" data-message-avatar>
@@ -663,7 +666,7 @@ export const Message: React.FC<MessageProps> = ({
                   className="text-gray-500 text-xs relative inline-flex items-center max-sm:shrink-0 max-sm:whitespace-nowrap"
                   data-message-time
                 >
-                  {time}
+                  <MessageTimeLink message={message}>{time}</MessageTimeLink>
                   {message.edited && (
                     <span className="ml-1 text-gray-400" title="Edited">
                       (edited)

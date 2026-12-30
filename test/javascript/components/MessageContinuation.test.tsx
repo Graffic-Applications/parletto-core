@@ -148,7 +148,9 @@ describe("a continuation message", () => {
 
       act(() => setTimeFormatPreference("24h"));
       expect(gutter().textContent).toBe("15:07");
-      expect(gutter().getAttribute("title")).toBe("today at 15:07");
+      expect(gutter().getAttribute("title")).toBe(
+        "Sunday, December 13, 2026 at 15:07"
+      );
       expect(article().getAttribute("aria-label")).toBe("Bea, today at 15:07");
 
       act(() => setTimeFormatPreference("12h"));
