@@ -132,6 +132,17 @@ describe("slash command suggestions", () => {
       "/status [emoji] [text]Set your status; /status clear removes it",
       "/awayAppear away: others don't see you online",
       "/activeShow others when you're online",
+      "/remind me [when] to [text]Set a reminder, e.g. /remind me in 20 minutes to call Bo",
+      "/dnd [duration]Pause notifications, e.g. /dnd 1 hour; /dnd off resumes",
+      "/muteMute this conversation",
+      "/unmuteUnmute this conversation",
+      "/leaveLeave this channel",
+      "/join #channelJoin a channel and open it",
+      "/invite @person [@person…]Add people to this channel",
+      "/msg @person [text]Open a direct message, with your text in its composer",
+      "/dm @person [text]The same as /msg",
+      "/search [text]Search messages",
+      "/archiveArchive this channel",
     ]);
     expect(selected()?.textContent).toMatch(/^\/shrug/);
     expect(editor().getAttribute("aria-expanded")).toBe("true");
@@ -250,7 +261,10 @@ describe("slash command suggestions", () => {
     await press("ArrowDown");
     expect(selected()?.textContent).toMatch(/^\/status/);
     await press("ArrowDown");
-    expect(selected()?.textContent).toMatch(/^\/status/);
+    expect(selected()?.textContent).toMatch(/^\/search/);
+    await press("ArrowDown");
+    expect(selected()?.textContent).toMatch(/^\/search/);
+    await press("ArrowUp");
     await press("ArrowUp");
     expect(selected()?.textContent).toMatch(/^\/shrug/);
 
