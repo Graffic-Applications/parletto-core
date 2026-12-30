@@ -27,7 +27,7 @@
 #      page's /vite/assets and /assets files, the service worker and manifest
 # Then it prints a summary and exits non-zero if anything failed.
 #
-# Usage: bin/upgrade-test [v0.1.1|...|v0.1.20|v0.1.21|v0.1.22|v0.1.23|v0.1.24|v0.1.25|v0.1.26|v0.1.27|v0.1.28|v0.1.29|v0.1.30|v0.1.31|v0.1.32|v0.1.33|v0.1.34|v0.1.35|v0.1.36|v0.1.37|all|<ref>] [sqlite|pg|sqlite-to-pg|all]   default: all all
+# Usage: bin/upgrade-test [v0.1.1|...|v0.1.20|v0.1.21|v0.1.22|v0.1.23|v0.1.24|v0.1.25|v0.1.26|v0.1.27|v0.1.28|v0.1.29|v0.1.30|v0.1.31|v0.1.32|v0.1.33|v0.1.34|v0.1.35|v0.1.36|v0.1.37|v0.1.38|all|<ref>] [sqlite|pg|sqlite-to-pg|all]   default: all all
 #   bin/upgrade-test HEAD sqlite      from HEAD itself: seeds what old releases lack
 #                                     (two-factor, pins, push), a check of this script
 #   bin/upgrade-test HEAD sqlite-to-pg   move a HEAD SQLite install to PostgreSQL
