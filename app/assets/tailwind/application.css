@@ -520,6 +520,26 @@ dialog[open].bottom-positioned::backdrop {
   @apply flex h-9 min-w-12 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white px-2 text-xs font-semibold tabular-nums text-gray-700 hover:bg-gray-100;
 }
 
+/* A video attachment in a message sits in a box as wide as it is, with the
+   voice clips' speed button over its top-right corner, clear of the native
+   play button and seek bar (useVideoAttachmentSpeeds). The box keeps the
+   video's 300px minimum (actiontext.css), which a box as wide as a narrow
+   portrait video would otherwise undo. */
+.video-frame {
+  @apply relative max-w-full;
+  width: fit-content;
+  min-width: min(300px, 100%);
+}
+
+.video-frame__speed {
+  @apply absolute right-1.5 top-1.5;
+}
+
+/* 40px tall on a phone, a finger's hit area */
+.video-speed-pill {
+  @apply flex h-10 min-w-12 items-center justify-center rounded-full border border-gray-300 bg-white px-2 text-xs font-semibold tabular-nums text-gray-700 shadow-sm hover:bg-gray-100 md:h-9;
+}
+
 /* Reduce motion (see the motion-safe variant above): nothing slides, zooms,
    shimmers or pulses. Transitions end at once in their final state (the
    sheets, the image viewer, toasts); animations run a single instant frame so

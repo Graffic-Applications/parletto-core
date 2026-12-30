@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - A reader can hide a message's images, video and link preview for themselves, as with Slack's collapse chevron. On a computer a small chevron appears before them on hover ("▾ 2 images"). On a phone it is "Hide 2 images" (or "Hide preview") in the long-press sheet, and it is also in the message's "…" menu. Hidden, they show as one line, "▸ 2 images · Show", a single file's name, or the link's domain. Files and voice clips are unchanged. This is kept on the device (the last 2000 messages per person and organization), not shared with anyone. No migration, no API change. (PCORE-903)
+- Videos in messages have the voice clips' playback speed button, 1× → 1.5× → 2×, over the video's top-right corner, as Slack's video clips. It is the same speed as the voice clips, kept on this device, and also applies to videos played from Files. Phones' own video controls have no speed. (PCORE-906)
 
 ### Fixed
 

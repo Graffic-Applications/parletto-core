@@ -51,6 +51,7 @@ import {
   layoutImageGalleries,
 } from "../../lib/utils/imageGallery";
 import { useAudioAttachmentPlayers } from "./AudioAttachmentPlayers";
+import { useVideoAttachmentSpeeds } from "./VideoAttachmentSpeeds";
 import { createPortal } from "react-dom";
 import { MediaToggle } from "./MediaToggle";
 import { useCollapsedMedia } from "../../lib/hooks/useCollapsedMedia";
@@ -418,6 +419,8 @@ export const Message: React.FC<MessageProps> = ({
 
   // Audio attachments (voice clips) get a player with a waveform
   const audioPlayers = useAudioAttachmentPlayers(messageContentRef, contentHtml);
+  // Video attachments get the same speed button, over the frame
+  const videoSpeeds = useVideoAttachmentSpeeds(messageContentRef, contentHtml);
 
   // "Bo joined #General": one muted line with its time, no avatar, actions
   // or thread, so a run of joins stacks up compactly
@@ -703,6 +706,7 @@ export const Message: React.FC<MessageProps> = ({
                 />
               )}
               {audioPlayers}
+              {videoSpeeds}
               {media &&
                 mediaToggleHost &&
                 createPortal(
