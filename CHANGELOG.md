@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
+- Mentions of you (@your name, @channel, @here and the user groups you are in) show as a highlighted yellow chip in messages, threads, search, pinned and saved lists, Activity and Mentions, a muted amber in the dark theme, as in Slack; mentions of other people keep the plum chip (PCORE-916).
 
 ## [0.1.43] - 2026-12-30
 

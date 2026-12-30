@@ -13,6 +13,11 @@ import { ActivityFilter, ACTIVITY_FILTERS, useActivityFilter } from "../../lib/h
 import { messagePath } from "../../lib/utils/messageLinks";
 import { formatRelativeTime } from "../../lib/utils/dateFormatting";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
+import {
+  hasGroupMention,
+  markOwnMentions,
+  useOwnMentionGroups,
+} from "../../lib/utils/ownMentions";
 import { LoadingSpinner } from "../ui";
 import BackButton from "../ui/BackButton";
 import ChannelName from "../ui/ChannelName";
@@ -167,6 +172,12 @@ const ActivityRow: React.FC<{
 }> = ({ item, organizationId, keywords }) => {
   const { message } = item;
   const reaction = item.kind === "reaction";
+  // Mentions of the viewer get the highlighted chip, as in the channel
+  const { user } = useAuth();
+  const ownGroups = useOwnMentionGroups(
+    user?.id,
+    !reaction && hasGroupMention(message.content)
+  );
   return (
     <Link
       to={messagePath(organizationId, message.channel.id, message.id, message.thread_root_id)}
@@ -200,7 +211,12 @@ const ActivityRow: React.FC<{
         <div
           className={`text-sm line-clamp-2 break-words ${reaction ? "text-gray-600" : "text-gray-800"}`}
           dangerouslySetInnerHTML={{
-            __html: reaction ? message.content : highlightKeywords(message.content, keywords),
+            __html: reaction
+              ? message.content
+              : highlightKeywords(
+                  markOwnMentions(message.content, { name: user?.name, groups: ownGroups }),
+                  keywords
+                ),
           }}
         />
       </div>

@@ -9,6 +9,11 @@ import { MessageCircle } from "lucide-react";
 import { formatLocaleString } from "../../lib/utils/dateFormatting";
 import { messagePath } from "../../lib/utils/messageLinks";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
+import {
+  hasGroupMention,
+  markOwnMentions,
+  useOwnMentionGroups,
+} from "../../lib/utils/ownMentions";
 import { useAuth } from "../../contexts/AuthContext";
 
 // The Activity filters, like Slack's Activity tab. Mentions is the default,
@@ -35,8 +40,14 @@ export const MentionsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const filter = parseFilter(searchParams.get("filter"));
   // Notification keywords are marked, as in the channel
-  const keywords = useAuth().user?.notification_keywords;
+  const { user } = useAuth();
+  const keywords = user?.notification_keywords;
   const [items, setItems] = useState<ActivityItem[]>([]);
+  // Mentions of the viewer get the highlighted chip, as in the channel
+  const ownGroups = useOwnMentionGroups(
+    user?.id,
+    items.some((item) => hasGroupMention(item.message.content))
+  );
   const [loading, setLoading] = useState(true);
   const [nextBefore, setNextBefore] = useState<string | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -201,7 +212,15 @@ export const MentionsPage: React.FC = () => {
                     <div
                       className={`text-sm line-clamp-2 ${reaction ? "text-gray-600" : "text-gray-800"}`}
                       dangerouslySetInnerHTML={{
-                        __html: reaction ? message.content : highlightKeywords(message.content, keywords),
+                        __html: reaction
+                          ? message.content
+                          : highlightKeywords(
+                              markOwnMentions(message.content, {
+                                name: user?.name,
+                                groups: ownGroups,
+                              }),
+                              keywords
+                            ),
                       }}
                     />
                   </div>
