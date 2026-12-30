@@ -90,7 +90,7 @@ function readUint(bytes: Uint8Array, start: number, size: number): number {
   return value;
 }
 
-function concat(parts: Uint8Array[]): Uint8Array {
+function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   let offset = 0;
   for (const part of parts) {
@@ -108,7 +108,7 @@ function concat(parts: Uint8Array[]): Uint8Array {
 export function patchWebmDurationHead(
   head: Uint8Array,
   durationMs: number
-): Uint8Array | null {
+): Uint8Array<ArrayBuffer> | null {
   if (!(durationMs > 0) || !Number.isFinite(durationMs)) return null;
 
   const header = readElement(head, 0);

@@ -196,6 +196,16 @@ describe("the composer's video clips", () => {
       element.click();
     });
   };
+  // The clip is read (for its WebM Duration) before the review shows
+  const stopRecording = async () => {
+    await click(button("Stop recording")!);
+    await act(async () => {
+      for (let i = 0; i < 100; i++) {
+        if (document.querySelector("[data-video-recorder-review]")) return;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+    });
+  };
   const allStopped = () => {
     expect(videoStop).toHaveBeenCalled();
     expect(audioStop).toHaveBeenCalled();
@@ -239,7 +249,7 @@ describe("the composer's video clips", () => {
       document.querySelector("[data-video-recording-time]")?.textContent
     ).toBe("0:00");
 
-    await click(button("Stop recording")!);
+    await stopRecording();
     allStopped();
     expect(document.querySelector("[data-video-recorder-review]")).not.toBeNull();
 
@@ -278,7 +288,7 @@ describe("the composer's video clips", () => {
 
     await click(cameraButton()!);
     await click(button("Start recording")!);
-    await click(button("Stop recording")!);
+    await stopRecording();
     await click(button("Discard")!);
 
     expect(sheet()).toBeNull();
@@ -307,7 +317,7 @@ describe("the composer's video clips", () => {
       Object.defineProperty(preview, "videoHeight", { value: 1280 });
 
       await click(button("Start recording")!);
-      await click(button("Stop recording")!);
+      await stopRecording();
 
       expect(drawImage).toHaveBeenCalledWith(preview, 0, 0);
       expect(
