@@ -48,6 +48,13 @@ export const SEND_BUDGET_MS = 60_000;
 export const RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 export const ATTEMPT_TIMEOUT_MS = 15_000;
 
+// System tests shorten the budget, as waiting a minute for "Not sent" would
+// make them slow
+const sendBudgetMs = () =>
+  (typeof window !== "undefined" &&
+    (window as { __pendingSendBudgetMs?: number }).__pendingSendBudgetMs) ||
+  SEND_BUDGET_MS;
+
 interface Entry extends PendingMessage {
   send: QueueOptions["send"];
   onRejected?: QueueOptions["onRejected"];
@@ -179,7 +186,7 @@ const pump = async (conversation: string) => {
 };
 
 const sendWithRetries = async (entry: Entry) => {
-  const deadline = entry.startedAt + SEND_BUDGET_MS;
+  const deadline = entry.startedAt + sendBudgetMs();
   for (let tries = 0; ; tries++) {
     if (!offline()) {
       try {
