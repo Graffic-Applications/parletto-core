@@ -169,18 +169,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           queuePendingMessage({
             conversation,
             content,
-            send: async (idempotencyKey, signal) =>
-              (
-                await messagesService.replies(
-                  channelId,
-                  rootMessageId,
-                  {
-                    content,
-                    ...(alsoInChannel && { also_in_channel: true }),
-                  },
-                  { idempotencyKey, signal }
-                )
-              ).message,
+            target: { channelId, rootId: rootMessageId, alsoInChannel },
             onRejected: notFound,
           });
           scrollDelayed(100);

@@ -5,6 +5,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { invitationsService, InvitationInfo } from "../../lib/services/invitations";
 import { getCSRFToken } from "../../lib/utils/csrf";
 import { clearUserDrafts } from "../../lib/utils/drafts";
+import { clearUserPendingMessages } from "../../lib/pendingMessages";
 import { clearOrganizationCache } from "../../lib/utils/organizationCache";
 import { loadPage } from "../../lib/utils/fullPageLoad";
 import { setSigningOut } from "../../lib/utils/signedOut";
@@ -96,6 +97,7 @@ export const InvitationPage: React.FC = () => {
     setLoggingOut(true);
     setSigningOut(true);
     if (user) clearUserDrafts(user.id);
+    if (user) clearUserPendingMessages(user.id);
     if (user) clearOrganizationCache(user.id);
     const formData = new FormData();
     formData.append("_method", "delete");

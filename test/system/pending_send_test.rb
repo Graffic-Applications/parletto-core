@@ -16,6 +16,10 @@ class PendingSendSystemTest < ApplicationSystemTestCase
         sleep 0.05 until released || Process.clock_gettime(Process::CLOCK_MONOTONIC) > deadline
         false
       when :fail then true
+      # Held until released, then refused: the server never had it
+      when :drop
+        sleep 0.05 until released
+        true
       else false
       end
     end
@@ -174,5 +178,103 @@ class PendingSendSystemTest < ApplicationSystemTestCase
     assert_no_selector "[data-pending-message]", wait: 10
     assert_selector "[data-message-id]", text: "Sent from the lift", count: 1
     assert_equal [ "Sent from the lift" ], root.reload.replies.map { |m| m.content.to_plain_text.strip }
+  end
+
+  # PCORE-882: what was on its way when the page died comes back on this
+  # device as Not sent, and a retry repeats its Idempotency-Key
+
+  # The page dies (a reload, the phone killing it, the app relaunched)
+  # while the send is held; its request carries on on the server
+  def kill_page
+    visit "about:blank"
+  end
+
+  def pending_keys
+    page.evaluate_script(<<~JS)
+      Object.keys(localStorage).filter((k) => k.startsWith("pending:"))
+        .flatMap((k) => JSON.parse(localStorage.getItem(k)).map((e) => e.key))
+    JS
+  end
+
+  # The test cache is a null store; idempotent replies need a real one
+  def with_idempotency(&block)
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new, &block)
+  end
+
+  test "a send held when the page died comes back as Not sent, and a tap sends it once" do
+    with_idempotency do
+      phone!
+      open_channel
+      HeldSend.mode = :drop
+      HeldSend.released = false
+
+      send_message("Before the tunnel")
+      within(log) { assert_selector "[data-pending-message='sending']", text: "Before the tunnel" }
+      assert_equal 1, pending_keys.size
+
+      kill_page
+      HeldSend.released = true
+      HeldSend.mode = nil
+      open_channel
+      within(log) do
+        assert_selector "[data-pending-message='failed']", text: "Before the tunnel"
+        assert_selector "button", text: "Not sent · Tap to retry"
+        assert_selector "button", text: "Delete"
+      end
+      # Not sent again by itself
+      sleep 1
+      assert_equal [ "Already here" ], texts
+
+      within(log) { click_button "Not sent · Tap to retry" }
+      within(log) do
+        assert_no_selector "[data-pending-message]"
+        assert_selector "[data-message-id]", text: "Before the tunnel", count: 1
+      end
+      assert_equal [ "Already here", "Before the tunnel" ], texts
+      assert_empty pending_keys
+    end
+  end
+
+  test "a send the server had before the page died is not posted twice by the retry" do
+    with_idempotency do
+      phone!
+      open_channel
+      HeldSend.mode = :hold
+      HeldSend.released = false
+
+      send_message("Already through")
+      within(log) { assert_selector "[data-pending-message='sending']", text: "Already through" }
+
+      kill_page
+      # The held request completes on the server; the page never hears it
+      HeldSend.released = true
+      Timeout.timeout(10) { sleep 0.05 until texts.include?("Already through") }
+
+      open_channel
+      within(log) do
+        assert_selector "[data-message-id]", text: "Already through", count: 1
+        assert_selector "[data-pending-message='failed']", text: "Already through"
+      end
+
+      within(log) { click_button "Not sent · Tap to retry" }
+      within(log) do
+        assert_no_selector "[data-pending-message]"
+        assert_selector "[data-message-id]", text: "Already through", count: 1
+      end
+      assert_equal [ "Already here", "Already through" ], texts
+      assert_empty pending_keys
+    end
+  end
+
+  test "the sidebar row of a conversation with a Not sent message shows the draft pencil" do
+    open_channel
+    page.execute_script("window.__pendingSendBudgetMs = 1000")
+    HeldSend.mode = :fail
+    send_message("Pencil me")
+    within(log) { assert_selector "[data-pending-message='failed']", text: "Pencil me", wait: 10 }
+    kill_page
+    open_channel
+    within(log) { assert_selector "[data-pending-message='failed']", text: "Pencil me" }
+    assert_selector "[data-testid='draft-marker']", count: 1
   end
 end

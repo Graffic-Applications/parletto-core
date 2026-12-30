@@ -49,6 +49,7 @@ import {
   SectionNameDialog,
 } from "./SidebarSectionDialogs";
 import { useDrafts } from "../../lib/hooks/useDrafts";
+import { useFailedPendingChannelIds } from "../../lib/pendingMessages";
 import { useDraftSync } from "../../lib/hooks/useDraftSync";
 import { useThreadsUnread } from "../../lib/hooks/useThreadsUnread";
 import { ConfirmDialog, LoadingSpinner } from "../ui";
@@ -142,9 +143,14 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   // other devices
   useDraftSync(user?.id, currentOrganization?.id);
   const drafts = useDrafts(user?.id, currentOrganization?.id);
-  const channelDraftIds = new Set(
-    drafts.filter((draft) => draft.scope === "channel").map((draft) => draft.id)
-  );
+  // A message that wasn't sent shows the same pencil (PCORE-882)
+  const failedPendingChannelIds = useFailedPendingChannelIds();
+  const channelDraftIds = new Set([
+    ...drafts
+      .filter((draft) => draft.scope === "channel")
+      .map((draft) => draft.id),
+    ...failedPendingChannelIds,
+  ]);
   const location = useLocation();
   const navigate = useNavigate();
   const { organizationId } = useParams<{ organizationId: string }>();

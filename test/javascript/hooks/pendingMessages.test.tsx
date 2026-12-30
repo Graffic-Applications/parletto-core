@@ -7,7 +7,10 @@ import React, { act } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { toast } from "sonner";
 import { ApiError } from "../../../app/javascript/react/lib/api";
+import { messagesService } from "../../../app/javascript/react/lib/services/messages";
 import {
+  bindPendingMessages,
+  clearUserPendingMessages,
   discardPendingMessage,
   onPendingMessageSent,
   pendingConversation,
@@ -17,12 +20,18 @@ import {
   settlePendingFromBroadcast,
   usePendingMessages,
   wakePendingMessages,
+  pendingStorageKey,
+  useFailedPendingChannelIds,
+  PENDING_MAX_AGE_MS,
   SEND_BUDGET_MS,
   type PendingMessage,
 } from "../../../app/javascript/react/lib/pendingMessages";
 import { PendingMessageRows } from "../../../app/javascript/react/components/messages/PendingMessageRow";
 import type { Message } from "../../../app/javascript/react/types";
 
+jest.mock("../../../app/javascript/react/lib/services/messages", () => ({
+  messagesService: { create: jest.fn(), replies: jest.fn() },
+}));
 jest.mock("sonner", () => ({ toast: { info: jest.fn(), error: jest.fn() } }));
 jest.mock("../../../app/javascript/react/contexts/AuthContext", () => ({
   useAuth: () => ({ user: { id: 1, name: "Ada" } }),
@@ -60,7 +69,13 @@ describe("pending messages", () => {
     content = "<div>Hello</div>"
   ) => {
     act(() => {
-      queuePendingMessage({ conversation, content, send, onRejected });
+      queuePendingMessage({
+        conversation,
+        content,
+        target: { channelId: 7 },
+        send,
+        onRejected,
+      });
     });
   };
 
@@ -82,6 +97,7 @@ describe("pending messages", () => {
     container.remove();
     stopListening();
     act(() => resetPendingMessages());
+    window.localStorage.clear();
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
@@ -274,5 +290,171 @@ describe("pending messages", () => {
     await flush();
     expect(send).toHaveBeenCalledTimes(2);
     expect(delivered.map((m) => m.id)).toEqual([49]);
+  });
+
+  describe("kept on this device (PCORE-882)", () => {
+    const create = messagesService.create as jest.Mock;
+    const replies = messagesService.replies as jest.Mock;
+    const storageKey = pendingStorageKey(1, 3);
+    let failedChannels: number[];
+
+    const Sidebar = () => {
+      failedChannels = useFailedPendingChannelIds();
+      return null;
+    };
+
+    // The page dies: memory goes, localStorage stays, and the new page
+    // binds the store to the same user and organization
+    const reload = () => {
+      act(() => resetPendingMessages());
+      stopListening = onPendingMessageSent(conversation, (m) => delivered.push(m));
+      act(() => bindPendingMessages(1, 3));
+    };
+
+    beforeEach(() => {
+      create.mockReset();
+      replies.mockReset();
+      act(() => bindPendingMessages(1, 3));
+      const sidebar = document.createElement("div");
+      act(() => createRoot(sidebar).render(<Sidebar />));
+    });
+
+    const stored = () =>
+      JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+
+    it("keeps the key, content, target and time of a message on its way", () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})), undefined, "<div>Hi <b>you</b></div>");
+      expect(stored()).toEqual([
+        {
+          key: rows[0].key,
+          conversation,
+          content: "<div>Hi <b>you</b></div>",
+          text: "Hi you",
+          target: { channelId: 7 },
+          createdAt: rows[0].createdAt,
+        },
+      ]);
+    });
+
+    it("brings a message back after a reload as Not sent, without sending it", async () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      const { key, createdAt } = rows[0];
+      expect(failedChannels).toEqual([]);
+
+      reload();
+
+      expect(rows).toEqual([
+        { key, conversation, content: "<div>Hello</div>", status: "failed", createdAt },
+      ]);
+      expect(footer()).toContain("Not sent · Tap to retry");
+      expect(container.querySelector("[data-pending-delete]")).not.toBeNull();
+      expect(failedChannels).toEqual([7]);
+
+      // Not even when the connection comes back
+      act(() => wakePendingMessages());
+      await flush(SEND_BUDGET_MS);
+      expect(create).not.toHaveBeenCalled();
+    });
+
+    it("retries with the same key, so a send the server had is not posted twice", async () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      const key = rows[0].key;
+      reload();
+
+      create.mockResolvedValue({ success: true, message: sent(50) });
+      const retry = container.querySelector<HTMLButtonElement>("[data-pending-retry]")!;
+      await act(async () => retry.click());
+      await flush();
+
+      expect(create).toHaveBeenCalledTimes(1);
+      expect(create).toHaveBeenCalledWith(
+        7,
+        { content: "<div>Hello</div>" },
+        { idempotencyKey: key, signal: expect.any(AbortSignal) }
+      );
+      expect(rows).toHaveLength(0);
+      expect(delivered.map((m) => m.id)).toEqual([50]);
+      expect(window.localStorage.getItem(storageKey)).toBeNull();
+      expect(failedChannels).toEqual([]);
+    });
+
+    it("retries a thread reply to its thread, also in the channel", async () => {
+      act(() => {
+        queuePendingMessage({
+          conversation: pendingConversation("thread", 90),
+          content: "<div>Reply</div>",
+          target: { channelId: 7, rootId: 90, alsoInChannel: true },
+          send: jest.fn(() => new Promise<Message>(() => {})),
+        });
+      });
+      reload();
+      replies.mockResolvedValue({ success: true, message: sent(51) });
+      const [entry] = JSON.parse(window.localStorage.getItem(storageKey)!);
+      await act(async () => retryPendingMessage(entry.key));
+      await flush();
+
+      expect(replies).toHaveBeenCalledWith(
+        7,
+        90,
+        { content: "<div>Reply</div>", also_in_channel: true },
+        { idempotencyKey: entry.key, signal: expect.any(AbortSignal) }
+      );
+      // A thread's is not the channel's pencil
+      expect(failedChannels).toEqual([]);
+    });
+
+    it("Delete removes it for good", () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      reload();
+      act(() => discardPendingMessage(rows[0].key));
+      expect(window.localStorage.getItem(storageKey)).toBeNull();
+      reload();
+      expect(rows).toHaveLength(0);
+    });
+
+    it("drops messages older than 7 days", () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      act(() => resetPendingMessages());
+      jest.setSystemTime(Date.now() + PENDING_MAX_AGE_MS + 1_000);
+      act(() => bindPendingMessages(1, 3));
+      expect(rows).toHaveLength(0);
+      expect(window.localStorage.getItem(storageKey)).toBeNull();
+    });
+
+    it("keeps them per user and organization", () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      act(() => resetPendingMessages());
+      act(() => bindPendingMessages(1, 4));
+      expect(rows).toHaveLength(0);
+      act(() => resetPendingMessages());
+      act(() => bindPendingMessages(2, 3));
+      expect(rows).toHaveLength(0);
+      act(() => resetPendingMessages());
+      act(() => bindPendingMessages(1, 3));
+      expect(rows).toHaveLength(1);
+    });
+
+    it("signing out clears them", () => {
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      window.localStorage.setItem(pendingStorageKey(1, 4), "[]");
+      window.localStorage.setItem(pendingStorageKey(2, 3), "[]");
+      act(() => clearUserPendingMessages(1));
+
+      expect(rows).toHaveLength(0);
+      expect(window.localStorage.getItem(storageKey)).toBeNull();
+      expect(window.localStorage.getItem(pendingStorageKey(1, 4))).toBeNull();
+      // Someone else's on this browser are theirs
+      expect(window.localStorage.getItem(pendingStorageKey(2, 3))).toBe("[]");
+      reload();
+      expect(rows).toHaveLength(0);
+    });
+
+    it("keeps a message sent before the organization was known", () => {
+      act(() => resetPendingMessages());
+      queue(jest.fn(() => new Promise<Message>(() => {})));
+      expect(window.localStorage.getItem(storageKey)).toBeNull();
+      act(() => bindPendingMessages(1, 3));
+      expect(stored()).toHaveLength(1);
+    });
   });
 });
