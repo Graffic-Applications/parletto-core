@@ -21,19 +21,18 @@ class ShareTargetSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     assert_selector "main", style: { transform: "none" }
 
-    # The installed app's service worker, controlling the page
-    result = page.evaluate_async_script(<<~JS)
-      const done = arguments[0];
-      (async () => {
-        await navigator.serviceWorker.register("/service-worker.js");
-        await navigator.serviceWorker.ready;
-        while (!navigator.serviceWorker.controller) {
-          await new Promise((resolve) => setTimeout(resolve, 50));
-        }
-        return "controlled";
-      })().then(done, (error) => done(String(error)));
+    # The installed app's service worker, controlling the page. Install and
+    # claim can take longer than Capybara's 5 s async-script timeout under
+    # load (PCORE-901), so wait for it from Ruby.
+    page.execute_script(<<~JS)
+      navigator.serviceWorker.register("/service-worker.js")
+        .catch((error) => { window.__shareWorkerError = String(error); });
     JS
-    assert_equal "controlled", result
+    wait_until(timeout: 20) do
+      error = page.evaluate_script("window.__shareWorkerError")
+      flunk "The service worker didn't register: #{error}" if error
+      page.evaluate_script("!!navigator.serviceWorker.controller")
+    end
 
     # What the system share sheet does: a multipart POST to the manifest's
     # share_target action, without the page's CSRF token. No blob is made
