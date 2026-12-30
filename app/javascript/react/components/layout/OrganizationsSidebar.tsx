@@ -32,6 +32,9 @@ interface OrganizationsSidebarProps {
   /** Set yourself as away / active, in the desktop avatar menu and the
    * phone You sheet: away is the user's presence_visible turned off. */
   manualAway?: { away: boolean; onToggle: () => void };
+  /** The You sheet's open state, when the layout also opens it from the
+   * phone tab bar's You tab; otherwise kept here. */
+  youSheet?: { open: boolean; setOpen: (open: boolean) => void };
 }
 
 const manualAwayLabel = (away: boolean) =>
@@ -76,6 +79,7 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
   onMarkAllRead,
   welcomeMessage,
   manualAway,
+  youSheet,
 }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -88,8 +92,10 @@ export const OrganizationsSidebar: React.FC<OrganizationsSidebarProps> = ({
     useNotifications();
   const [isOwner, setIsOwner] = useState(false);
   const [showMobileMenu, setShowMobileMenu] = useState(false);
-  const [showYouSheet, setShowYouSheet] = useState(false);
-  const closeYouSheet = useCallback(() => setShowYouSheet(false), []);
+  const [ownYouSheetOpen, setOwnYouSheetOpen] = useState(false);
+  const showYouSheet = youSheet ? youSheet.open : ownYouSheetOpen;
+  const setShowYouSheet = youSheet ? youSheet.setOpen : setOwnYouSheetOpen;
+  const closeYouSheet = useCallback(() => setShowYouSheet(false), [setShowYouSheet]);
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   // Pause notifications
   // A pause from the notification schedule can't be resumed here; the

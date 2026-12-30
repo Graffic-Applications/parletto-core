@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- A bottom tab bar on the phone, as in Slack mobile: Home (the channel list), DMs (your direct messages, newest first, with their unread badges and a New message button), Activity and You (your avatar with its presence dot, opening the You sheet). The current tab is in the brand colour; Home shows the organization's unread from the other tabs and Activity the same number as the bell. The bar shows only on those screens: it goes away inside a channel, DM, thread or document, while the search or the keyboard is up and under any bottom sheet, and sits above the iPhone's home indicator. Nothing changes on a tablet or computer. No migration, no API change. (PCORE-878)
+
 ## [0.1.39] - 2026-12-30
 
 Threads page rows have a "…" menu (a long-press sheet on the phone) with Unfollow thread, Mark as read and thread notifications. Each sidebar section can be sorted Alphabetically or By recent activity. On a dead or flaky connection a message stays in the conversation as "Sending…", is retried, and shows "Not sent · Tap to retry" if it still can't go. A thin strip under the conversation header says "Connecting…" or "You're offline", and Settings → Appearance → Text size makes all of Parletto smaller or larger on that device. Upgrading from v0.1.38 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The API changes are additive: `last_message_at` on each channel in `GET /api/v1/channels` and `…/direct_messages`, and `muted` on each thread in `GET /api/v1/threads`; bots and scripts need no change. The web gets everything at once; the Android and iOS apps need no new build (the Text size setting and everything else is web). See [UPGRADING.md](UPGRADING.md#v0138--v0139).
