@@ -3,10 +3,11 @@
  * input has no accept, so Chrome and the app's web view hand it to the
  * generic document picker. On touch devices the button now opens a menu:
  * Photos & videos (the Android Photo Picker), Camera and File. With a mouse
- * it still opens Trix's plain file dialog. Runs the real Trix and the real
- * toolbar setup.
+ * it opens Slack's "+" menu (PCORE-913): Upload from your computer, the
+ * recorders, and Create: Poll, Remind me, Document. Both menus have the
+ * Create group. Runs the real Trix and the real toolbar setup.
  */
-import { act } from "react";
+import { act, type ComponentProps } from "react";
 import { createRoot, Root } from "react-dom/client";
 import { MessageForm } from "../../../app/javascript/react/components/messages/MessageForm";
 import type { TrixEditorElement } from "../../../app/javascript/react/lib/types/trix";
@@ -16,8 +17,30 @@ delete (window as { ElementInternals?: unknown }).ElementInternals;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 require("trix");
 
-jest.mock("../../../app/javascript/react/lib/hooks/useSlashCommands", () => ({
-  useSlashCommands: () => ({ commands: [], intercept: undefined }),
+// /remind's dialog state, as the real hook keeps it
+jest.mock("../../../app/javascript/react/lib/hooks/useSlashCommands", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { useCallback, useState } = require("react");
+  return {
+    useSlashCommands: () => {
+      const [reminder, setReminder] = useState(null);
+      return {
+        commands: [],
+        intercept: undefined,
+        reminder,
+        closeReminder: useCallback(() => setReminder(null), []),
+        openReminder: useCallback(
+          () => setReminder({ text: "", at: null }),
+          []
+        ),
+      };
+    },
+  };
+});
+
+jest.mock("../../../app/javascript/react/components/messages/SlashRemindDialog", () => ({
+  SlashRemindDialog: ({ reminder }: { reminder: { text: string } | null }) =>
+    reminder ? <div role="dialog" aria-label="Remind me" /> : null,
 }));
 
 // The editor element itself and the toolbar setup are real; the rest of the
@@ -73,7 +96,8 @@ jest.mock("../../../app/javascript/react/lib/hooks/useScheduledMessages", () => 
 }));
 
 jest.mock("../../../app/javascript/react/components/dialogs/CreatePollDialog", () => ({
-  CreatePollDialog: () => null,
+  CreatePollDialog: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role="dialog" aria-label="Create poll" /> : null,
 }));
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,7 +141,9 @@ describe("the composer's attach button", () => {
     }));
   };
 
-  const renderComposer = async () => {
+  const renderComposer = async (
+    props: Partial<ComponentProps<typeof MessageForm>> = {}
+  ) => {
     await act(async () => {
       root.render(
         <MessageForm
@@ -125,6 +151,7 @@ describe("the composer's attach button", () => {
           organizationId={1}
           userId={2}
           ariaLabel="Message #general"
+          {...props}
         />
       );
     });
@@ -152,6 +179,22 @@ describe("the composer's attach button", () => {
   const menu = () =>
     document.body.querySelector<HTMLElement>("[role='menu'][aria-label='Attach']");
 
+  const menuItems = () =>
+    [...menu()!.querySelectorAll("[role='menuitem']")].map(
+      (item) => item.textContent
+    );
+
+  const dialog = (label: string) =>
+    document.body.querySelector(`[role='dialog'][aria-label='${label}']`);
+
+  const keyDown = async (target: Element, key: string) => {
+    await act(async () => {
+      target.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+      );
+    });
+  };
+
   const menuItem = (label: string) =>
     [...menu()!.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find(
       (item) => item.textContent === label
@@ -160,32 +203,137 @@ describe("the composer's attach button", () => {
   describe("with a mouse", () => {
     beforeEach(() => usePointer(false));
 
-    it("opens Trix's file dialog, with no menu", async () => {
-      const attach = await renderComposer();
+    it("opens Slack's menu: Upload from your computer, then Create", async () => {
+      const attach = await renderComposer({ onNewDocument: jest.fn() });
+      // In the tab order, unlike Trix's other buttons
+      expect(attach.tabIndex).toBe(0);
+      expect(attach.getAttribute("aria-haspopup")).toBe("menu");
+
       await tap(attach);
+
+      expect(clicked).toHaveLength(0);
+      // jsdom has no MediaRecorder: no recorders
+      expect(menuItems()).toEqual([
+        "Upload from your computer",
+        "Poll",
+        "Remind me",
+        "Document",
+      ]);
+      expect(menu()!.querySelector("[role='group']")?.textContent).toMatch(
+        /^Create/
+      );
+      expect(attach.getAttribute("aria-expanded")).toBe("true");
+    });
+
+    it("Upload from your computer opens the file dialog, any file, several", async () => {
+      const attach = await renderComposer();
+      const editor = container.querySelector<TrixEditorElement>("trix-editor")!;
+      const insertFiles = jest
+        .spyOn(editor.editor!, "insertFiles")
+        .mockImplementation(() => {});
+      await tap(attach);
+      await act(async () => menuItem("Upload from your computer").click());
 
       expect(menu()).toBeNull();
       expect(clicked).toHaveLength(1);
       expect(clicked[0].type).toBe("file");
       expect(clicked[0].multiple).toBe(true);
       expect(clicked[0].accept).toBe("");
-      expect(clicked[0].hasAttribute("data-attach-input")).toBe(false);
+      expect(clicked[0].getAttribute("data-attach-input")).toBe("upload");
+
+      const file = new File(["pdf"], "plan.pdf", { type: "application/pdf" });
+      Object.defineProperty(clicked[0], "files", { value: [file] });
+      await act(async () => {
+        clicked[0].dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(insertFiles.mock.calls[0][0]).toEqual([file]);
+    });
+
+    it("Poll opens the poll dialog", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+      expect(dialog("Create poll")).toBeNull();
+      await act(async () => menuItem("Poll").click());
+
+      expect(menu()).toBeNull();
+      expect(dialog("Create poll")).not.toBeNull();
+    });
+
+    it("Remind me opens the Remind me dialog, as /remind does", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+      await act(async () => menuItem("Remind me").click());
+
+      expect(menu()).toBeNull();
+      expect(dialog("Remind me")).not.toBeNull();
+    });
+
+    it("Document makes a new document in the channel", async () => {
+      const onNewDocument = jest.fn();
+      const attach = await renderComposer({ onNewDocument });
+      await tap(attach);
+      await act(async () => menuItem("Document").click());
+
+      expect(menu()).toBeNull();
+      expect(onNewDocument).toHaveBeenCalledTimes(1);
+    });
+
+    it("has no Document where the channel has no docs", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+
+      expect(menuItems()).not.toContain("Document");
+      expect(menuItems()).toContain("Poll");
+    });
+
+    it("offers no Create group in an archived channel", async () => {
+      await renderComposer({ channelArchived: true, onNewDocument: jest.fn() });
+      expect(menu()).toBeNull();
+      const attach = container.querySelector<HTMLButtonElement>(
+        ".trix-button--icon-attach"
+      );
+      if (attach) await tap(attach);
+      expect(menu()).toBeNull();
+    });
+
+    it("is driven by the keyboard: arrows move, Escape goes back to the editor", async () => {
+      const attach = await renderComposer({ onNewDocument: jest.fn() });
+      await tap(attach);
+
+      expect(document.activeElement).toBe(menuItem("Upload from your computer"));
+      await keyDown(document.activeElement!, "ArrowDown");
+      expect(document.activeElement).toBe(menuItem("Poll"));
+      await keyDown(document.activeElement!, "End");
+      expect(document.activeElement).toBe(menuItem("Document"));
+      await keyDown(document.activeElement!, "ArrowDown");
+      expect(document.activeElement).toBe(menuItem("Upload from your computer"));
+      await keyDown(document.activeElement!, "ArrowUp");
+      expect(document.activeElement).toBe(menuItem("Document"));
+
+      await keyDown(document.activeElement!, "Escape");
+      expect(menu()).toBeNull();
+      expect(document.activeElement).toBe(
+        container.querySelector("trix-editor")
+      );
     });
   });
 
   describe("on a touch screen", () => {
     beforeEach(() => usePointer(true));
 
-    it("opens a menu of Photos & videos, Camera and File instead", async () => {
-      const attach = await renderComposer();
+    it("opens a menu of Photos & videos, Camera and File, then Create", async () => {
+      const attach = await renderComposer({ onNewDocument: jest.fn() });
       await tap(attach);
 
       expect(clicked).toHaveLength(0);
-      expect(
-        [...menu()!.querySelectorAll("[role='menuitem']")].map(
-          (item) => item.textContent
-        )
-      ).toEqual(["Photos & videos", "Camera", "File"]);
+      expect(menuItems()).toEqual([
+        "Photos & videos",
+        "Camera",
+        "File",
+        "Poll",
+        "Remind me",
+        "Document",
+      ]);
       expect(attach.getAttribute("aria-haspopup")).toBe("menu");
       expect(attach.getAttribute("aria-expanded")).toBe("true");
     });
@@ -230,6 +378,23 @@ describe("the composer's attach button", () => {
 
       expect(insertFiles).toHaveBeenCalledTimes(1);
       expect(insertFiles.mock.calls[0][0]).toEqual([gif, photo]);
+    });
+
+    it("Poll and Remind me open the same dialogs as with a mouse", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+      await act(async () => menuItem("Poll").click());
+      expect(dialog("Create poll")).not.toBeNull();
+
+      await tap(attach);
+      await act(async () => menuItem("Remind me").click());
+      expect(dialog("Remind me")).not.toBeNull();
+    });
+
+    it("leaves focus in the editor, so the keyboard stays up", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+      expect(menu()!.contains(document.activeElement)).toBe(false);
     });
 
     it("closes on a second tap, Escape, or a tap outside", async () => {

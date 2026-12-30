@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
+
 ## [0.1.43] - 2026-12-30
 
 A reader can hide a message's images, video and link preview for themselves, a message with @channel or @here asks before it notifies a channel of more than five people, code blocks have a Copy button, YouTube and Vimeo link previews play in place, videos have the voice clips' 1× / 1.5× / 2× speed button, and a message's time links to the message with the full date on hover, all as in Slack. Recorded video clips show their length before they are played, and tall videos no longer fill the message list. Upgrading from v0.1.42 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change. The Content-Security-Policy gains a `frame-src` for youtube-nocookie.com and player.vimeo.com: a reverse proxy that sets its own CSP must add it (see [TLS in DEPLOYMENT.md](DEPLOYMENT.md#tls)); everyone else needs nothing. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0142--v0143).
