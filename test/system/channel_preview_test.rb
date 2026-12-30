@@ -43,7 +43,7 @@ class ChannelPreviewTest < ApplicationSystemTestCase
     composer.click
     composer.send_keys("Glad to be here", :enter)
 
-    within("#messages") { assert_text "Glad to be here" }
+    within("#messages") { assert_selector "[data-message-id]", text: "Glad to be here" }
     assert_includes @channel.messages.where(user: @visitor).last.content.to_s, "Glad to be here"
   end
 end

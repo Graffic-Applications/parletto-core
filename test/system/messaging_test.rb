@@ -25,7 +25,7 @@ class MessagingTest < ApplicationSystemTestCase
     editor.click
     editor.send_keys("Hello, world!", :enter)
 
-    within("#messages") { assert_text "Hello, world!" }
+    within("#messages") { assert_selector "[data-message-id]", text: "Hello, world!" }
     assert_includes @channel.messages.last.content.to_s, "Hello, world!"
   end
 end
