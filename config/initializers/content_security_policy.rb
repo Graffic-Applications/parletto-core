@@ -36,6 +36,10 @@ Rails.application.configure do
     # Connect: Allow self for API calls, ActionCable WebSockets, and R2 for file uploads
     policy.connect_src :self, "ws://localhost:*", "wss://localhost:*"
 
+    # Frames: only the click-to-play YouTube and Vimeo players in link
+    # previews (nothing loads from them before the click)
+    policy.frame_src :self, "https://www.youtube-nocookie.com", "https://player.vimeo.com"
+
     # Frame ancestors: Prevent clickjacking
     policy.frame_ancestors :none
 
