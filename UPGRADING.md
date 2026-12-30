@@ -1178,12 +1178,12 @@ git checkout v0.1.41
 PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
 ```
 
-The service worker is now registered on every page, signed-in or not (before, only for people signed in), and it keeps the offline app page as soon as someone signs in. Each browser picks up the new worker on its first load after the upgrade. On a rollback an older worker ignores the new message it is sent, and what browsers keep for offline use is harmless to an older server, so it needs nothing.
+In the installed web app the service worker is now registered on signed-out pages too (before, only for people signed in), and it keeps the offline app page as soon as someone signs in. Each browser picks up the new worker on its first load after the upgrade. On a rollback an older worker ignores the new message it is sent, and what browsers keep for offline use is harmless to an older server, so it needs nothing.
 
 The API changes are additive, so bots and scripts need no change:
 
 - **Refused writes:** the 422 JSON for a write with a missing or stale CSRF token has a new `code: "invalid_csrf_token"`, next to the existing error message.
 - **Organization header:** when the session has no current organization, the `X-Parletto-Organization-Id` request header picks it, with the same membership check as before; an organization you are not in is ignored.
-- **Service worker:** it accepts a `keep-offline-shell` message from the page.
+- **Service worker:** it accepts a `keep-offline-shell` message from the page, and the installed web app registers it on signed-out pages too.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
