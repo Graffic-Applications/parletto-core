@@ -426,7 +426,7 @@ dialog[open].bottom-positioned::backdrop {
 /* A voice clip (any audio attachment) in a message: play button, waveform
    with a range input over it to scrub, and the time (VoiceClipPlayer) */
 .voice-clip-player {
-  @apply flex items-center gap-3 rounded-full border border-gray-200 bg-gray-50 py-1.5 pl-1.5 pr-4 max-w-sm;
+  @apply flex items-center gap-3 rounded-full border border-gray-200 bg-gray-50 py-1.5 pl-1.5 pr-1.5 max-w-sm;
 }
 
 .voice-clip-player__play {
@@ -462,6 +462,12 @@ dialog[open].bottom-positioned::backdrop {
 
 .voice-clip-player__time {
   @apply shrink-0 text-xs tabular-nums text-gray-600;
+}
+
+/* 1× / 1.5× / 2×: as tall as the play button, wide enough for "1.5×" so
+   the row doesn't shift as it cycles */
+.voice-clip-player__speed {
+  @apply flex h-9 min-w-12 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white px-2 text-xs font-semibold tabular-nums text-gray-700 hover:bg-gray-100;
 }
 
 /* Reduce motion (see the motion-safe variant above): nothing slides, zooms,

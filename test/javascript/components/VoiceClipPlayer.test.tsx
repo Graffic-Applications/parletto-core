@@ -80,6 +80,7 @@ describe("VoiceClipPlayer", () => {
     play.mockRestore();
     pause.mockRestore();
     delete (window as unknown as { AudioContext?: unknown }).AudioContext;
+    window.localStorage.clear();
   });
 
   const settle = () =>
@@ -170,6 +171,75 @@ describe("VoiceClipPlayer", () => {
       );
     });
     expect(audio().currentTime).toBe(7.4);
+  });
+
+  it("cycles the playback speed 1× → 1.5× → 2× → 1×, mid-playback too, kept on this device", async () => {
+    await renderPlayer();
+    const speed = () =>
+      container.querySelector<HTMLButtonElement>("[data-voice-clip-speed]")!;
+
+    expect(speed().textContent).toBe("1×");
+    expect(speed().getAttribute("aria-label")).toBe("Playback speed, 1×");
+    expect(audio().playbackRate).toBe(1);
+
+    await act(async () => playButton().click());
+    await act(async () => speed().click());
+    expect(speed().textContent).toBe("1.5×");
+    expect(speed().getAttribute("aria-label")).toBe("Playback speed, 1.5×");
+    expect(speed().title).toBe("Playback speed, 1.5×");
+    expect(audio().playbackRate).toBe(1.5);
+    expect(audio().defaultPlaybackRate).toBe(1.5);
+    expect(window.localStorage.getItem("parletto:audio-speed")).toBe("1.5");
+    // Still playing
+    expect(playButton().getAttribute("aria-label")).toBe("Pause Hi.webm");
+
+    await act(async () => speed().click());
+    expect(speed().textContent).toBe("2×");
+    expect(audio().playbackRate).toBe(2);
+    expect(window.localStorage.getItem("parletto:audio-speed")).toBe("2");
+
+    await act(async () => speed().click());
+    expect(speed().textContent).toBe("1×");
+    expect(audio().playbackRate).toBe(1);
+    expect(window.localStorage.getItem("parletto:audio-speed")).toBeNull();
+  });
+
+  it("starts at the stored speed and follows another player's change", async () => {
+    window.localStorage.setItem("parletto:audio-speed", "2");
+    await act(async () => {
+      root.render(
+        <>
+          <VoiceClipPlayer src="/uploads/organizations/1/files/a.webm" />
+          <VoiceClipPlayer src="/uploads/organizations/1/files/b.webm" />
+        </>
+      );
+    });
+    await settle();
+    const speeds = () =>
+      Array.from(
+        container.querySelectorAll<HTMLButtonElement>("[data-voice-clip-speed]")
+      );
+    const rates = () =>
+      Array.from(container.querySelectorAll("audio")).map(
+        (element) => element.playbackRate
+      );
+
+    expect(speeds().map((button) => button.textContent)).toEqual(["2×", "2×"]);
+    expect(rates()).toEqual([2, 2]);
+
+    await act(async () => speeds()[0].click());
+    expect(speeds().map((button) => button.textContent)).toEqual(["1×", "1×"]);
+    expect(rates()).toEqual([1, 1]);
+  });
+
+  it("ignores a stored speed it doesn't offer", async () => {
+    window.localStorage.setItem("parletto:audio-speed", "3");
+    await renderPlayer();
+
+    expect(
+      container.querySelector("[data-voice-clip-speed]")!.textContent
+    ).toBe("1×");
+    expect(audio().playbackRate).toBe(1);
   });
 
   it("falls back to the audio's own duration when the clip can't be decoded", async () => {

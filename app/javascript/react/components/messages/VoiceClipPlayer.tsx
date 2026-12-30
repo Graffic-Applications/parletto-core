@@ -5,6 +5,11 @@ import {
   decodeClip,
   formatClipTime,
 } from "../../lib/utils/voiceClip";
+import {
+  formatAudioSpeed,
+  nextAudioSpeed,
+} from "../../lib/utils/audioSpeed";
+import { useAudioSpeed } from "../../lib/hooks/useAudioSpeed";
 
 interface VoiceClipPlayerProps {
   /** The attachment's authorized URL. */
@@ -19,7 +24,9 @@ const FLAT_PEAKS = new Array<number>(WAVEFORM_BARS).fill(0);
  * An audio attachment in a message: play/pause, elapsed / total time, and a
  * waveform to scrub along, which is a range input for the keyboard (arrow
  * keys step 5 s, Home and End). The waveform and the true duration come from
- * decoding the clip once (decodeClip); until then the bars are flat.
+ * decoding the clip once (decodeClip); until then the bars are flat. The
+ * speed button cycles 1× → 1.5× → 2×, kept on this device for every player
+ * (useAudioSpeed), as Slack's voice clips.
  */
 export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
   src,
@@ -34,6 +41,16 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
     peaks: number[];
   } | null>(null);
   const [playbackUrl, setPlaybackUrl] = React.useState(src);
+  const [speed, setSpeed] = useAudioSpeed();
+
+  // defaultPlaybackRate too: loading the decoded bytes' URL resets the rate
+  // to it. Pitch stays (preservesPitch defaults to true).
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.defaultPlaybackRate = speed;
+    audio.playbackRate = speed;
+  }, [speed, playbackUrl]);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -165,6 +182,16 @@ export const VoiceClipPlayer: React.FC<VoiceClipPlayerProps> = ({
           ? `${formatClipTime(currentTime)} / ${total}`
           : total}
       </span>
+      <button
+        type="button"
+        onClick={() => setSpeed(nextAudioSpeed(speed))}
+        className="voice-clip-player__speed"
+        aria-label={`Playback speed, ${formatAudioSpeed(speed)}`}
+        title={`Playback speed, ${formatAudioSpeed(speed)}`}
+        data-voice-clip-speed
+      >
+        {formatAudioSpeed(speed)}
+      </button>
     </div>
   );
 };
