@@ -75,6 +75,12 @@ export const RemindersListDialog: React.FC<{
         // On a phone a long list scrolls inside the dialog, so Close stays
         // on screen
         className="max-w-lg max-md:max-h-[calc(100dvh-2rem)] max-md:overflow-y-auto"
+        // Focus the dialog, not the first Delete: it opens on the composer's
+        // Enter, and a repeated Enter mustn't delete a reminder
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          (event.currentTarget as HTMLElement | null)?.focus();
+        }}
       >
         <DialogHeader>
           <DialogTitle>Your reminders</DialogTitle>

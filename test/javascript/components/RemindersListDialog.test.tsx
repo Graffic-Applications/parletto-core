@@ -120,6 +120,8 @@ describe("RemindersListDialog", () => {
       `${when} · Bea's message in #designShip itDelete`
     );
     expect(document.body.textContent).toContain("Only you can see these.");
+    // The dialog, not Delete: a repeated Enter from the composer deletes nothing
+    expect(document.activeElement?.getAttribute("role")).toBe("dialog");
 
     const del = document.querySelector<HTMLButtonElement>(
       'button[aria-label="Delete reminder: call Bo"]'
