@@ -55,7 +55,10 @@ const ROW_ACTION_KEYS: Record<string, MessageRowAction> = {
   p: "pin",
   a: "save",
   m: "unread",
+  // Slack's current letters for these two; M and S were its older ones
+  u: "unread",
   s: "forward",
+  f: "forward",
   delete: "delete",
   backspace: "delete",
 };

@@ -147,6 +147,42 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     assert_no_selector "[role='dialog']"
   end
 
+  # Slack's current letters for forward and mark unread, and its code block
+  # key in the composer (PCORE-970)
+  test "F forwards, U marks unread, and Mod+Alt+Shift+C makes a code block" do
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    composer = find("trix-editor[input='message_content_#{@channel.id}']")
+    assert_selector "[data-message-id='#{@last.id}']", text: "Ship it today"
+    composer.click
+
+    composer.send_keys([ :shift, :tab ])
+    assert_focused_message @last
+    page.active_element.send_keys("f")
+    assert_selector "[role='dialog']", text: "Forward message"
+    # The dialog is open: U doesn't reach the message under it
+    page.active_element.send_keys("u")
+    assert_no_selector "#messages [role='separator'][aria-label='New messages']"
+    page.active_element.send_keys(:escape)
+    assert_no_selector "[role='dialog']"
+    assert_focused_message @last
+
+    page.active_element.send_keys(:home)
+    assert_focused_message @root
+    page.active_element.send_keys("u")
+    assert_selector "#messages [role='separator'][aria-label='New messages'] + [data-message-id='#{@root.id}']"
+
+    # In the composer f and u are letters, and the chord starts a code block
+    composer.click
+    composer.send_keys("fu")
+    assert_selector "trix-editor[input='message_content_#{@channel.id}']", text: "fu"
+    assert_no_selector "[role='dialog']"
+    composer.send_keys([ mod_key, :alt, :shift, "c" ])
+    assert_selector "trix-editor[input='message_content_#{@channel.id}'] pre", text: "fu"
+    composer.send_keys([ mod_key, :alt, :shift, "c" ])
+    assert_no_selector "trix-editor[input='message_content_#{@channel.id}'] pre"
+  end
+
   private
 
   def post(text, user: @other)
