@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Alt+click (Option+click on a Mac) on a message in a channel or DM marks the channel unread from that message, as in Slack and as "Mark unread" in the message's menu: the "New messages" line and the sidebar badge start there. A click on a link, button, reaction, image or the thread replies keeps its own behaviour, an Alt+click on a link doesn't download it, and nothing happens while text is selected or in the thread panel. The keyboard shortcuts dialog lists it. No migration, no API change (PCORE-936).
+
 ## [0.1.46] - 2026-12-31
 
 Slack's formatting keys work in the composer (⌘/Ctrl+Shift+X, C, 8, 7, 9 and U), Slack's navigation keys open Unreads, Threads, Mentions, Saved, Drafts and a new DM and go back and forward, an "N Pinned" pill starts a channel's bookmarks bar and opens its pinned messages, "(edited)" tells when a message was last edited, and a message of only emoji shows them large, all as in Slack. Upgrading from v0.1.45 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: edited messages in people's reads gain an `edited_at` field (bot reads leave it out). The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0145--v0146).
@@ -19,7 +23,6 @@ Slack's formatting keys work in the composer (⌘/Ctrl+Shift+X, C, 8, 7, 9 and U
 - Navigation keys, as in Slack: ⌘/Ctrl+Shift+A opens Unreads, ⌘/Ctrl+Shift+T Threads, ⌘/Ctrl+Shift+M Your Mentions, ⌘/Ctrl+Shift+S Saved, ⌘/Ctrl+Shift+D Drafts and ⌘/Ctrl+Shift+K the New message people picker, which opens an existing direct message or starts one. ⌘+[ and ⌘+] on macOS, Alt+← and Alt+→ elsewhere, go back and forward through the pages visited, and do nothing at either end rather than leave the app. They work from the composer, not in other text fields or while a dialog or the channel search is open. The keyboard shortcuts dialog lists them. No migration, no API change (PCORE-929).
 - "(edited)" after a message's time tells when it was last edited, as in Slack: hovering or focusing it shows "Edited" and the date and time, in the time link's format, and on a phone a tap shows it. In channels, DMs and threads, and it follows live edits. People's message reads get an additive `edited_at` on edited messages; bots' reads don't. No migration (PCORE-932).
 - A message of only emoji shows them large, about 32px, as Slack's jumbomoji: up to 23 emoji, Unicode or the organization's custom ones, with spaces and line breaks between them allowed, in channels, DMs and threads. Any other text, a mention, link or attachment, or a 24th emoji keeps the text size, and an edit into or out of emoji-only resizes it live. No migration, no API change (PCORE-935).
-- Alt+click (Option+click on a Mac) on a message in a channel or DM marks the channel unread from that message, as in Slack and as "Mark unread" in the message's menu: the "New messages" line and the sidebar badge start there. A click on a link, button, reaction, image or the thread replies keeps its own behaviour, an Alt+click on a link doesn't download it, and nothing happens while text is selected or in the thread panel. The keyboard shortcuts dialog lists it. No migration, no API change (PCORE-936).
 
 ## [0.1.45] - 2026-12-31
 
