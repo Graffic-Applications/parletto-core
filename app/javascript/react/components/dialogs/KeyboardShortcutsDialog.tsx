@@ -38,6 +38,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Alt", "↑"], ["Alt", "↓"]],
         description: "Open the channel above or below in the sidebar",
       },
+      {
+        combos: [["Alt", "Shift", "↑"], ["Alt", "Shift", "↓"]],
+        description: "Open the previous or next unread channel or direct message",
+      },
       { combos: [["Mod", "Shift", "A"]], description: "Open Unreads" },
       { combos: [["Mod", "Shift", "T"]], description: "Open Threads" },
       { combos: [["Mod", "Shift", "M"]], description: "Open Your Mentions" },
@@ -47,6 +51,8 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Mod", "Shift", "K"]],
         description: "Open or start a direct message",
       },
+      { combos: [["Mod", "Shift", "L"]], description: "Browse channels" },
+      { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
       {
         combos: [["Alt", "←"]],
         macCombos: [["Mod", "["]],
@@ -81,6 +87,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       {
         combos: [["↑"]],
         description: "Edit your last message, when the composer is empty",
+      },
+      {
+        combos: [["Mod", "Shift", "\\"]],
+        description: "React to the latest message, or the latest reply in a thread",
       },
       { combos: [["@"]], description: "Mention someone or a group" },
       {

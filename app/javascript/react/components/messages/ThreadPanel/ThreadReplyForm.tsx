@@ -12,6 +12,7 @@ import { useMessageSubmission } from "../../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../../lib/hooks/useEditLastOnArrowUp";
+import { useReactToLatestShortcut } from "../../../lib/hooks/useReactToLatestShortcut";
 import {
   composerKey,
   useComposerEdit,
@@ -43,6 +44,8 @@ interface ThreadReplyFormProps {
   setReplies: React.Dispatch<React.SetStateAction<Message[]>>;
   /** ArrowUp in the empty composer: edit your last reply, true if one opened */
   onEditLast?: () => boolean;
+  /** Cmd/Ctrl+Shift+\: react to the newest reply, true if the picker opened */
+  onReactLatest?: (editor: HTMLElement) => boolean;
   /** "Also send to #channel": the checkbox's label, none without it */
   alsoSendLabel?: string;
   /**
@@ -64,6 +67,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   onReplyAdded,
   setReplies,
   onEditLast,
+  onReactLatest,
   alsoSendLabel,
   queueSends = true,
 }) => {
@@ -94,6 +98,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
     channelId
   );
   useEditLastOnArrowUp(formRef, onEditLast);
+  useReactToLatestShortcut(formRef, onReactLatest);
   const typingUsers = useTypingIndicator({
     channelId,
     threadRootId: rootMessageId,

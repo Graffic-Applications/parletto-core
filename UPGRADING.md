@@ -1317,3 +1317,28 @@ On a rollback, nothing needs doing: the composer's formatting keys, the navigati
 One API change for bot and script authors, and it is additive: edited messages in people's message reads (a channel's messages and a thread) gain `edited_at`, the time of the last edit, next to the existing `edited` flag. Unedited messages leave it out, and bot reads leave it out entirely, so bots see no change.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.46 → v0.1.47
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.46 needs no restore: run v0.1.46 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.46. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.47 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.47
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: the slash commands, Alt+click to mark unread and the new keyboard shortcuts are all browser-side. What they change (a rename, a removed member, a read point moved back, a reaction) is stored exactly as the menus and dialogs v0.1.46 already has store it, so v0.1.46 simply shows it. Browser caches from the new version are harmless to an older server too.
+
+No API change: /remove (or /kick) and /rename call the same endpoints as Remove from channel and the Rename dialog, with the same permissions, and Alt+click calls the same one as "Mark unread". Bots see no change.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

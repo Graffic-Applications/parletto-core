@@ -10,9 +10,19 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
+
+## [0.1.47] - 2026-12-31
+
+More of Slack's ways in: the composer takes /collapse and /expand, /who, /remove @person (or /kick) and /rename; Alt+click on a message marks the channel unread from it; Alt+Shift+↑/↓ open the previous or next unread channel or DM; ⌘/Ctrl+Shift+\ reacts to the latest message; and ⌘/Ctrl+Shift+Y opens Set a status while ⌘/Ctrl+Shift+L opens the channel browser. Upgrading from v0.1.46 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: /remove and /rename use the same calls and permissions as Remove from channel and the Rename dialog. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0146--v0147).
+
+### Added
+
 - Slack's /collapse and /expand, /who, /remove @person (or /kick) and /rename in the composer. /collapse hides every image, video and link preview in the open conversation and /expand shows them again, for this session; a message toggled afterwards keeps its own state. /who lists the conversation's members in a notice only you see. /remove asks "Remove Bo from #channel?" as Remove from channel does. /rename new-name renames the channel with the Rename dialog's checks, and /rename alone opens that dialog. Neither works in a DM, and both follow the same permissions as the channel details. The composer's command list and the keyboard shortcuts dialog list them. No migration, no API change (PCORE-933).
 - Alt+click (Option+click on a Mac) on a message in a channel or DM marks the channel unread from that message, as in Slack and as "Mark unread" in the message's menu: the "New messages" line and the sidebar badge start there. A click on a link, button, reaction, image or the thread replies keeps its own behaviour, an Alt+click on a link doesn't download it, and nothing happens while text is selected or in the thread panel. The keyboard shortcuts dialog lists it. No migration, no API change (PCORE-936).
-- Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
+- Alt+Shift+↓ and Alt+Shift+↑ (⌥⇧ on macOS) open the next and previous channel or direct message with unread messages in sidebar order, as in Slack, wrapping around the ends. Rows in collapsed sections count, muted ones only with a mention, and with nothing unread nothing happens. They work from the composer, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-938).
+- ⌘/Ctrl+Shift+\ in the composer reacts to the latest message, as in Slack: it opens the message's reaction picker with its search focused, and in a thread's composer the latest reply's; picking an emoji or Esc puts you back in the composer. It is listed under Composer in Keyboard shortcuts (PCORE-939).
+- Slack's Ctrl+Shift+Y (⌘+Shift+Y on a Mac) opens "Set a status" in Settings → About Me with the caret in the status text, and Ctrl+Shift+L (⌘+Shift+L) opens the channel browser, where Escape goes back. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-940).
 
 ## [0.1.46] - 2026-12-31
 
@@ -1233,7 +1243,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...HEAD
+[0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44

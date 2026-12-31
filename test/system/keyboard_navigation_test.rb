@@ -53,6 +53,30 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @alpha)
   end
 
+  # PCORE-938: Slack's Alt+Shift+Down steps through the unread rows only
+  test "Alt+Shift+Down opens the unread channels in sidebar order" do
+    other = create_user("keyboard-nav-sender@example.com", "Sam Sender")
+    OrganizationMembership.create!(user: other, organization: @organization, role: "member")
+    gamma, delta = %w[aac-gamma aad-delta].map do |name|
+      channel = create_channel(name)
+      ChannelMembership.find_or_create_by!(user: @user, channel: channel).update!(last_read_at: 1.hour.ago, unread_count: 0)
+      ChannelMembership.find_or_create_by!(user: other, channel: channel)
+      Message.create!(user: other, channel: channel, content: "<div>Unread in #{name}</div>")
+      channel
+    end
+    open_channel(@alpha)
+    unreads = organization_organization_unreads_path(@organization)
+    assert_selector "nav a[href='#{unreads}']", text: /Unreads\s*2/
+
+    # aab-beta, the row below, has nothing unread
+    active_element.send_keys([ :alt, :shift, :down ])
+    assert_current_path organization_organization_channel_path(@organization, gamma)
+    assert_composer_focused(gamma)
+
+    active_element.send_keys([ :alt, :shift, :down ])
+    assert_current_path organization_organization_channel_path(@organization, delta)
+  end
+
   # PCORE-929: Slack's keys, Cmd on a Mac host and Ctrl elsewhere
   test "Mod+Shift+A opens Unreads, Mod+Shift+T Threads, and back returns to Unreads" do
     open_channel(@alpha)
@@ -68,6 +92,26 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
 
     active_element.send_keys(mac ? [ :meta, "[" ] : [ :alt, :left ])
     assert_current_path organization_organization_unreads_path(@organization)
+  end
+
+  # PCORE-940
+  test "Mod+Shift+L opens the channel browser and Mod+Shift+Y Set a status with its text focused" do
+    open_channel(@alpha)
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+    mod = mac ? :meta : :control
+
+    active_element.send_keys([ mod, :shift, "l" ])
+    assert_current_path organization_organization_new_channel_path(@organization)
+    input = find("input[role=combobox]")
+    assert_equal input, page.active_element
+    input.send_keys(:escape)
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+    assert_composer_focused(@alpha)
+
+    active_element.send_keys([ mod, :shift, "y" ])
+    assert_current_path "/user/settings/about"
+    assert_selector "h2", text: "Set a status"
+    assert_equal find("#status_text"), page.active_element
   end
 
   test "Escape closes the thread and puts focus back on Reply in thread" do
