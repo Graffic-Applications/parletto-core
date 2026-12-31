@@ -10,6 +10,7 @@ import { DeleteAccountSection } from "./DeleteAccountSection";
 import { TwoFactorSection } from "./TwoFactorSection";
 import { SignedInSessionsSection } from "./SignedInSessionsSection";
 import { DownloadMyDataSection } from "./DownloadMyDataSection";
+import { PhotoCropDialog } from "./PhotoCropDialog";
 import { browserTimeZone, timeZoneOptions } from "../../lib/utils/localTime";
 import { revealFocusedField } from "../../lib/utils/revealFocusedField";
 
@@ -37,6 +38,8 @@ export const UserSettingsForm: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
+  // Picked and checked, waiting in the crop dialog
+  const [pendingPhoto, setPendingPhoto] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // Seed the editable fields only once per user. refreshUser() (e.g. after a
@@ -71,6 +74,15 @@ export const UserSettingsForm: React.FC = () => {
       setErrors({ photo: "File size must be less than 5MB." });
       return;
     }
+
+    // Picking the same file again must open the dialog again
+    e.target.value = "";
+    setPendingPhoto(file);
+  };
+
+  // Called with the square from the crop dialog
+  const uploadCroppedPhoto = async (file: File) => {
+    setPendingPhoto(null);
 
     // Show preview
     const reader = new FileReader();
@@ -492,6 +504,12 @@ export const UserSettingsForm: React.FC = () => {
             </button>
           </div>
         </form>
+
+        <PhotoCropDialog
+          file={pendingPhoto}
+          onSave={uploadCroppedPhoto}
+          onCancel={() => setPendingPhoto(null)}
+        />
 
         <CustomStatusSection />
 
