@@ -63,6 +63,12 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     assert_equal reply_composer, page.active_element
     # Esc went back to the reply composer and left the thread open
     assert_selector "trix-editor[aria-label='Reply in thread']"
+
+    # Mod+. (PCORE-944) still closes the thread from a focused reply
+    reply_composer.send_keys([ :shift, :tab ])
+    assert_focused_message @last_reply
+    page.active_element.send_keys([ mod_key, "." ])
+    assert_no_selector "trix-editor[aria-label='Reply in thread']"
   end
 
   private
@@ -77,6 +83,10 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     ThreadReplyService.create(message: message, user: @other, channel: @channel, root_message: @root,
       organization: @organization)
     message
+  end
+
+  def mod_key
+    page.evaluate_script("/Mac|^iP/.test(navigator.platform)") ? :command : :control
   end
 
   def assert_focused_message(message)

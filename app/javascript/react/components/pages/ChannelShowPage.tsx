@@ -42,6 +42,7 @@ import {
   useSetNotificationLevel,
 } from "../../lib/hooks/useChannelMembershipMutations";
 import { useMediaQuery } from "../../lib/hooks/useMediaQuery";
+import { usePaneShortcuts } from "../../lib/hooks/useNavigationShortcuts";
 import { DeleteChannelChoiceDialog } from "../dialogs/DeleteChannelChoiceDialog";
 import { DeleteChannelConfirmDialog } from "../dialogs/DeleteChannelConfirmDialog";
 import { ArchiveChannelDialog } from "../dialogs/ArchiveChannelDialog";
@@ -58,6 +59,7 @@ import { RemoveChannelMemberDialog } from "../dialogs/RemoveChannelMemberDialog"
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
 import { ChannelBookmarkDialog } from "../dialogs/ChannelBookmarkDialog";
 import {
+  CHANNEL_DETAILS_SELECTOR,
   ChannelDetailsDialog,
   ChannelDetailsTab,
 } from "../dialogs/ChannelDetailsDialog";
@@ -648,6 +650,18 @@ const ChannelShowPageContent: React.FC = () => {
   useEffect(
     () => () => releaseUnreadHold(channelId),
     [channelId, releaseUnreadHold]
+  );
+
+  // Mod+Shift+I opens or closes the details, as the header's name; Mod+.
+  // closes them, or else the thread does (ThreadPanel)
+  usePaneShortcuts(
+    {
+      toggleDetails: channel
+        ? () => setDetailsTab((tab) => (tab === null ? "about" : null))
+        : undefined,
+      closePane: detailsTab !== null ? () => setDetailsTab(null) : undefined,
+    },
+    CHANNEL_DETAILS_SELECTOR
   );
 
   // Header actions for members only, left out of a preview

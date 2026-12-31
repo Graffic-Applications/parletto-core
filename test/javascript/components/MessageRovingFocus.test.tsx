@@ -244,6 +244,14 @@ describe("roving focus on a thread's messages", () => {
     expect(press(button!, { key: "ArrowUp" }).defaultPrevented).toBe(false);
     expect(pressOnFocused({ key: "Tab", shiftKey: true }).defaultPrevented).toBe(false);
     expect(pressOnFocused({ key: "ArrowUp", altKey: true }).defaultPrevented).toBe(false);
+    // Mod+. and Mod+Shift+I (the pane keys) and Mod+Esc pass through
+    expect(pressOnFocused({ key: ".", metaKey: true }).defaultPrevented).toBe(false);
+    expect(pressOnFocused({ key: ".", ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(
+      pressOnFocused({ key: "I", metaKey: true, shiftKey: true }).defaultPrevented
+    ).toBe(false);
+    expect(pressOnFocused({ key: "Escape", ctrlKey: true }).defaultPrevented).toBe(false);
+    expect(focusedId()).toBe("3");
   });
 
   it("the row is described by its text, after its author and time", () => {
