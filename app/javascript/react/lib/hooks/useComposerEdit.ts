@@ -3,6 +3,10 @@ import { toast } from "sonner";
 import type { Message } from "../../types";
 import type { TrixEditorElement } from "../types/trix";
 import { messagesService } from "../services/messages";
+import {
+  dismissUnresolvedMentions,
+  showUnresolvedMentions,
+} from "../unresolvedMentions";
 import { setSendButtonEditing } from "../utils/trixToolbarIcons";
 import type { SubmitOverrides } from "./useMessageSubmission";
 
@@ -144,6 +148,7 @@ export function useComposerEdit({
     }
     await submitForm({
       onSubmit: async (content) => {
+        dismissUnresolvedMentions();
         const response = await messagesService.update(
           channelId,
           current.message.id,
@@ -153,6 +158,10 @@ export function useComposerEdit({
           return { success: false };
         }
         current.onSaved(response.message);
+        showUnresolvedMentions(
+          response.message.id,
+          response.unresolved_mentions
+        );
         return { success: true };
       },
       onSuccess: () => setEdit(null),

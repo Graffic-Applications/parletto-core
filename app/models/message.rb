@@ -546,6 +546,15 @@ class Message < ApplicationRecord
   # last_message_at per message; ImportSupport#mark_read settles both once
   attr_accessor :imported
 
+  # The people its mention chips name who are not in the channel and were
+  # not added (MentionParserService), for the sender's notice. Set for the
+  # request that saved it only; nothing stores it.
+  attr_writer :unresolved_mentions
+
+  def unresolved_mentions
+    @unresolved_mentions || []
+  end
+
   # A system line doesn't move the channel up the sidebar
   after_create_commit :update_channel_last_message_at, unless: -> { imported || system? }
   # A message or reply in a DM someone closed brings it back to their

@@ -13,6 +13,10 @@ import {
   waitForEditorSync,
 } from "@/lib/utils/messageSubmission";
 import { messagesService } from "@/lib/services/messages";
+import {
+  dismissUnresolvedMentions,
+  showUnresolvedMentions,
+} from "@/lib/unresolvedMentions";
 import { handleApiError } from "../../lib/utils/errorHandling";
 import { reportChannelNotFound } from "../../lib/utils/channelAccess";
 import { toast } from "sonner";
@@ -72,6 +76,7 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
     // Closing the dialog while saving mustn't delete the uploads being saved.
     // Once saved, the dialog closes with its content sent, so the mark stays.
     markSending(trixEditor);
+    dismissUnresolvedMentions();
     try {
       const response = await messagesService.update(channelId, message!.id, {
         content: trimmedContent,
@@ -79,6 +84,10 @@ export const MessageEditDialog: React.FC<MessageEditDialogProps> = ({
 
       if (response.success && response.message) {
         onSave?.(response.message);
+        showUnresolvedMentions(
+          response.message.id,
+          response.unresolved_mentions
+        );
         onClose();
       } else {
         unmarkSending(trixEditor);

@@ -114,6 +114,7 @@ module Api
           render json: {
             success: true,
             message: message_json(message),
+            unresolved_mentions: unresolved_mentions_json(message),
             redirect_url: params[:redirect_url]
           }
         else
@@ -141,7 +142,8 @@ module Api
         )
 
         if result.success
-          render json: { success: true, message: message_json(result.message) }
+          render json: { success: true, message: message_json(result.message),
+            unresolved_mentions: unresolved_mentions_json(result.message) }
         else
           errors = result.errors.presence || [ result.error ].compact
           errors = [ "Message could not be updated." ] if errors.empty?
@@ -441,6 +443,7 @@ module Api
           render json: {
             success: true,
             message: message_json(message),
+            unresolved_mentions: unresolved_mentions_json(message),
             root_message_id: root_message.id,
             thread_participation: {
               muted: is_muted
@@ -698,6 +701,12 @@ module Api
 
       def message_json(message)
         MessagePresenter.present(message, organization: current_organization, **thread_mute_options([ message ]))
+      end
+
+      # Who the message mentions but won't notify: not in the channel, and
+      # not added by the mention (PCORE-917). For this response only.
+      def unresolved_mentions_json(message)
+        message.unresolved_mentions.map { |user| { id: user.id, username: user.name, display_name: user.name } }
       end
 
       # Where the thread panel's "New" divider goes: the oldest reply from
