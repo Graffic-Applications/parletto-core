@@ -1124,6 +1124,9 @@ const ChannelShowPageContent: React.FC = () => {
                 onEditLast={() =>
                   messageListRef.current?.editLastOwnMessage() ?? false
                 }
+                onReactLatest={(editor) =>
+                  messageListRef.current?.reactToLatestMessage(editor) ?? false
+                }
               />
             )}
           </div>

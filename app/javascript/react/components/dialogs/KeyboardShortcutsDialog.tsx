@@ -78,6 +78,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["↑"]],
         description: "Edit your last message, when the composer is empty",
       },
+      {
+        combos: [["Mod", "Shift", "\\"]],
+        description: "React to the latest message, or the latest reply in a thread",
+      },
       { combos: [["@"]], description: "Mention someone or a group" },
       {
         combos: [["/"]],

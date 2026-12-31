@@ -72,6 +72,7 @@ import {
   UNREAD_LOAD_CAP,
 } from "../../lib/utils/unreadDivider";
 import { findLastEditableMessage } from "../../lib/utils/editLastMessage";
+import { openReactionPickerOnLatest } from "../../lib/utils/reactToLatestMessage";
 import { groupMessages } from "../../lib/utils/messageGrouping";
 import {
   onPendingMessageSent,
@@ -125,6 +126,9 @@ export interface MessageListHandle {
   // Edits your newest loaded message you can edit (the edit dialog, or the
   // composer on a phone); false when there is none
   editLastOwnMessage: () => boolean;
+  // Opens the reaction picker on the newest message, focus going back to
+  // `returnFocusTo` when it closes; false when there is none
+  reactToLatestMessage: (returnFocusTo: HTMLElement) => boolean;
 }
 
 interface LinkTarget {
@@ -477,10 +481,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       return true;
     };
 
-    // Expose openThread and editLastOwnMessage via ref
+    // Expose openThread, editLastOwnMessage and reactToLatestMessage via ref
     useImperativeHandle(ref, () => ({
       openThread: handleViewThread,
       editLastOwnMessage,
+      reactToLatestMessage: (returnFocusTo: HTMLElement) =>
+        openReactionPickerOnLatest(
+          containerRef.current,
+          messages,
+          returnFocusTo
+        ),
     }));
 
     // Handle opening thread panel. linkedReplyId (a message link to a reply)
