@@ -378,7 +378,10 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {emoji.alias_for && !customEmojiName(emoji.alias_for) ? (
-                      <span aria-hidden="true" className="text-2xl leading-none">
+                      <span
+                        aria-hidden="true"
+                        className="inline-block w-[1.375em] text-center text-2xl leading-none"
+                      >
                         {emoji.alias_for}
                       </span>
                     ) : (
