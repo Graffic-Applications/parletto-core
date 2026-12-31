@@ -234,6 +234,7 @@ describe("KeyboardShortcutsProvider", () => {
       "Set a status": "⌘+Shift+Y",
       "Search messages": "⌘+G",
       "Search the open channel or direct message": "⌘+F",
+      "New message": "⌘+Nor⌘+⌥+N",
       "Go back": "⌘+[",
       "Go forward": "⌘+]",
     });
@@ -249,6 +250,7 @@ describe("KeyboardShortcutsProvider", () => {
       "Set a status": "Ctrl+Shift+Y",
       "Search messages": "Ctrl+G",
       "Search the open channel or direct message": "Ctrl+F",
+      "New message": "Ctrl+NorCtrl+Alt+N",
       "Go back": "Alt+←",
       "Go forward": "Alt+→",
     });

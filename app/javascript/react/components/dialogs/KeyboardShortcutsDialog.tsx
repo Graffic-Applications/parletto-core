@@ -48,6 +48,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "S"]], description: "Open Saved" },
       { combos: [["Mod", "Shift", "D"]], description: "Open Drafts" },
       {
+        combos: [["Mod", "N"], ["Mod", "Alt", "N"]],
+        description: "New message",
+      },
+      {
         combos: [["Mod", "Shift", "K"]],
         description: "Open or start a direct message",
       },

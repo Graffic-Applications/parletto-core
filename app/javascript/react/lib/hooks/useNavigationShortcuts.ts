@@ -22,6 +22,14 @@ export type NavigationPage =
 /** Mod+Shift+Y opens "Set a status" with its text focused */
 export type StatusShortcutPage = "status";
 
+/** Mod+N opens New message, a blank one with "To:" focused */
+export type NewMessageShortcutPage = "newMessage";
+
+/** Router state asking New message to start blank with "To:" focused */
+export interface NewMessageState {
+  newMessage?: boolean;
+}
+
 /** Router state asking "Set a status" to focus its text */
 export interface FocusStatusState {
   focusStatus?: boolean;
@@ -30,7 +38,10 @@ export interface FocusStatusState {
 export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
-  | { kind: "page"; page: NavigationPage | StatusShortcutPage }
+  | {
+      kind: "page";
+      page: NavigationPage | StatusShortcutPage | NewMessageShortcutPage;
+    }
   | { kind: "history"; delta: -1 | 1 }
   // Mod+G the message search, Mod+F the same in the open conversation
   | { kind: "search"; scoped: boolean };
@@ -81,6 +92,18 @@ export const navigationShortcut = (
     return page ? { kind: "page", page } : null;
   }
 
+  // Mod+N, as Slack's. Browsers keep it for a new window in a tab, so
+  // Mod+Alt+N too; off macOS the key must type "n", as Ctrl+Alt is AltGr
+  // there and AltGr+N types a letter on some layouts (ń in Polish).
+  if (
+    mod &&
+    !event.shiftKey &&
+    letterOf(event) === "n" &&
+    (!event.altKey || isMac || event.key.toLowerCase() === "n")
+  ) {
+    return { kind: "page", page: "newMessage" };
+  }
+
   if (mod && !event.shiftKey && !event.altKey) {
     const letter = letterOf(event);
     if (letter === "g") return { kind: "search", scoped: false };
@@ -120,20 +143,31 @@ const isOtherTextField = (target: EventTarget | null): boolean =>
 const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog[open]';
 
 // A dialog matching allowedDialog doesn't count as one open
-const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
-  isOtherTextField(event.target) ||
+const isDialogOpen = (allowedDialog?: string): boolean =>
   !!document.getElementById(QUICK_SWITCHER_INPUT_ID) ||
   Array.from(document.querySelectorAll(DIALOG_SELECTOR)).some(
     (dialog) => !(allowedDialog && dialog.closest(allowedDialog))
   );
 
+const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
+  isOtherTextField(event.target) || isDialogOpen(allowedDialog);
+
+// Mod+N works from any field, as in Slack: no field has a use for it
+const ignoresShortcut = (
+  event: KeyboardEvent,
+  shortcut: NavigationShortcut
+): boolean =>
+  shortcut.kind === "page" && shortcut.page === "newMessage"
+    ? isDialogOpen()
+    : shouldIgnore(event);
+
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
  * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
- * and back and forward through the pages visited. Mod+G opens the message
- * search, and Mod+F the same scoped to the open channel or DM; with none
- * open Mod+F stays the browser's find. Captured, so they work from the
- * composer before Trix.
+ * Mod+N (or Mod+Alt+N) New message, and back and forward through the
+ * pages visited. Mod+G opens the message search, and Mod+F the same
+ * scoped to the open channel or DM; with none open Mod+F stays the
+ * browser's find. Captured, so they work from the composer before Trix.
  */
 export const useNavigationShortcuts = (
   paths: NavigationPaths,
@@ -169,7 +203,7 @@ export const useNavigationShortcuts = (
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const shortcut = navigationShortcut(event, isMac);
-      if (!shortcut || shouldIgnore(event)) return;
+      if (!shortcut || ignoresShortcut(event, shortcut)) return;
       if (shortcut.kind === "search") {
         const scope = shortcut.scoped ? searchScopeRef.current() : "";
         if (scope === null) return;
@@ -190,6 +224,9 @@ export const useNavigationShortcuts = (
       if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
+      } else if (page === "newMessage") {
+        const state: NewMessageState = { newMessage: true };
+        navigate(pagePaths.directMessage, { state });
       } else if (page === "browseChannels") {
         // The quick switcher's page, so Escape goes back here as from Mod+K
         const state: QuickSwitcherState = { quickSwitcherFrom: here };
