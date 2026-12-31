@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.47] - 2026-12-31
+
+More of Slack's ways in: the composer takes /collapse and /expand, /who, /remove @person (or /kick) and /rename; Alt+click on a message marks the channel unread from it; Alt+Shift+↑/↓ open the previous or next unread channel or DM; ⌘/Ctrl+Shift+\ reacts to the latest message; and ⌘/Ctrl+Shift+Y opens Set a status while ⌘/Ctrl+Shift+L opens the channel browser. Upgrading from v0.1.46 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: /remove and /rename use the same calls and permissions as Remove from channel and the Rename dialog. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0146--v0147).
+
 ### Added
 
 - Slack's /collapse and /expand, /who, /remove @person (or /kick) and /rename in the composer. /collapse hides every image, video and link preview in the open conversation and /expand shows them again, for this session; a message toggled afterwards keeps its own state. /who lists the conversation's members in a notice only you see. /remove asks "Remove Bo from #channel?" as Remove from channel does. /rename new-name renames the channel with the Rename dialog's checks, and /rename alone opens that dialog. Neither works in a DM, and both follow the same permissions as the channel details. The composer's command list and the keyboard shortcuts dialog list them. No migration, no API change (PCORE-933).
@@ -1235,7 +1239,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...HEAD
+[0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
