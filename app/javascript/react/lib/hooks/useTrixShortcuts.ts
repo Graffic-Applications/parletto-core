@@ -62,6 +62,17 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
       | null;
     if (!editorElement) return;
 
+    // Whether the caret is still in Cmd/Ctrl+Shift+C's code typing: where it
+    // was turned on, or right after the code typed since
+    const codeTypingAt = (trixEditor: TrixEditor): boolean => {
+      const from = codeTypingFromRef.current;
+      if (from === null) return false;
+      const [start, end] = trixEditor.getSelectedRange();
+      return (
+        start === end && (start === from || inlineCodeBefore(trixEditor, start))
+      );
+    };
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (disabled) return;
 
@@ -70,6 +81,16 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
         const attribute = FORMAT_SHORTCUTS[event.code];
         if (trixEditor && attribute) {
           event.preventDefault();
+          // Trix may already have taken inline code off the caret between
+          // keys, so the mode, not the attribute, says whether this ends it
+          if (attribute === "inlineCode" && codeTypingFromRef.current !== null) {
+            const typingCode = codeTypingAt(trixEditor);
+            codeTypingFromRef.current = null;
+            if (typingCode) {
+              trixEditor.deactivateAttribute?.(attribute);
+              return;
+            }
+          }
           if (trixEditor.attributeIsActive?.(attribute)) {
             if (attribute === "inlineCode") codeTypingFromRef.current = null;
             trixEditor.deactivateAttribute?.(attribute);
@@ -160,9 +181,14 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
     // nothing: it is Trix's own Return, which already leaves the block on an
     // empty line, like Shift+Enter here.)
     const onBeforeInput = (event: Event) => {
-      if (disabled || !event.cancelable) return;
-      if ((event as InputEvent).inputType !== "deleteContentBackward") return;
+      if (disabled) return;
       const trixEditor = editorElement.editor;
+      if ((event as InputEvent).inputType === "insertText") {
+        codeTypedCharacter(event as InputEvent);
+        return;
+      }
+      if (!event.cancelable) return;
+      if ((event as InputEvent).inputType !== "deleteContentBackward") return;
       if (trixEditor && shouldLeaveBlock(trixEditor, "backspace")) {
         event.preventDefault();
         leaveBlock(trixEditor);
@@ -170,21 +196,30 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
     };
 
     // Inline code isn't inheritable (a `code` span ends at its closing
-    // backtick), so Trix takes it off the caret after each typed character.
-    // While Cmd/Ctrl+Shift+C has it on, put it back as long as the caret is
-    // where it was turned on or right after the code typed since; anywhere
-    // else, it's off. On selection-change: the attributes change that comes
-    // first after a character still has the caret before it.
-    const onSelectionChange = () => {
-      const from = codeTypingFromRef.current;
+    // backtick), so Trix takes it off the caret after each typed character,
+    // sometimes again after the selection-change below (PCORE-966). While
+    // Cmd/Ctrl+Shift+C has it on, each typed character gets it on
+    // beforeinput, just before Trix inserts it, as long as the caret is where
+    // it was turned on or right after the code typed since; anywhere else,
+    // it's off. Not while composing (IME, Gboard): those go by the
+    // selection-change fallback.
+    const codeTypedCharacter = (event: InputEvent) => {
       const trixEditor = editorElement.editor;
-      if (from === null || !trixEditor) return;
+      if (codeTypingFromRef.current === null || !trixEditor) return;
+      if (event.isComposing) return;
+      if (!codeTypingAt(trixEditor)) {
+        codeTypingFromRef.current = null;
+      } else if (!trixEditor.attributeIsActive?.("inlineCode")) {
+        trixEditor.activateAttribute?.("inlineCode");
+      }
+    };
+
+    // Puts it back on the caret between keys too, so the toolbar shows it
+    const onSelectionChange = () => {
+      const trixEditor = editorElement.editor;
+      if (codeTypingFromRef.current === null || !trixEditor) return;
       if (trixEditor.attributeIsActive?.("inlineCode")) return;
-      const [start, end] = trixEditor.getSelectedRange();
-      if (
-        start === end &&
-        (start === from || inlineCodeBefore(trixEditor, start))
-      ) {
+      if (codeTypingAt(trixEditor)) {
         trixEditor.activateAttribute?.("inlineCode");
       } else {
         codeTypingFromRef.current = null;
