@@ -813,14 +813,17 @@ const ChannelShowPageContent: React.FC = () => {
           {hasDocs && !isDesktop && (
             <ChannelViewTabs view={view} onChange={showView} />
           )}
-          {/* A phone's bookmarks are in the channel details instead */}
-          {isDesktop && (
+          {/* A phone's bookmarks are in the channel details instead: its
+              bar has only "N Pinned" */}
+          {isDesktop ? (
             <ChannelBookmarksBar
               channelId={channelId}
               readOnly={channel.archived || previewing}
               onAdd={() => setBookmarkDialog({ bookmark: null })}
               onEdit={(bookmark) => setBookmarkDialog({ bookmark })}
             />
+          ) : (
+            <ChannelBookmarksBar channelId={channelId} pinsOnly />
           )}
           <ChannelBookmarkDialog
             isOpen={!!bookmarkDialog}
