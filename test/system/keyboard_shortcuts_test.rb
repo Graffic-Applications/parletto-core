@@ -25,6 +25,19 @@ class KeyboardShortcutsTest < ApplicationSystemTestCase
     within("[role=dialog]", text: "Keyboard shortcuts") do
       assert_selector "h2", text: "Keyboard shortcuts"
       assert_text "Jump to a channel or direct message"
+      # Formatting keys, as in Slack (PCORE-927); ⌘ on a Mac host, else Ctrl
+      assert_selector "section[aria-label='Composer'] dt", text: "Strikethrough"
+      keys = evaluate_script(<<~JS).to_h
+        [...document.querySelectorAll("section[aria-label='Composer'] dl > div")]
+          .map((row) => [row.querySelector("dt").textContent, row.querySelector("dd").textContent])
+      JS
+      mod = keys["Bold"].start_with?("⌘") ? "⌘" : "Ctrl"
+      assert_equal "#{mod}+B", keys["Bold"]
+      assert_equal "#{mod}+I", keys["Italic"]
+      { "Strikethrough" => "X", "Code" => "C", "Add a link" => "U",
+        "Bulleted list" => "8", "Numbered list" => "7", "Quote" => "9" }.each do |label, key|
+        assert_equal "#{mod}+Shift+#{key}", keys[label], label
+      end
       within("section[aria-label='Slash commands']") { assert_text "/shrug [text]" }
     end
 

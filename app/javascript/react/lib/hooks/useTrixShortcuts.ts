@@ -4,6 +4,25 @@ import type { TrixEditorElement } from "../types/trix";
 import { handleShiftEnterInList } from "../utils/trixListHandler";
 import { leaveBlock, shouldLeaveBlock } from "../utils/trixQuoteExit";
 import { isMobileDevice } from "../utils/browser_detection";
+import { findToolbar } from "../utils/trixToolbarIcons";
+import { captureLinkInfo, showLinkPopover } from "../utils/trixLinkPopover";
+
+/**
+ * Slack's formatting keys, Cmd or Ctrl+Shift and the key, by `event.code` so
+ * they work where Shift+7 is a symbol. Bold, italic and Cmd/Ctrl+K are Trix's.
+ */
+const FORMAT_SHORTCUTS: Record<string, string> = {
+  KeyX: "strike",
+  // `code` inside a line; Trix's "code" is the block
+  KeyC: "inlineCode",
+  Digit8: "bullet",
+  Digit7: "number",
+  Digit9: "quote",
+};
+
+/** Cmd+Shift on macOS, Ctrl+Shift elsewhere; both are accepted everywhere. */
+const isFormatCombo = (event: KeyboardEvent): boolean =>
+  (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey;
 
 export interface UseTrixShortcutsOptions {
   editorRef: RefObject<TrixEditorElement | null>;
@@ -30,6 +49,37 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (disabled) return;
+
+      if (isFormatCombo(event)) {
+        const trixEditor = editorElement.editor;
+        const attribute = FORMAT_SHORTCUTS[event.code];
+        if (trixEditor && attribute) {
+          event.preventDefault();
+          if (trixEditor.attributeIsActive?.(attribute)) {
+            trixEditor.deactivateAttribute?.(attribute);
+          } else {
+            trixEditor.activateAttribute?.(attribute);
+          }
+          return;
+        }
+        if (event.code === "KeyU") {
+          // The toolbar's link button opens the same popover
+          const toolbar = findToolbar(editorElement);
+          const button = toolbar?.querySelector<HTMLElement>(
+            "[data-trix-attribute='href']"
+          );
+          if (toolbar && button) {
+            event.preventDefault();
+            showLinkPopover(
+              editorElement,
+              button,
+              toolbar,
+              captureLinkInfo(editorElement)
+            );
+          }
+          return;
+        }
+      }
 
       if (event.key === "Enter" && !event.shiftKey) {
         // On mobile, Enter should add a newline instead of submitting

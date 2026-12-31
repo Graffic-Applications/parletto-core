@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Formatting keys in the composer, as in Slack: ⌘/Ctrl+Shift+X strikethrough, ⌘/Ctrl+Shift+C code, ⌘/Ctrl+Shift+8 bulleted list, ⌘/Ctrl+Shift+7 numbered list, ⌘/Ctrl+Shift+9 quote and ⌘/Ctrl+Shift+U add a link, in the channel, thread and edit composers. They go by the key's place, so they work on layouts where Shift+7 types another symbol. The keyboard shortcuts dialog lists them, with ⌘/Ctrl+B bold and ⌘/Ctrl+I italic. No migration, no API change (PCORE-927).
+
 ## [0.1.45] - 2026-12-31
 
 Esc marks the channel you are reading as read, switching back to a channel or DM returns you to where you left off, a thread's reply row shows the faces of who replied, and the date of the messages you are reading floats as a pill at the top while you scroll, all as in Slack; and DM details no longer offer an organization owner "Delete channel". Upgrading from v0.1.44 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. Two API changes: messages in people's reads gain an additive `repliers` field (bot reads leave it out), and deleting, archiving or unarchiving a DM or group DM through the channel endpoints now answers 403, where it used to succeed for organization owners. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0144--v0145).
