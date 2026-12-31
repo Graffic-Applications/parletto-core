@@ -101,9 +101,15 @@ class OrganizationExport
   end
 
   # Custom emoji. The image is the file itself, base64, since emoji URLs are for
-  # members only and expire; nil when it is missing from storage.
+  # members only and expire; nil when it is missing from storage. An alias
+  # has no image and its alias_for ("👍" or ":shipit:").
   def custom_emojis_data
-    @organization.custom_emojis.includes(image_attachment: :blob).order(:name).map do |emoji|
+    @organization.custom_emojis.includes(:alias_target, image_attachment: :blob).order(:name).map do |emoji|
+      if emoji.alias?
+        next { name: emoji.name, created_by_id: emoji.created_by_id, created_at: emoji.created_at, image: nil,
+               alias_for: emoji.alias_for }
+      end
+
       data = emoji.image_data
       image = data && {
         filename: emoji.image.blob.filename.to_s,

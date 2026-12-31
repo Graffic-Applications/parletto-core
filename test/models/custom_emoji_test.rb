@@ -49,4 +49,67 @@ class CustomEmojiTest < ActiveSupport::TestCase
     assert Reaction.new(message: message, user: @user, emoji: ":party_parrot_dance:").valid?
     assert_not Reaction.new(message: message, user: @user, emoji: "x" * 11).valid?
   end
+
+  def alias_of(name, target)
+    emoji = build(name)
+    emoji.alias_for = target
+    emoji
+  end
+
+  test "an alias names a standard emoji" do
+    lgtm = alias_of("lgtm", "👍")
+    lgtm.save!
+    assert lgtm.alias?
+    assert_equal "👍", lgtm.alias_for
+    assert_equal "👍", lgtm.reaction_emoji
+    assert_equal "👍", CustomEmoji.reaction_emoji(@organization, ":lgtm:")
+    assert_not alias_of("x1", "lgtm").valid?
+    assert_not alias_of("x2", "").valid?
+    assert_not alias_of("x3", "👍 nice").valid?
+    assert alias_of("x4", "👍🏽").valid?
+    assert alias_of("x5", "🇫🇷").valid?
+  end
+
+  test "an alias names a custom emoji, and goes when the emoji is deleted" do
+    shipit = build("shipit")
+    shipit.save!
+    ship = alias_of("ship", ":shipit:")
+    ship.save!
+    assert_equal shipit, ship.alias_target
+    assert_equal ":shipit:", ship.alias_for
+    assert_equal ":shipit:", CustomEmoji.reaction_emoji(@organization, ":ship:")
+    assert_equal ":shipit:", CustomEmoji.reaction_emoji(@organization, ":shipit:")
+    assert_equal "👍", CustomEmoji.reaction_emoji(@organization, "👍")
+
+    # An alias of the alias names the emoji itself
+    assert_equal shipit, alias_of("sh", ":ship:").tap(&:save!).alias_target
+
+    shipit.destroy!
+    assert_not CustomEmoji.exists?(ship.id)
+    assert_equal [], @organization.custom_emojis.reload.to_a
+  end
+
+  test "the database deletes the aliases of a deleted emoji too" do
+    shipit = build("shipit").tap(&:save!)
+    ship = alias_of("ship", ":shipit:").tap(&:save!)
+    CustomEmoji.where(id: shipit.id).delete_all
+    assert_not CustomEmoji.exists?(ship.id)
+  end
+
+  test "an alias of an unknown or another organization's emoji is refused" do
+    other = Organization.create!(name: "Other Alias Org")
+    @created_objects << other
+    other.custom_emojis.create!(name: "theirs", created_by: @user)
+
+    emoji = alias_of("mine", ":theirs:")
+    assert_not emoji.valid?
+    assert_includes emoji.errors[:alias_for], "has no custom emoji named :theirs:"
+  end
+
+  test "an alias shares the names of custom emoji" do
+    build("shipit").save!
+    assert_not alias_of("shipit", "👍").valid?
+    alias_of("lgtm", "👍").save!
+    assert_not build("lgtm").valid?
+  end
 end
