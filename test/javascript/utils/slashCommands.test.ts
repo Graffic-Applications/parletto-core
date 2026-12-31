@@ -16,6 +16,8 @@ import {
   SHRUG,
   shrugHtml,
   stripLeadingText,
+  whoList,
+  WHO_LIMIT,
 } from "../../../app/javascript/react/lib/utils/slashCommands";
 
 describe("parseSlashCommand", () => {
@@ -114,6 +116,12 @@ describe("matchingSlashCommands", () => {
       "dm",
       "search",
       "archive",
+      "collapse",
+      "expand",
+      "who",
+      "remove",
+      "kick",
+      "rename",
     ]);
   });
 
@@ -230,6 +238,12 @@ describe("Slack's everyday commands", () => {
       "dm",
       "search",
       "archive",
+      "collapse",
+      "expand",
+      "who",
+      "remove",
+      "kick",
+      "rename",
     ]) {
       expect(parseSlashCommand(`/${name}\n`)).toMatchObject({
         type: "command",
@@ -240,9 +254,13 @@ describe("Slack's everyday commands", () => {
       name: "msg",
       args: "\uFFFC hello",
     });
-    // Still escaped, and /collapse isn't one
+    expect(parseSlashCommand("/rename q1 launch\n")).toMatchObject({
+      name: "rename",
+      args: "q1 launch",
+    });
+    // Still escaped, and /giphy isn't one
     expect(parseSlashCommand("//remind me\n")).toEqual({ type: "escaped" });
-    expect(parseSlashCommand("/collapse\n")).toEqual({ type: "message" });
+    expect(parseSlashCommand("/giphy\n")).toEqual({ type: "message" });
   });
 });
 
@@ -422,5 +440,23 @@ describe("takePeople", () => {
 
   it("lists chips of people it doesn't know", () => {
     expect(takePeople("\uFFFC", ["Zed"], PEOPLE).unknown).toEqual(["Zed"]);
+  });
+});
+
+describe("whoList", () => {
+  it("names you first, then everyone else in order", () => {
+    expect(whoList("Ana", ["Cy", "Bo Diaz"])).toBe("Ana (you), Bo Diaz and Cy");
+    expect(whoList("Ana", [])).toBe("Ana (you)");
+    expect(whoList(null, ["Bo"])).toBe("Bo");
+  });
+
+  it("stops at WHO_LIMIT names and counts the others", () => {
+    const others = Array.from({ length: WHO_LIMIT + 1 }, (_, i) =>
+      `P${String(i).padStart(2, "0")}`
+    );
+    const list = whoList("Ana", others);
+    expect(list).toMatch(/^Ana \(you\), P00, /);
+    expect(list).toMatch(/ and 2 others$/);
+    expect(whoList(null, others)).toMatch(/P19 and 1 other$/);
   });
 });

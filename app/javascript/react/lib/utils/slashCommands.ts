@@ -26,7 +26,13 @@ export type SlashCommandName =
   | "msg"
   | "dm"
   | "search"
-  | "archive";
+  | "archive"
+  | "collapse"
+  | "expand"
+  | "who"
+  | "remove"
+  | "kick"
+  | "rename";
 
 export interface SlashCommand {
   /** A built-in's SlashCommandName, or a bot's command */
@@ -81,6 +87,18 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   { name: "dm", args: "@person [text]", hint: "The same as /msg" },
   { name: "search", args: "[text]", hint: "Search messages" },
   { name: "archive", hint: "Archive this channel" },
+  {
+    name: "collapse",
+    hint: "Hide every image, video and link preview in this conversation",
+  },
+  {
+    name: "expand",
+    hint: "Show every image, video and link preview in this conversation",
+  },
+  { name: "who", hint: "List the members of this conversation" },
+  { name: "remove", args: "@person", hint: "Remove someone from this channel" },
+  { name: "kick", args: "@person", hint: "The same as /remove" },
+  { name: "rename", args: "[new name]", hint: "Rename this channel" },
 ];
 
 const COMMAND_NAMES = new Set<string>(SLASH_COMMANDS.map((c) => c.name));
@@ -355,6 +373,23 @@ export function parseDndArgs(args: string, now: Date = new Date()): DndArgs {
   if (/^(off|resume|stop|end)$/.test(trimmed)) return { type: "off" };
   const until = parseWhen(trimmed, now);
   return until ? { type: "until", until } : { type: "invalid" };
+}
+
+/** The most names /who lists before "and N others" */
+export const WHO_LIMIT = 20;
+
+/** /who's list: "Ana (you), Bo Diaz and Cy", or "…, and 12 others" */
+export function whoList(you: string | null, others: string[]): string {
+  const names = [
+    ...(you ? [`${you} (you)`] : []),
+    ...[...others].sort((a, b) => a.localeCompare(b)),
+  ];
+  if (names.length > WHO_LIMIT) {
+    const more = names.length - WHO_LIMIT;
+    return `${names.slice(0, WHO_LIMIT).join(", ")} and ${more} ${more === 1 ? "other" : "others"}`;
+  }
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
 /** "/join #design", "/join design" or "/join #\"release planning\"" */
