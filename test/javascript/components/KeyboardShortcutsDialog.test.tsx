@@ -232,6 +232,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open or start a direct message": "⌘+Shift+K",
       "Browse channels": "⌘+Shift+L",
       "Set a status": "⌘+Shift+Y",
+      "Open People": "⌘+Shift+E",
+      "Open Preferences": "⌘+,",
       "Go back": "⌘+[",
       "Go forward": "⌘+]",
     });
@@ -245,6 +247,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open Unreads": "Ctrl+Shift+A",
       "Browse channels": "Ctrl+Shift+L",
       "Set a status": "Ctrl+Shift+Y",
+      "Open People": "Ctrl+Shift+E",
+      "Open Preferences": "Ctrl+,",
       "Go back": "Alt+←",
       "Go forward": "Alt+→",
     });

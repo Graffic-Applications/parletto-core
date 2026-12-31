@@ -16,10 +16,14 @@ export type NavigationPage =
   | "saved"
   | "drafts"
   | "directMessage"
-  | "browseChannels";
+  | "browseChannels"
+  | "people";
 
 /** Mod+Shift+Y opens "Set a status" with its text focused */
 export type StatusShortcutPage = "status";
+
+/** Mod+, opens Preferences, the user's settings */
+export const PREFERENCES_PATH = "/user/settings";
 
 /** Router state asking "Set a status" to focus its text */
 export interface FocusStatusState {
@@ -29,7 +33,7 @@ export interface FocusStatusState {
 export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
-  | { kind: "page"; page: NavigationPage | StatusShortcutPage }
+  | { kind: "page"; page: NavigationPage | StatusShortcutPage | "preferences" }
   | { kind: "history"; delta: -1 | 1 };
 
 const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
@@ -40,6 +44,7 @@ const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
   d: "drafts",
   k: "directMessage",
   l: "browseChannels",
+  e: "people",
   y: "status",
 };
 
@@ -70,6 +75,10 @@ export const navigationShortcut = (
     const letter = letterOf(event);
     const page = letter ? PAGE_KEYS[letter] : undefined;
     return page ? { kind: "page", page } : null;
+  }
+
+  if (mod && !event.shiftKey && !event.altKey && event.key === ",") {
+    return { kind: "page", page: "preferences" };
   }
 
   if (isMac) {
@@ -111,8 +120,9 @@ const shouldIgnore = (event: KeyboardEvent): boolean =>
 
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
- * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
- * and back and forward through the pages visited. Captured, so they work
+ * S Saved, D Drafts, K a direct message, L Browse channels, E People, Y Set a
+ * status, Mod+, Preferences, and back and forward through the pages visited.
+ * Captured, so they work
  * from the composer before Trix.
  */
 export const useNavigationShortcuts = (paths: NavigationPaths) => {
@@ -128,6 +138,7 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     drafts,
     directMessage,
     browseChannels,
+    people,
   } = paths;
 
   useEffect(() => {
@@ -139,6 +150,7 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
       drafts,
       directMessage,
       browseChannels,
+      people,
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -153,7 +165,9 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
         return;
       }
       const { page } = shortcut;
-      if (page === "status") {
+      if (page === "preferences") {
+        navigate(PREFERENCES_PATH);
+      } else if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
       } else if (page === "browseChannels") {
@@ -178,5 +192,6 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     drafts,
     directMessage,
     browseChannels,
+    people,
   ]);
 };

@@ -15,6 +15,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 - Alt+Shift+↓ and Alt+Shift+↑ (⌥⇧ on macOS) open the next and previous channel or direct message with unread messages in sidebar order, as in Slack, wrapping around the ends. Rows in collapsed sections count, muted ones only with a mention, and with nothing unread nothing happens. They work from the composer, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-938).
 - ⌘/Ctrl+Shift+\ in the composer reacts to the latest message, as in Slack: it opens the message's reaction picker with its search focused, and in a thread's composer the latest reply's; picking an emoji or Esc puts you back in the composer. It is listed under Composer in Keyboard shortcuts (PCORE-939).
 - Slack's Ctrl+Shift+Y (⌘+Shift+Y on a Mac) opens "Set a status" in Settings → About Me with the caret in the status text, and Ctrl+Shift+L (⌘+Shift+L) opens the channel browser, where Escape goes back. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-940).
+- Slack's Ctrl+, (⌘+, on a Mac) opens Preferences, the user's settings, and Ctrl+Shift+E (⌘+Shift+E) opens People, the organization's member directory; back returns to where you were. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-951).
 
 ## [0.1.46] - 2026-12-31
 
