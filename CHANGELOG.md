@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.45] - 2026-12-31
+
+Esc marks the channel you are reading as read, switching back to a channel or DM returns you to where you left off, a thread's reply row shows the faces of who replied, and the date of the messages you are reading floats as a pill at the top while you scroll, all as in Slack; and DM details no longer offer an organization owner "Delete channel". Upgrading from v0.1.44 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. Two API changes: messages in people's reads gain an additive `repliers` field (bot reads leave it out), and deleting, archiving or unarchiving a DM or group DM through the channel endpoints now answers 403, where it used to succeed for organization owners. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0144--v0145).
+
 ### Added
 
 - Esc marks the channel or DM you are looking at as read, as in Slack (Shift+Esc still marks everything read). It only does so when Esc has nothing else to do: an open dialog, menu, picker, the emoji, mention or command list, the thread panel or a search field takes it first, and Esc again then marks the channel read. In the composer the draft and caret stay. Listed in the keyboard shortcuts dialog. No migration, no API change (PCORE-922).
@@ -1211,7 +1215,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...HEAD
+[0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
