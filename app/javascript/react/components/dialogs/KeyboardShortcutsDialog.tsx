@@ -165,6 +165,7 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["P"]], description: "Pin or unpin the focused message" },
       { combos: [["A"]], description: "Save the focused message, or unsave it" },
       { combos: [["M"]], description: "Mark unread from the focused message" },
+      { combos: [["S"]], description: "Forward the focused message" },
       {
         combos: [["Delete"], ["Backspace"]],
         description: "Delete the focused message, if it's yours",

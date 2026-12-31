@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- S on the message that has keyboard focus opens Forward for it, as Slack's "share message"; focus comes back to the message when the dialog closes. It does nothing on a deleted message, while typing in the composer or another text field, or while a dialog or menu is open, and Ctrl/⌘+Shift+S still opens Saved. The keyboard shortcuts dialog lists it under Messages. No migration, no API change (PCORE-962).
+
 ## [0.1.49] - 2026-12-31
 
 More of Slack's keyboard: Ctrl/⌘+, opens Preferences and Ctrl/⌘+Shift+E opens People; on a message that has keyboard focus, E edits, R reacts, T opens the thread, P pins, A saves, M marks unread and Delete deletes; Ctrl/⌘+Shift+C at the caret keeps typing in inline code; Ctrl/⌘+Shift+V pastes as plain text; and `/open #channel` or `/open @person` opens that channel or DM. Upgrading from v0.1.48 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, `/open` uses the same channel search and direct message calls as the channel browser and New message, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0148--v0149).
