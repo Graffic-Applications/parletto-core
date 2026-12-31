@@ -209,7 +209,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
-`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it, and its `dm_user_ids` is their id. Its `members` lists the others in it (`id`, `name`, `bot`), and `system_dm` is `true` only for Parletto's welcome DM. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `join_leave_messages_enabled` is `false` where the channel's owners turned off "Show when people join or leave": no "joined" or "left" [system lines](#read-messages) are posted there, while the others (renamed, description, pinned) still are. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), `muted` is `true` while the bot muted it (the same as `membership.muted`, also where `membership` is `null`), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`. `last_message_at` is when the channel's last message was posted, or `null` before the first one.
+`kind` is `public_channel`, `private_channel` or `direct_message`. A DM's `name` is the name of the person in it (their display name when they set one), and its `dm_user_ids` is their id. Its `members` lists the others in it (`id`, `name`, `bot`), and `system_dm` is `true` only for Parletto's welcome DM. `only_owners_can_post` is `true` for an announcement channel, where a bot can only reply in threads. `join_leave_messages_enabled` is `false` where the channel's owners turned off "Show when people join or leave": no "joined" or "left" [system lines](#read-messages) are posted there, while the others (renamed, description, pinned) still are. `membership` is the bot's own: `muted`, `notification_level` (see [Mute a channel](#mute-a-channel)) and `last_read_at`. `starred` is `true` for a channel the bot [starred](#star-a-channel), `muted` is `true` while the bot muted it (the same as `membership.muted`, also where `membership` is `null`), and `sidebar_section_id` is the id of the bot's [section](#file-a-channel-under-a-section) it is in, or `null`. `last_message_at` is when the channel's last message was posted, or `null` before the first one.
 
 ### Read one channel
 
@@ -298,7 +298,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 ]
 ```
 
-`bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. `photo_url` is their photo, or `null` without one. Emails are never included.
+`bot` is `true` for bots, the bot itself among them. `guest` is `true` for the organization's guests. `photo_url` is their photo, or `null` without one. Emails are never included. `name` is the full name, which the list is sorted by and  use; `display_name` is the shorter name someone chose in Settings → About Me, shown next to their messages, or `null` (the examples leave it out).
 
 In a big channel, page through the members the way Slack's `conversations.members` does. Add `?limit=` (1 to 1000), and the answer becomes `{ "members": [ … ], "next_cursor": "…" }` with the first `limit` members in the same order. Pass `next_cursor` back as `?cursor=` for the next page. `next_cursor` is `null` on the last page. A `limit` out of range or a cursor that wasn't given out is a `400`. Without `limit`, the answer is the whole list as above.
 
@@ -309,7 +309,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 
 ### List the organization's people
 
-`GET /api/v1/people` is the People directory: everyone in the bot's organization, as a member who isn't an owner sees it, sorted by name, 50 a page. Use it to turn a `user_id` from a message into a name when that person isn't in the channel at hand, and mention them by that name. `?q=` matches the name or the title, ignoring case, and `?page=2` gets the next page while `has_more` is `true`.
+`GET /api/v1/people` is the People directory: everyone in the bot's organization, as a member who isn't an owner sees it, sorted by name, 50 a page. Use it to turn a `user_id` from a message into a name when that person isn't in the channel at hand, and mention them by that name. `?q=` matches the name, the display name or the title, ignoring case, and `?page=2` gets the next page while `has_more` is `true`.
 
 ```bash
 curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
@@ -322,6 +322,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
     {
       "id": 2,
       "name": "Mia Member",
+      "display_name": "Mia",
       "title": "Product Designer",
       "pronouns": "she/her",
       "description": null,
@@ -377,6 +378,7 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
 }
 ```
 
+- `user.name` is the name shown next to the message: the author's display name when they set one, or else their full name. `user.full_name` is always the full name and `user.display_name` the display name or `null`. To @mention the author, use `user.full_name`.
 - `content` is HTML. (A development server also wraps it in `<!-- BEGIN … -->` comments naming the view files. Production doesn't.)
 - `user.bot` is `true` for messages posted by a bot.
 - `kind` is `"message"` for a message someone wrote and `"system_join"` for the line Parletto posts when someone joins a channel ("Bo joined #General"). `user` is the person who joined. The other channel events have their own system kinds, with `user` the person who acted: `"system_leave"` ("Ada left #general"), `"system_remove"` ("Ada removed Bo from #general"), `"system_rename"` ("Ada renamed the channel from #old to #new"), `"system_description"` ("Ada set the channel description: …" or "Ada removed the channel description"), `"system_archive"` and `"system_unarchive"` ("Ada archived this channel"), and `"system_private"` ("Ada made this channel private"). Treat any `kind` other than `"message"` as a system line. A system line takes no replies, reactions, pins or edits (those answer 422 or 404). Search never finds it. The event feed includes it, so check `kind` before answering. Bots can't post one: `kind` in a request is ignored.
