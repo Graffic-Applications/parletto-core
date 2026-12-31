@@ -190,7 +190,8 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # Finds the button of the date divider labelled `label` ("Today",
   # "Yesterday", ...) once it is in the middle of a still message list, so
-  # its menu can be opened with a click. The first divider sits at the top
+  # its menu can be opened with a click: in view, inline or floating at the
+  # top of its day. The first divider sits at the top
   # of the loaded history: a click scrolls it into view itself, and that
   # scroll can land after the click and close the menu again (SidebarRowMenu
   # closes on any scroll). Reaching the top also loads the older page, which
@@ -200,7 +201,11 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     5.times do
       divider = list.find("[data-date-divider] button", text: label, exact_text: true)
       before = evaluate_script("arguments[0].scrollTop", list)
-      execute_script("arguments[0].scrollIntoView({ block: 'center' })", divider)
+      # Its day's section: the divider is sticky (PCORE-926), and scrolling
+      # one floating at the top into view scrolls up again on every call
+      execute_script(
+        "arguments[0].closest('[data-date-divider]').parentElement.scrollIntoView({ block: 'center' })", divider
+      )
       wait_until_list_still(list)
       # Nothing loaded and the divider was already centered: done
       break if evaluate_script("arguments[0].scrollTop", list) == before
