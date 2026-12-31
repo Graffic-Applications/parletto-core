@@ -94,6 +94,26 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_current_path organization_organization_unreads_path(@organization)
   end
 
+  # PCORE-940
+  test "Mod+Shift+L opens the channel browser and Mod+Shift+Y Set a status with its text focused" do
+    open_channel(@alpha)
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+    mod = mac ? :meta : :control
+
+    active_element.send_keys([ mod, :shift, "l" ])
+    assert_current_path organization_organization_new_channel_path(@organization)
+    input = find("input[role=combobox]")
+    assert_equal input, page.active_element
+    input.send_keys(:escape)
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+    assert_composer_focused(@alpha)
+
+    active_element.send_keys([ mod, :shift, "y" ])
+    assert_current_path "/user/settings/about"
+    assert_selector "h2", text: "Set a status"
+    assert_equal find("#status_text"), page.active_element
+  end
+
   test "Escape closes the thread and puts focus back on Reply in thread" do
     open_channel(@alpha)
     message = find("#messages [data-message-id='#{@root.id}']")

@@ -230,6 +230,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open Saved": "⌘+Shift+S",
       "Open Drafts": "⌘+Shift+D",
       "Open or start a direct message": "⌘+Shift+K",
+      "Browse channels": "⌘+Shift+L",
+      "Set a status": "⌘+Shift+Y",
       "Search messages": "⌘+G",
       "Search the open channel or direct message": "⌘+F",
       "Go back": "⌘+[",
@@ -243,11 +245,23 @@ describe("KeyboardShortcutsProvider", () => {
     press({ key: "?" });
     expect(keysOf()).toMatchObject({
       "Open Unreads": "Ctrl+Shift+A",
+      "Browse channels": "Ctrl+Shift+L",
+      "Set a status": "Ctrl+Shift+Y",
       "Search messages": "Ctrl+G",
       "Search the open channel or direct message": "Ctrl+F",
       "Go back": "Alt+←",
       "Go forward": "Alt+→",
     });
+  });
+
+  it("lists Cmd/Ctrl+Shift+\\ for reacting to the latest message", () => {
+    setPlatform("MacIntel");
+    render();
+    press({ key: "?" });
+    const row = Array.from(
+      dialog()!.querySelectorAll("section[aria-label='Composer'] dl > div")
+    ).find((r) => r.querySelector("dt")!.textContent!.startsWith("React to the latest message"));
+    expect(row?.querySelector("dd")!.textContent).toBe("⌘+Shift+\\");
   });
 
   it('opens from the "Keyboard shortcuts" button in user settings', () => {

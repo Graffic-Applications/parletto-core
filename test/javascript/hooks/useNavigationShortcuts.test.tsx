@@ -56,11 +56,21 @@ const PATHS: NavigationPaths = {
   saved: "/organizations/7/saved",
   drafts: "/organizations/7/drafts",
   directMessage: "/organizations/7/dms/new",
+  browseChannels: "/organizations/7/channels/new",
 };
 
 describe("navigationShortcut", () => {
   it("maps Cmd+Shift+letter on macOS and Ctrl+Shift+letter elsewhere", () => {
-    const letters = { A: "unreads", T: "threads", M: "mentions", S: "saved", D: "drafts", K: "directMessage" };
+    const letters = {
+      A: "unreads",
+      T: "threads",
+      M: "mentions",
+      S: "saved",
+      D: "drafts",
+      K: "directMessage",
+      L: "browseChannels",
+      Y: "status",
+    };
     Object.entries(letters).forEach(([key, page]) => {
       expect(navigationShortcut(keydown({ key, metaKey: true, shiftKey: true }), true)).toEqual({ kind: "page", page });
       expect(navigationShortcut(keydown({ key, ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: "page", page });
@@ -71,6 +81,12 @@ describe("navigationShortcut", () => {
     expect(
       navigationShortcut(keydown({ key: "Ф", code: "KeyA", ctrlKey: true, shiftKey: true }), false)
     ).toEqual({ kind: "page", page: "unreads" });
+    expect(
+      navigationShortcut(keydown({ key: "Н", code: "KeyY", metaKey: true, shiftKey: true }), true)
+    ).toEqual({ kind: "page", page: "status" });
+    expect(
+      navigationShortcut(keydown({ key: "Д", code: "KeyL", ctrlKey: true, shiftKey: true }), false)
+    ).toEqual({ kind: "page", page: "browseChannels" });
   });
 
   it("needs the modifiers exactly", () => {
@@ -203,6 +219,53 @@ describe("useNavigationShortcuts", () => {
       expect(event.defaultPrevented).toBe(true);
       expect(pathname).toBe(path);
     });
+  });
+
+  // PCORE-940
+  it("opens Set a status with Mod+Shift+Y, asking it to focus the text", () => {
+    setPlatform("MacIntel");
+    render();
+
+    const event = press({ key: "y", code: "KeyY", metaKey: true, shiftKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockNavigateCalls).toHaveBeenCalledWith("/user/settings/about#status", {
+      state: { focusStatus: true },
+    });
+    expect(pathname).toBe("/user/settings/about");
+  });
+
+  it("opens the channel browser with Mod+Shift+L, remembering where Escape goes back to", () => {
+    setPlatform("Win32");
+    render();
+
+    const event = press({ key: "L", code: "KeyL", ctrlKey: true, shiftKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockNavigateCalls).toHaveBeenCalledWith(PATHS.browseChannels, {
+      state: { quickSwitcherFrom: "/organizations/7/channels/3" },
+    });
+    expect(pathname).toBe(PATHS.browseChannels);
+  });
+
+  it("works for Y and L from the composer, and leaves them in other fields and dialogs", () => {
+    setPlatform("Win32");
+    render();
+    const composer = document.createElement("trix-editor");
+    composer.setAttribute("contenteditable", "");
+    const input = document.createElement("input");
+    document.body.append(composer, input);
+
+    expect(press({ key: "Y", ctrlKey: true, shiftKey: true }, input).defaultPrevented).toBe(false);
+    const holder = document.createElement("div");
+    holder.innerHTML = '<div role="dialog"></div>';
+    document.body.appendChild(holder);
+    expect(press({ key: "L", ctrlKey: true, shiftKey: true }, composer).defaultPrevented).toBe(false);
+    holder.remove();
+    expect(pathname).toBe("/organizations/7/channels/3");
+
+    press({ key: "L", ctrlKey: true, shiftKey: true }, composer);
+    expect(pathname).toBe(PATHS.browseChannels);
   });
 
   it("uses Cmd on macOS and leaves Ctrl alone there", () => {

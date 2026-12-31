@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { isTypingTarget } from "./useKeyboardShortcutsHelp";
 import { openMessageSearch } from "../utils/messageSearchFilters";
 import {
   QUICK_SWITCHER_INPUT_ID,
+  QuickSwitcherState,
   isMacPlatform,
 } from "./useQuickSwitcherShortcut";
+import { STATUS_SETTINGS_PATH } from "../../components/layout/YouSheet";
 
 /** The pages Mod+Shift+letter opens, as Slack's */
 export type NavigationPage =
@@ -14,12 +16,21 @@ export type NavigationPage =
   | "mentions"
   | "saved"
   | "drafts"
-  | "directMessage";
+  | "directMessage"
+  | "browseChannels";
+
+/** Mod+Shift+Y opens "Set a status" with its text focused */
+export type StatusShortcutPage = "status";
+
+/** Router state asking "Set a status" to focus its text */
+export interface FocusStatusState {
+  focusStatus?: boolean;
+}
 
 export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
-  | { kind: "page"; page: NavigationPage }
+  | { kind: "page"; page: NavigationPage | StatusShortcutPage }
   | { kind: "history"; delta: -1 | 1 }
   // Mod+G the message search, Mod+F the same in the open conversation
   | { kind: "search"; scoped: boolean };
@@ -30,13 +41,15 @@ export type NavigationShortcut =
  */
 export type SearchScope = () => string | null;
 
-const PAGE_KEYS: Record<string, NavigationPage> = {
+const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
   a: "unreads",
   t: "threads",
   m: "mentions",
   s: "saved",
   d: "drafts",
   k: "directMessage",
+  l: "browseChannels",
+  y: "status",
 };
 
 // The letter typed, or the key's place on layouts that don't type Latin
@@ -113,18 +126,29 @@ const shouldIgnore = (event: KeyboardEvent): boolean =>
 
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
- * S Saved, D Drafts, K a direct message, and back and forward through the
- * pages visited. Mod+G opens the message search, and Mod+F the same scoped
- * to the open channel or DM; with none open Mod+F stays the browser's find.
- * Captured, so they work from the composer before Trix.
+ * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
+ * and back and forward through the pages visited. Mod+G opens the message
+ * search, and Mod+F the same scoped to the open channel or DM; with none
+ * open Mod+F stays the browser's find. Captured, so they work from the
+ * composer before Trix.
  */
 export const useNavigationShortcuts = (
   paths: NavigationPaths,
   searchScope: SearchScope = () => null
 ) => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const here = location.pathname + location.search;
   const [isMac] = useState(isMacPlatform);
-  const { unreads, threads, mentions, saved, drafts, directMessage } = paths;
+  const {
+    unreads,
+    threads,
+    mentions,
+    saved,
+    drafts,
+    directMessage,
+    browseChannels,
+  } = paths;
   // Read at the key press, so a new function each render is no new listener
   const searchScopeRef = useRef(searchScope);
   searchScopeRef.current = searchScope;
@@ -137,6 +161,7 @@ export const useNavigationShortcuts = (
       saved,
       drafts,
       directMessage,
+      browseChannels,
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -154,14 +179,35 @@ export const useNavigationShortcuts = (
       // Swallowed even at a history edge, so the browser's own back doesn't
       // leave the app
       event.preventDefault();
-      if (shortcut.kind === "page") {
-        navigate(pagePaths[shortcut.page]);
-      } else if (canGoInHistory(shortcut.delta)) {
-        navigate(shortcut.delta);
+      if (shortcut.kind === "history") {
+        if (canGoInHistory(shortcut.delta)) navigate(shortcut.delta);
+        return;
+      }
+      const { page } = shortcut;
+      if (page === "status") {
+        const state: FocusStatusState = { focusStatus: true };
+        navigate(STATUS_SETTINGS_PATH, { state });
+      } else if (page === "browseChannels") {
+        // The quick switcher's page, so Escape goes back here as from Mod+K
+        const state: QuickSwitcherState = { quickSwitcherFrom: here };
+        navigate(pagePaths.browseChannels, { state });
+      } else {
+        navigate(pagePaths[page]);
       }
     };
 
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [navigate, isMac, unreads, threads, mentions, saved, drafts, directMessage]);
+  }, [
+    navigate,
+    here,
+    isMac,
+    unreads,
+    threads,
+    mentions,
+    saved,
+    drafts,
+    directMessage,
+    browseChannels,
+  ]);
 };

@@ -51,6 +51,8 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Mod", "Shift", "K"]],
         description: "Open or start a direct message",
       },
+      { combos: [["Mod", "Shift", "L"]], description: "Browse channels" },
+      { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
       { combos: [["Mod", "G"]], description: "Search messages" },
       {
         combos: [["Mod", "F"]],
@@ -90,6 +92,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       {
         combos: [["↑"]],
         description: "Edit your last message, when the composer is empty",
+      },
+      {
+        combos: [["Mod", "Shift", "\\"]],
+        description: "React to the latest message, or the latest reply in a thread",
       },
       { combos: [["@"]], description: "Mention someone or a group" },
       {
