@@ -153,6 +153,8 @@ describe("slash command suggestions", () => {
       "/shortcutsShow the keyboard shortcuts",
       "/prefsOpen Preferences, your settings",
       "/invite_peopleInvite people to the organization by email",
+      "/darkmodeTurn dark mode on or off",
+      "/savedOpen your saved items",
     ]);
     expect(selected()?.textContent).toMatch(/^\/shrug/);
     expect(editor().getAttribute("aria-expanded")).toBe("true");
@@ -275,7 +277,10 @@ describe("slash command suggestions", () => {
     await press("ArrowDown");
     expect(selected()?.textContent).toMatch(/^\/shortcuts/);
     await press("ArrowDown");
-    expect(selected()?.textContent).toMatch(/^\/shortcuts/);
+    expect(selected()?.textContent).toMatch(/^\/saved/);
+    await press("ArrowDown");
+    expect(selected()?.textContent).toMatch(/^\/saved/);
+    await press("ArrowUp");
     await press("ArrowUp");
     await press("ArrowUp");
     await press("ArrowUp");

@@ -136,7 +136,7 @@ export const useSlashCommands = ({
   channelActions,
   only,
 }: UseSlashCommandsOptions) => {
-  const { user, refreshUser } = useAuth();
+  const { user, setUser, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const openKeyboardShortcuts = useOpenKeyboardShortcuts();
@@ -637,6 +637,35 @@ export const useSlashCommands = ({
             }
             channelActions.openInvitePeople();
             return { handled: true };
+
+          // Light if dark is showing (Dark, or Match system on a dark
+          // device), else Dark. Applied at once and put back on failure, as
+          // Preferences → Appearance does
+          case "darkmode": {
+            if (!user) return { handled: false };
+            const previous = user.theme;
+            const next = document.documentElement.classList.contains("dark")
+              ? "light"
+              : "dark";
+            setUser({ ...user, theme: next });
+            try {
+              await usersService.update({ theme: next });
+            } catch (error) {
+              setUser((current) =>
+                current?.theme === next
+                  ? { ...current, theme: previous }
+                  : current
+              );
+              throw error;
+            }
+            return { handled: true };
+          }
+
+          // The same page as Ctrl/⌘+Shift+S
+          case "saved":
+            if (!organizationId) return { handled: false };
+            navigate(`/organizations/${organizationId}/saved`);
+            return { handled: true };
         }
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {
@@ -655,6 +684,7 @@ export const useSlashCommands = ({
       updateUser,
       setAway,
       user,
+      setUser,
       organizationId,
       navigate,
       openKeyboardShortcuts,
