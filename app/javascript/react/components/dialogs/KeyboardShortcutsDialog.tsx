@@ -15,6 +15,8 @@ export type ShortcutKey = string;
 export interface KeyboardShortcut {
   /** Each entry is one way to press it; its keys are held together */
   combos: ShortcutKey[][];
+  /** In place of combos on macOS, where the keys differ */
+  macCombos?: ShortcutKey[][];
   description: string;
 }
 
@@ -35,6 +37,25 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       {
         combos: [["Alt", "↑"], ["Alt", "↓"]],
         description: "Open the channel above or below in the sidebar",
+      },
+      { combos: [["Mod", "Shift", "A"]], description: "Open Unreads" },
+      { combos: [["Mod", "Shift", "T"]], description: "Open Threads" },
+      { combos: [["Mod", "Shift", "M"]], description: "Open Your Mentions" },
+      { combos: [["Mod", "Shift", "S"]], description: "Open Saved" },
+      { combos: [["Mod", "Shift", "D"]], description: "Open Drafts" },
+      {
+        combos: [["Mod", "Shift", "K"]],
+        description: "Open or start a direct message",
+      },
+      {
+        combos: [["Alt", "←"]],
+        macCombos: [["Mod", "["]],
+        description: "Go back",
+      },
+      {
+        combos: [["Alt", "→"]],
+        macCombos: [["Mod", "]"]],
+        description: "Go forward",
       },
       { combos: [["Esc"]], description: "Mark the channel as read" },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
@@ -162,7 +183,10 @@ export const KeyboardShortcutsDialog: React.FC<KeyboardShortcutsDialogProps> = (
                 <Row
                   key={shortcut.description}
                   description={shortcut.description}
-                  keys={shortcut.combos.map((combo, i) => (
+                  keys={(
+                    (isMac && shortcut.macCombos) ||
+                    shortcut.combos
+                  ).map((combo, i) => (
                     <React.Fragment key={combo.join("+")}>
                       {i > 0 && (
                         <span className="text-xs text-gray-400">or</span>
