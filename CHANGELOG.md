@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Fixed
+
+- An organization owner no longer sees "Delete channel" in a DM's or group DM's details; a DM has Close conversation, as in Slack. The API agrees: deleting, archiving or unarchiving a DM (self-DMs included) through the channel endpoints now answers 403 for everyone, owners and the DM's starter too. No migration (PCORE-854).
+
 ## [0.1.44] - 2026-12-31
 
 On a computer the composer's attach button opens Slack's "+" menu (upload, voice and video clips, poll, reminder, document), a "Jump to present ↓" pill takes you back to the newest messages from history, very long messages fold with Show more / Show less, mentions of you get Slack's highlighted yellow chip, mentioning someone who isn't in the channel and can't be added tells you they won't be notified, and a draft's pencil sits at the right end of its sidebar row, all as in Slack. Upgrading from v0.1.43 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: post, reply and edit responses gain an `unresolved_mentions` field, which bots that ignore unknown fields can skip. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0143--v0144).
