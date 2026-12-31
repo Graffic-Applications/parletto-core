@@ -246,6 +246,16 @@ describe("KeyboardShortcutsProvider", () => {
     });
   });
 
+  it("lists Cmd/Ctrl+Shift+\\ for reacting to the latest message", () => {
+    setPlatform("MacIntel");
+    render();
+    press({ key: "?" });
+    const row = Array.from(
+      dialog()!.querySelectorAll("section[aria-label='Composer'] dl > div")
+    ).find((r) => r.querySelector("dt")!.textContent!.startsWith("React to the latest message"));
+    expect(row?.querySelector("dd")!.textContent).toBe("⌘+Shift+\\");
+  });
+
   it('opens from the "Keyboard shortcuts" button in user settings', () => {
     render(<UserSettingsPage />);
     const button = Array.from(document.querySelectorAll("button")).find(
