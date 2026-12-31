@@ -43,6 +43,7 @@ class MentionParserService
     usernames = usernames.reject { |name| taken.include?(name.downcase) }
 
     users = usernames.empty? ? [] : resolve_users(usernames)
+    message.unresolved_mentions = unresolved_users(usernames, users)
     users |= resolve_group_bots(groups)
     # Not in a DM, anyone who blocked the sender (UserBlock)
     users = users.reject { |user| message.blocked_recipient_ids.include?(user.id) }
@@ -210,6 +211,18 @@ class MentionParserService
     end
     (users.to_a + resolve_bots(usernames))
       .reject { |user| user == sender_user } # Skip self-mentions
+  end
+
+  # Those named who are not in the channel and are not added to it either:
+  # the sender may not add members, or they are a guest outside it. They
+  # get no Mention and are not notified; the sender is told (PCORE-917).
+  def unresolved_users(usernames, resolved)
+    return [] if usernames.empty?
+
+    named = organization.users.active.where(name: usernames).to_a +
+      User.where(name: usernames).where(id: organization.bots.active.select(:user_id)).to_a
+    member_ids = channel_member_ids.pluck(:user_id)
+    named.reject { |user| user == sender_user || resolved.include?(user) || member_ids.include?(user.id) }.uniq
   end
 
   # The organization's active bots can be mentioned too, and

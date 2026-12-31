@@ -65,6 +65,55 @@ class MentionParserServiceTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # PCORE-917: the sender is told who the mention left out
+  test "a sender who can't add members to a private channel gets the non-member back as unresolved" do
+    @channel.update!(kind: :private_channel)
+    sender = create_user("mention-parser-sender@example.com", "Plain Sender")
+    OrganizationMembership.create!(user: sender, organization: @organization, role: "member")
+    ChannelMembership.create!(user: sender, channel: @channel)
+    message = Message.create!(user: sender, channel: @channel, content: "<div>Hi #{mention('@Ana')}</div>")
+    @created_objects << message
+
+    mentions = MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: sender)
+
+    assert_empty mentions
+    assert_equal [ @ana ], message.unresolved_mentions
+    assert_not @channel.channel_memberships.exists?(user: @ana)
+  end
+
+  test "a sender who can add members adds the non-member and has nothing unresolved" do
+    mentions = MentionParserService.parse_and_create(message: @message, organization: @organization, sender_user: @user)
+
+    assert_equal [ @ana ], mentions.map(&:user)
+    assert_empty @message.unresolved_mentions
+    assert @channel.channel_memberships.exists?(user: @ana)
+  end
+
+  test "mentioning members or yourself leaves nothing unresolved, even in a private channel" do
+    @channel.update!(kind: :private_channel)
+    sender = create_user("mention-parser-sender@example.com", "Plain Sender")
+    OrganizationMembership.create!(user: sender, organization: @organization, role: "member")
+    ChannelMembership.create!(user: sender, channel: @channel)
+    ChannelMembership.create!(user: @ana, channel: @channel)
+    message = Message.create!(user: sender, channel: @channel,
+      content: "<div>#{mention('@Ana')} #{mention('@Plain Sender')} #{mention('@Nobody Here')}</div>")
+    @created_objects << message
+
+    mentions = MentionParserService.parse_and_create(message: message, organization: @organization, sender_user: sender)
+
+    assert_equal [ @ana ], mentions.map(&:user)
+    assert_empty message.unresolved_mentions
+  end
+
+  test "a guest outside the channel isn't pulled in by a mention, and is unresolved" do
+    @ana.organization_memberships.find_by!(organization: @organization).update!(role: "guest")
+
+    mentions = MentionParserService.parse_and_create(message: @message, organization: @organization, sender_user: @user)
+
+    assert_empty mentions
+    assert_equal [ @ana ], @message.unresolved_mentions
+  end
+
   private
 
   def capture_log

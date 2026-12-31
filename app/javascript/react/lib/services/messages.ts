@@ -7,6 +7,7 @@ import {
   ThreadResponse,
 } from "../../types";
 import { announceRecentEmoji } from "../utils/recentEmoji";
+import type { UnresolvedMention } from "../unresolvedMentions";
 
 // A send the server answers once per key, so a retry can't post twice
 export interface SendOptions {
@@ -72,6 +73,7 @@ export const messagesService = {
       message: Message;
       html?: string;
       redirect_url?: string;
+      unresolved_mentions?: UnresolvedMention[];
     }>(
       `/api/v1/channels/${channelId}/messages`,
       { message: data },
@@ -79,7 +81,12 @@ export const messagesService = {
     ),
 
   update: (channelId: number, messageId: number, data: { content: string }) =>
-    api.patch<{ success: true; message: Message; html: string }>(
+    api.patch<{
+      success: true;
+      message: Message;
+      html: string;
+      unresolved_mentions?: UnresolvedMention[];
+    }>(
       `/api/v1/channels/${channelId}/messages/${messageId}`,
       { message: data }
     ),
@@ -129,7 +136,12 @@ export const messagesService = {
     data: { content: string; also_in_channel?: boolean },
     options?: SendOptions
   ) =>
-    api.post<{ success: true; message: Message; html: string }>(
+    api.post<{
+      success: true;
+      message: Message;
+      html: string;
+      unresolved_mentions?: UnresolvedMention[];
+    }>(
       `/api/v1/channels/${channelId}/messages/${messageId}/replies`,
       { message: data },
       sendRequestInit(options)
