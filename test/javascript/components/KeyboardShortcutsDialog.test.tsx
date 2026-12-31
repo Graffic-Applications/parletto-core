@@ -230,6 +230,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open Saved": "⌘+Shift+S",
       "Open Drafts": "⌘+Shift+D",
       "Open or start a direct message": "⌘+Shift+K",
+      "Search messages": "⌘+G",
+      "Search the open channel or direct message": "⌘+F",
       "Go back": "⌘+[",
       "Go forward": "⌘+]",
     });
@@ -241,6 +243,8 @@ describe("KeyboardShortcutsProvider", () => {
     press({ key: "?" });
     expect(keysOf()).toMatchObject({
       "Open Unreads": "Ctrl+Shift+A",
+      "Search messages": "Ctrl+G",
+      "Search the open channel or direct message": "Ctrl+F",
       "Go back": "Alt+←",
       "Go forward": "Alt+→",
     });
