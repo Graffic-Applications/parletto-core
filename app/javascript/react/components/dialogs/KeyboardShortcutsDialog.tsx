@@ -137,6 +137,7 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "I"]], description: "Italic" },
       { combos: [["Mod", "Shift", "X"]], description: "Strikethrough" },
       { combos: [["Mod", "Shift", "C"]], description: "Code" },
+      { combos: [["Mod", "Alt", "Shift", "C"]], description: "Code block" },
       { combos: [["Mod", "Shift", "U"]], description: "Add a link" },
       { combos: [["Mod", "Shift", "8"]], description: "Bulleted list" },
       { combos: [["Mod", "Shift", "7"]], description: "Numbered list" },
@@ -169,8 +170,11 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["T"]], description: "Open the focused message's thread" },
       { combos: [["P"]], description: "Pin or unpin the focused message" },
       { combos: [["A"]], description: "Save the focused message, or unsave it" },
-      { combos: [["M"]], description: "Mark unread from the focused message" },
-      { combos: [["S"]], description: "Forward the focused message" },
+      {
+        combos: [["M"], ["U"]],
+        description: "Mark unread from the focused message",
+      },
+      { combos: [["S"], ["F"]], description: "Forward the focused message" },
       {
         combos: [["Delete"], ["Backspace"]],
         description: "Delete the focused message, if it's yours",

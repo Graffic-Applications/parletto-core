@@ -297,6 +297,32 @@ describe("KeyboardShortcutsProvider", () => {
     expect(row?.querySelector("dd")!.textContent).toBe("⌘+Shift+\\");
   });
 
+  it("lists Slack's code block key, U and F (PCORE-970)", () => {
+    const keysOf = () =>
+      Object.fromEntries(
+        Array.from(dialog()!.querySelectorAll("section dl > div")).map((row) => [
+          row.querySelector("dt")!.textContent,
+          row.querySelector("dd")!.textContent,
+        ])
+      );
+
+    setPlatform("MacIntel");
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({
+      "Code block": "⌘+⌥+Shift+C",
+      "Mark unread from the focused message": "MorU",
+      "Forward the focused message": "SorF",
+    });
+    act(() => root.unmount());
+
+    setPlatform("Win32");
+    root = createRoot(container);
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({ "Code block": "Ctrl+Alt+Shift+C" });
+  });
+
   it('opens from the "Keyboard shortcuts" button in user settings', () => {
     render(<UserSettingsPage />);
     const button = Array.from(document.querySelectorAll("button")).find(

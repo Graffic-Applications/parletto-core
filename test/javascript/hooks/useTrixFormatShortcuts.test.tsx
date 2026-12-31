@@ -2,7 +2,8 @@
  * Slack's formatting keys in the composer (PCORE-927): Cmd/Ctrl+Shift+X
  * strikethrough, C inline code, 8 bulleted list, 7 numbered list, 9 quote,
  * and U opens the link popover. Cmd/Ctrl+U without Shift uploads a file
- * (PCORE-941).
+ * (PCORE-941). Cmd+Option+Shift+C or Ctrl+Alt+Shift+C makes a code block
+ * (PCORE-970).
  */
 import { act, useRef } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -98,10 +99,13 @@ describe.each([
 
   it("leaves Shift alone, Alt and no Shift to others", () => {
     expect(press({ code, key, shiftKey: true }).defaultPrevented).toBe(false);
-    expect(
-      press({ code, key, ctrlKey: true, shiftKey: true, altKey: true })
-        .defaultPrevented
-    ).toBe(false);
+    // With Alt too, C is the code block (below)
+    if (code !== "KeyC") {
+      expect(
+        press({ code, key, ctrlKey: true, shiftKey: true, altKey: true })
+          .defaultPrevented
+      ).toBe(false);
+    }
     expect(press({ code, key: key.toLowerCase(), ctrlKey: true }).defaultPrevented).toBe(false);
     expect(editor.activateAttribute).not.toHaveBeenCalled();
   });
@@ -157,5 +161,56 @@ describe("Ctrl/Cmd+U", () => {
         .defaultPrevented
     ).toBe(false);
     expect(onAttachFiles).not.toHaveBeenCalled();
+  });
+});
+
+describe("Cmd+Option+Shift+C / Ctrl+Alt+Shift+C", () => {
+  it("toggles the code block with Cmd, whatever Option makes the key type", () => {
+    const event = press({
+      code: "KeyC",
+      key: "Ç",
+      metaKey: true,
+      altKey: true,
+      shiftKey: true,
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.attributeIsActive("code")).toBe(true);
+    expect(editor.attributeIsActive("inlineCode")).toBe(false);
+
+    press({ code: "KeyC", key: "Ç", metaKey: true, altKey: true, shiftKey: true });
+    expect(editor.attributeIsActive("code")).toBe(false);
+  });
+
+  it("toggles the code block with Ctrl+Alt when the key types C", () => {
+    const event = press({
+      code: "KeyC",
+      key: "C",
+      ctrlKey: true,
+      altKey: true,
+      shiftKey: true,
+    });
+    expect(event.defaultPrevented).toBe(true);
+    expect(editor.attributeIsActive("code")).toBe(true);
+  });
+
+  it("leaves AltGr+Shift+C that types a letter, and other combos, alone", () => {
+    // Polish AltGr+Shift+C types Ć
+    expect(
+      press({ code: "KeyC", key: "Ć", ctrlKey: true, altKey: true, shiftKey: true })
+        .defaultPrevented
+    ).toBe(false);
+    expect(
+      press({ code: "KeyC", key: "Ç", altKey: true, shiftKey: true }).defaultPrevented
+    ).toBe(false);
+    expect(
+      press({ code: "KeyC", key: "ç", metaKey: true, altKey: true }).defaultPrevented
+    ).toBe(false);
+    expect(editor.activateAttribute).not.toHaveBeenCalled();
+  });
+
+  it("leaves Cmd/Ctrl+Shift+C as inline code", () => {
+    press({ code: "KeyC", key: "C", ctrlKey: true, shiftKey: true });
+    expect(editor.attributeIsActive("inlineCode")).toBe(true);
+    expect(editor.attributeIsActive("code")).toBe(false);
   });
 });
