@@ -658,19 +658,28 @@ describe("useSlashCommands", () => {
       );
     });
 
-    it("/rename is refused in a DM or without permission", async () => {
+    it("/rename is refused in a DM, and without permission", async () => {
       render({ isDirectMessage: true, channelActions: actions() });
       expect(await run("/rename x-files")).toEqual({ handled: false });
       expect(toast.info).toHaveBeenLastCalledWith(
         "Direct messages can't be renamed",
         expect.anything()
       );
+      expect(channelsService.update).not.toHaveBeenCalled();
+
+      // Alone it opens the dialog, which only a renamer has
       render({});
-      expect(await run("/rename x-files")).toEqual({ handled: false });
+      expect(await run("/rename")).toEqual({ handled: false });
       expect(toast.info).toHaveBeenLastCalledWith(
         "You can't rename this channel",
         expect.anything()
       );
+      // With a name the server decides, as while the channel loads
+      (channelsService.update as jest.Mock).mockRejectedValue(
+        new ApiError("Permission denied", 403, {})
+      );
+      expect(await run("/rename x-files")).toEqual({ handled: false });
+      expect(toast.error).toHaveBeenLastCalledWith("Permission denied");
     });
   });
 });

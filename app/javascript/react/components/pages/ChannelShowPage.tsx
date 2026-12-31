@@ -767,8 +767,10 @@ const ChannelShowPageContent: React.FC = () => {
     channelName: channel.name,
     openRename: canRename ? () => setShowRenameDialog(true) : undefined,
     onRenamed: applyRename,
+    // Unknown while the channel loads from its sidebar entry: the server
+    // decides then
     removeMember:
-      channel.can_remove_members && !previewing
+      channel.can_remove_members !== false && !isDirectMessage && !previewing
         ? setRemovingMember
         : undefined,
   };

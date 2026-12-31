@@ -91,7 +91,11 @@ class SlashCommandsTest < ApplicationSystemTestCase
   def type_command(command)
     editor = find("trix-editor")
     editor.click
-    editor.send_keys(command, :enter)
+    # A space after the command closes the list of commands; on a cold page
+    # it can still be open, and Enter would pick from it instead of sending
+    editor.send_keys("#{command} ")
+    assert_no_selector "[role=listbox][aria-label='Command suggestions']"
+    editor.send_keys(:enter)
     editor
   end
 
@@ -236,6 +240,8 @@ class SlashCommandsTest < ApplicationSystemTestCase
       log_in_as(bo)
       visit organization_organization_channel_path(@organization, @channel)
       assert_selector "main", style: { transform: "none" }
+      # Loaded, not the sidebar's entry: the page knows Bo may not remove
+      assert_text "Created by Olive Owner"
       editor = type_command("/remove @Cy Lee")
       assert_text "You can't remove people from this channel"
       # The text stays for another try

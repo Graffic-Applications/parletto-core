@@ -70,7 +70,10 @@ export interface SlashChannelActions {
   openRename?: () => void;
   /** After /rename, as the Rename dialog's own success */
   onRenamed?: (channel: Channel) => void;
-  /** Asks "Remove Bo from #design?" first; only where removing is allowed */
+  /**
+   * Asks "Remove Bo from #design?" first; left out where removing is known
+   * not to be allowed (the server refuses the rest)
+   */
   removeMember?: (person: { id: number; name: string }) => void;
 }
 
@@ -511,20 +514,22 @@ export const useSlashCommands = ({
             return { handled: true };
           }
 
-          // The Rename dialog's checks and call; alone, it opens the dialog
+          // The Rename dialog's checks and call; alone, it opens the dialog.
+          // The server decides who may: while the channel loads the page
+          // doesn't know yet
           case "rename": {
             if (isDirectMessage) {
               return refuse("Direct messages can't be renamed");
             }
-            if (!channelActions?.openRename) {
-              return refuse("You can't rename this channel");
-            }
             const newName = args.replace(/^#/, "").trim();
             if (!newName) {
+              if (!channelActions?.openRename) {
+                return refuse("You can't rename this channel");
+              }
               channelActions.openRename();
               return { handled: true };
             }
-            if (newName === channelActions.channelName) {
+            if (newName === channelActions?.channelName) {
               return refuse(`This channel is already named #${newName}`);
             }
             if (newName.length < 2) {
@@ -533,7 +538,7 @@ export const useSlashCommands = ({
             const { channel } = await channelsService.update(channelId, {
               name: newName,
             });
-            channelActions.onRenamed?.(channel);
+            channelActions?.onRenamed?.(channel);
             return { handled: true };
           }
         }
