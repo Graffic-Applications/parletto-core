@@ -55,6 +55,30 @@ jest.mock("../../../app/javascript/react/lib/utils/localTime", () => ({
 
 jest.mock("sonner", () => ({ toast: { success: jest.fn(), error: jest.fn() } }));
 
+// jsdom has no canvas: Save hands back a stand-in for the cropped square
+const mockCropped = new File(["square"], "ana.png", { type: "image/png" });
+jest.mock("../../../app/javascript/react/components/forms/PhotoCropDialog", () => ({
+  PhotoCropDialog: ({
+    file,
+    onSave,
+    onCancel,
+  }: {
+    file: File | null;
+    onSave: (f: File) => void;
+    onCancel: () => void;
+  }) =>
+    file && (
+      <div data-testid="crop-dialog">
+        <button type="button" onClick={() => onSave(mockCropped)}>
+          Crop save
+        </button>
+        <button type="button" onClick={onCancel}>
+          Crop cancel
+        </button>
+      </div>
+    ),
+}));
+
 describe("UserSettingsForm", () => {
   let container: HTMLDivElement;
   let root: Root;
@@ -77,6 +101,55 @@ describe("UserSettingsForm", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+  });
+
+  const cropButton = (name: string) =>
+    [...container.querySelectorAll("button")].find((b) => b.textContent === name)!;
+
+  const pickPhoto = async (file: File) => {
+    const photoInput = container.querySelector<HTMLInputElement>("#photo-upload")!;
+    Object.defineProperty(photoInput, "files", { value: [file], configurable: true });
+    await act(async () => {
+      photoInput.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  };
+
+  it("uploads nothing when the crop is cancelled", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    await pickPhoto(new File(["png"], "ana.png", { type: "image/png" }));
+    expect(container.querySelector("[data-testid=crop-dialog]")).not.toBeNull();
+    await act(async () => {
+      cropButton("Crop cancel").click();
+    });
+
+    expect(container.querySelector("[data-testid=crop-dialog]")).toBeNull();
+    expect(usersService.uploadPhoto).not.toHaveBeenCalled();
+    expect(container.querySelector("img[alt='Profile photo']")).toBeNull();
+  });
+
+  it("checks the type and size before opening the crop", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    await pickPhoto(new File(["txt"], "notes.txt", { type: "text/plain" }));
+    expect(container.textContent).toContain("Please select an image file.");
+    const big = new File(["x"], "big.png", { type: "image/png" });
+    Object.defineProperty(big, "size", { value: 6 * 1024 * 1024 });
+    await pickPhoto(big);
+    expect(container.textContent).toContain("File size must be less than 5MB.");
+    expect(container.querySelector("[data-testid=crop-dialog]")).toBeNull();
   });
 
   it("keeps unsaved edits after a photo upload and saves them", async () => {
@@ -107,8 +180,13 @@ describe("UserSettingsForm", () => {
     await act(async () => {
       photoInput.dispatchEvent(new Event("change", { bubbles: true }));
     });
+    expect(usersService.uploadPhoto).not.toHaveBeenCalled();
+    await act(async () => {
+      cropButton("Crop save").click();
+    });
 
-    expect(usersService.uploadPhoto).toHaveBeenCalledWith(file);
+    expect(usersService.uploadPhoto).toHaveBeenCalledWith(mockCropped);
+    expect(container.querySelector("[data-testid=crop-dialog]")).toBeNull();
     expect(description.value).toBe("I write the docs");
     expect(previews.checked).toBe(false);
 
