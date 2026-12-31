@@ -26,7 +26,9 @@ class EditLastMessageTest < ApplicationSystemTestCase
     composer = find("trix-editor[aria-label^='Message']")
     composer.click
     composer.send_keys("First version", :enter)
-    within("#messages") { assert_text "First version" }
+    # The pending row shows the text before the POST returns, but Up only
+    # edits a saved message, so wait for the row with an id
+    assert_selector "#messages [data-message-id]", text: "First version"
 
     composer.send_keys(:up)
 
