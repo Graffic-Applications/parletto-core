@@ -78,6 +78,34 @@ const write = (key: string, messageId: number, collapsed: boolean) => {
   window.dispatchEvent(new Event(CHANGE_EVENT));
 };
 
+// /collapse and /expand (PCORE-933): every message of a conversation at
+// once, for this session only. A message toggled since keeps its own state.
+const conversations = new Map<
+  number,
+  { collapsed: boolean; toggled: Set<number> }
+>();
+
+/** /collapse or /expand: hides or shows the media of a whole conversation */
+export function setConversationMediaCollapsed(
+  channelId: number,
+  collapsed: boolean
+) {
+  conversations.set(channelId, { collapsed, toggled: new Set() });
+  window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+// The conversation's /collapse or /expand, unless the message was toggled
+// since; null when its own (stored) state holds
+const conversationState = (
+  channelId: number | undefined,
+  messageId: number
+): boolean | null => {
+  const conversation =
+    channelId != null ? conversations.get(channelId) : undefined;
+  if (!conversation || conversation.toggled.has(messageId)) return null;
+  return conversation.collapsed;
+};
+
 /**
  * Whether this message's media is hidden, and a toggle. Without a user and
  * organization (a test, say) it holds for this mount only.
@@ -85,7 +113,8 @@ const write = (key: string, messageId: number, collapsed: boolean) => {
 export function useCollapsedMedia(
   userId: number | undefined,
   organizationId: number | undefined,
-  messageId: number
+  messageId: number,
+  channelId?: number
 ): { collapsed: boolean; toggle: () => void } {
   const key =
     userId != null && organizationId != null
@@ -94,16 +123,23 @@ export function useCollapsedMedia(
   const stored = useSyncExternalStore(subscribe, () =>
     idsOf(read(key)).has(messageId)
   );
+  const conversation = useSyncExternalStore(subscribe, () =>
+    conversationState(channelId, messageId)
+  );
   const [local, setLocal] = useState(false);
-  const collapsed = key ? stored : local;
+  const own = key ? stored : local;
+  const collapsed = conversation ?? own;
 
   const toggle = useCallback(() => {
+    const next = !collapsed;
+    if (channelId != null) conversations.get(channelId)?.toggled.add(messageId);
     if (key) {
-      write(key, messageId, !idsOf(read(key)).has(messageId));
+      write(key, messageId, next);
     } else {
-      setLocal((value) => !value);
+      setLocal(next);
+      window.dispatchEvent(new Event(CHANGE_EVENT));
     }
-  }, [key, messageId]);
+  }, [key, messageId, channelId, collapsed]);
 
   return { collapsed, toggle };
 }

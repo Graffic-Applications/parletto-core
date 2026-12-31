@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Slack's /collapse and /expand, /who, /remove @person (or /kick) and /rename in the composer. /collapse hides every image, video and link preview in the open conversation and /expand shows them again, for this session; a message toggled afterwards keeps its own state. /who lists the conversation's members in a notice only you see. /remove asks "Remove Bo from #channel?" as Remove from channel does. /rename new-name renames the channel with the Rename dialog's checks, and /rename alone opens that dialog. Neither works in a DM, and both follow the same permissions as the channel details. The composer's command list and the keyboard shortcuts dialog list them. No migration, no API change (PCORE-933).
+
 ## [0.1.46] - 2026-12-31
 
 Slack's formatting keys work in the composer (⌘/Ctrl+Shift+X, C, 8, 7, 9 and U), Slack's navigation keys open Unreads, Threads, Mentions, Saved, Drafts and a new DM and go back and forward, an "N Pinned" pill starts a channel's bookmarks bar and opens its pinned messages, "(edited)" tells when a message was last edited, and a message of only emoji shows them large, all as in Slack. Upgrading from v0.1.45 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: edited messages in people's reads gain an `edited_at` field (bot reads leave it out). The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0145--v0146).

@@ -54,6 +54,7 @@ import { MakeChannelPrivateDialog } from "../dialogs/MakeChannelPrivateDialog";
 import { ConvertToChannelDialog } from "../dialogs/ConvertToChannelDialog";
 import { ChannelMembersDialog } from "../dialogs/ChannelMembersDialog";
 import { RenameChannelDialog } from "../dialogs/RenameChannelDialog";
+import { RemoveChannelMemberDialog } from "../dialogs/RemoveChannelMemberDialog";
 import { ChannelTopicDialog } from "../dialogs/ChannelTopicDialog";
 import { ChannelBookmarkDialog } from "../dialogs/ChannelBookmarkDialog";
 import {
@@ -149,6 +150,11 @@ const ChannelShowPageContent: React.FC = () => {
   const [showAddPeopleDialog, setShowAddPeopleDialog] = useState(false);
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const [showTopicDialog, setShowTopicDialog] = useState(false);
+  // /remove asks "Remove Bo from #design?" first
+  const [removingMember, setRemovingMember] = useState<{
+    id: number;
+    name: string;
+  } | null>(null);
   // "Leave #name?", for a private channel
   const [showLeaveDialog, setShowLeaveDialog] = useState(false);
   // The channel details, open on this tab
@@ -726,8 +732,25 @@ const ChannelShowPageContent: React.FC = () => {
     isStarred,
   };
 
-  // The composer's /mute, /leave, /archive, /invite and /search: the
-  // menus' own actions and confirmations
+  // The Rename dialog's success, and /rename's
+  const applyRename = (renamed: Channel) => {
+    queryClient.setQueryData<typeof channelData>(
+      ["channel", channelId],
+      (current) =>
+        current && {
+          ...current,
+          channel: { ...current.channel, name: renamed.name },
+        }
+    );
+    queryClient.invalidateQueries({
+      queryKey: ["channels", currentOrganization?.id],
+    });
+    setShowRenameDialog(false);
+    toast.success(`Channel renamed to ${renamed.name}`);
+  };
+
+  // The composer's /mute, /leave, /archive, /invite, /rename, /remove and
+  // /search: the menus' own actions and confirmations
   const slashChannelActions: SlashChannelActions = {
     setMuted: (muted) =>
       channelActions.onSetNotificationLevel?.(muted ? "muted" : "all"),
@@ -741,6 +764,15 @@ const ChannelShowPageContent: React.FC = () => {
     canAddPeople,
     // A phone has no sidebar search: its full-screen one
     search: isDesktop ? openMessageSearch : setSearchOverlayQuery,
+    channelName: channel.name,
+    openRename: canRename ? () => setShowRenameDialog(true) : undefined,
+    onRenamed: applyRename,
+    // Unknown while the channel loads from its sidebar entry: the server
+    // decides then
+    removeMember:
+      channel.can_remove_members !== false && !isDirectMessage && !previewing
+        ? setRemovingMember
+        : undefined,
   };
 
   return (
@@ -848,6 +880,12 @@ const ChannelShowPageContent: React.FC = () => {
             channelName={channel.name}
             canRemoveMembers={!!channel.can_remove_members}
           />
+          <RemoveChannelMemberDialog
+            channelId={channelId}
+            channelName={channel.name}
+            person={removingMember}
+            onClose={() => setRemovingMember(null)}
+          />
           {/* Only mounted where renaming is allowed: a DM has no name to edit */}
           {canRename && (
             <RenameChannelDialog
@@ -856,21 +894,7 @@ const ChannelShowPageContent: React.FC = () => {
               channelId={channelId}
               currentName={channel.name}
               onNotFound={(error) => reportChannelNotFound(error, channelId)}
-              onRenamed={(renamed) => {
-                queryClient.setQueryData<typeof channelData>(
-                  ["channel", channelId],
-                  (current) =>
-                    current && {
-                      ...current,
-                      channel: { ...current.channel, name: renamed.name },
-                    }
-                );
-                queryClient.invalidateQueries({
-                  queryKey: ["channels", currentOrganization?.id],
-                });
-                setShowRenameDialog(false);
-                toast.success(`Channel renamed to ${renamed.name}`);
-              }}
+              onRenamed={applyRename}
             />
           )}
           {canEditTopic && (

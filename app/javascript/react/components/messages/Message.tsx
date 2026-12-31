@@ -249,7 +249,8 @@ export const Message: React.FC<MessageProps> = ({
   const { collapsed: mediaCollapsed, toggle: toggleMedia } = useCollapsedMedia(
     contextUser?.id ?? currentUserId,
     organizationContext?.currentOrganization?.id ?? organizationId,
-    message.id
+    message.id,
+    message.channel_id
   );
   const { html: contentHtml, media } = useMemo(
     () => withMediaToggle(renderedHtml, mediaCollapsed),

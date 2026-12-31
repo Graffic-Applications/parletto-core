@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useQuery } from "@tanstack/react-query";
 import { Search, UserMinus, UserPlus } from "lucide-react";
 import {
   Dialog,
@@ -11,7 +10,7 @@ import {
   PHONE_DIALOG_BODY,
 } from "../ui/dialog";
 import { Button } from "../ui/Button";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { RemoveChannelMemberDialog } from "./RemoveChannelMemberDialog";
 import { channelsService } from "../../lib/services/channels";
 import { useAuth } from "../../contexts/AuthContext";
 import { usePresence } from "../../contexts/PresenceContext";
@@ -20,7 +19,6 @@ import { StatusEmoji } from "../ui/StatusEmoji";
 import { GuestBadge } from "../ui/GuestBadge";
 import { BotBadge } from "../ui/BotBadge";
 import { CustomStatus } from "../../types";
-import { extractErrorMessage } from "../../lib/utils/errorHandling";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
 
 interface ChannelMembersListProps {
@@ -107,7 +105,6 @@ export const ChannelMembersList: React.FC<
   canRemoveMembers = false,
 }) => {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [removing, setRemoving] = useState<{ id: number; name: string } | null>(
     null
   );
@@ -134,24 +131,6 @@ export const ChannelMembersList: React.FC<
   const shownMembers = needle ? members.filter(matches) : members;
   const shownCount = shownMembers.length + (showUser ? 1 : 0);
   const mobile = isMobileDevice();
-
-  const removeMutation = useMutation({
-    mutationFn: (userId: number) =>
-      channelsService.removeMember(channelId, userId),
-    onSuccess: () => {
-      const name = removing?.name;
-      setRemoving(null);
-      queryClient.invalidateQueries({ queryKey: ["channelMembers", channelId] });
-      queryClient.invalidateQueries({ queryKey: ["channel", channelId] });
-      toast.success(
-        channelName ? `Removed ${name} from #${channelName}` : `Removed ${name}`
-      );
-    },
-    onError: (error) => {
-      setRemoving(null);
-      toast.error(extractErrorMessage(error, "Failed to remove from channel"));
-    },
-  });
 
   return (
     <>
@@ -216,20 +195,11 @@ export const ChannelMembersList: React.FC<
           ))}
         </ul>
       )}
-      <ConfirmDialog
-        isOpen={removing !== null}
+      <RemoveChannelMemberDialog
+        channelId={channelId}
+        channelName={channelName}
+        person={removing}
         onClose={() => setRemoving(null)}
-        variant="danger"
-        icon={<UserMinus className="w-5 h-5" />}
-        title={
-          removing
-            ? `Remove ${removing.name} from ${channelName ? `#${channelName}` : "this channel"}?`
-            : "Remove from channel?"
-        }
-        description="They can't read or post in it anymore unless someone adds them back."
-        confirmText="Remove"
-        onConfirm={() => removing && removeMutation.mutate(removing.id)}
-        isLoading={removeMutation.isPending}
       />
     </>
   );

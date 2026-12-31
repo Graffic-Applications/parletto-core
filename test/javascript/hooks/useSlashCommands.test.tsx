@@ -15,6 +15,7 @@ import { usersService } from "../../../app/javascript/react/lib/services/users";
 import { channelCommandsService } from "../../../app/javascript/react/lib/services/channelCommands";
 import { ApiError } from "../../../app/javascript/react/lib/api";
 import { SHRUG } from "../../../app/javascript/react/lib/utils/slashCommands";
+import { setConversationMediaCollapsed } from "../../../app/javascript/react/lib/hooks/useCollapsedMedia";
 import {
   clearSharedItems,
   readSharedItems,
@@ -50,6 +51,9 @@ jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
     checkExistingDM: jest.fn(),
     createDM: jest.fn(),
   },
+}));
+jest.mock("../../../app/javascript/react/lib/hooks/useCollapsedMedia", () => ({
+  setConversationMediaCollapsed: jest.fn(),
 }));
 jest.mock("../../../app/javascript/react/lib/services/users", () => ({
   usersService: { update: jest.fn() },
@@ -519,6 +523,163 @@ describe("useSlashCommands", () => {
       render({ channelActions });
       await run("/search budget");
       expect(channelActions.search).toHaveBeenCalledWith("budget");
+    });
+  });
+
+  describe("/collapse, /expand, /who, /remove and /rename (PCORE-933)", () => {
+    const BO = { id: 2, name: "Bo Diaz" };
+    const CY = { id: 3, name: "Cy" };
+    const actions = () => ({
+      channelName: "design",
+      openRename: jest.fn(),
+      onRenamed: jest.fn(),
+      removeMember: jest.fn(),
+    });
+
+    beforeEach(() => {
+      (channelsService.members as jest.Mock).mockResolvedValue([BO, CY]);
+    });
+
+    it("/collapse and /expand hide or show the conversation's media", async () => {
+      expect(await run("/collapse")).toEqual({ handled: true });
+      expect(setConversationMediaCollapsed).toHaveBeenLastCalledWith(5, true);
+      expect(await run("/expand")).toEqual({ handled: true });
+      expect(setConversationMediaCollapsed).toHaveBeenLastCalledWith(5, false);
+    });
+
+    it("/who lists the members to this user only, sending nothing", async () => {
+      render({ channelActions: actions() });
+      expect(await run("/who")).toEqual({ handled: true });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "3 members in #design",
+        expect.objectContaining({ description: "Ana (you), Bo Diaz and Cy" })
+      );
+
+      render({ isDirectMessage: true, channelActions: actions() });
+      await run("/who");
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "3 members in this conversation",
+        expect.anything()
+      );
+    });
+
+    it("/remove and /kick are offered only where removing is allowed", () => {
+      render({});
+      const names = hook.commands.map((c) => c.name);
+      for (const name of ["remove", "kick", "rename"]) {
+        expect(names).not.toContain(name);
+      }
+      expect(names).toEqual(
+        expect.arrayContaining(["collapse", "expand", "who"])
+      );
+      render({ channelActions: actions() });
+      expect(hook.commands.map((c) => c.name)).toEqual(
+        expect.arrayContaining(["remove", "kick", "rename"])
+      );
+    });
+
+    it("/remove @person asks the page to confirm removing them", async () => {
+      const channelActions = actions();
+      render({ channelActions });
+      expect(await run("/remove @Bo Diaz")).toEqual({ handled: true });
+      expect(channelActions.removeMember).toHaveBeenLastCalledWith(BO);
+      expect(await run("/kick @cy")).toEqual({ handled: true });
+      expect(channelActions.removeMember).toHaveBeenLastCalledWith(CY);
+    });
+
+    it("/remove refuses without permission, in a DM, yourself or no one", async () => {
+      render({});
+      expect(await run("/remove @Bo")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "You can't remove people from this channel",
+        expect.anything()
+      );
+
+      render({ isDirectMessage: true, channelActions: actions() });
+      expect(await run("/kick @Bo")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "People can't be removed from a direct message",
+        expect.anything()
+      );
+
+      const channelActions = actions();
+      render({ channelActions });
+      expect(await run("/remove @Ana")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Use /leave to leave this channel",
+        expect.anything()
+      );
+      expect(await run("/remove @Zed")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "No one named @Zed is in this channel",
+        expect.anything()
+      );
+      expect(await run("/remove")).toEqual({ handled: false });
+      expect(channelActions.removeMember).not.toHaveBeenCalled();
+    });
+
+    it("/rename renames the channel with the dialog's checks", async () => {
+      const renamed = { id: 5, name: "design-crit" };
+      (channelsService.update as jest.Mock).mockResolvedValue({
+        success: true,
+        channel: renamed,
+      });
+      const channelActions = actions();
+      render({ channelActions });
+
+      expect(await run("/rename #design-crit")).toEqual({ handled: true });
+      expect(channelsService.update).toHaveBeenLastCalledWith(5, {
+        name: "design-crit",
+      });
+      expect(channelActions.onRenamed).toHaveBeenLastCalledWith(renamed);
+
+      (channelsService.update as jest.Mock).mockClear();
+      expect(await run("/rename x")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Channel name must be at least 2 characters",
+        expect.anything()
+      );
+      expect(await run("/rename design")).toEqual({ handled: false });
+      expect(channelsService.update).not.toHaveBeenCalled();
+
+      // Alone, it opens Rename channel
+      expect(await run("/rename")).toEqual({ handled: true });
+      expect(channelActions.openRename).toHaveBeenCalled();
+    });
+
+    it("/rename shows the server's refusal and keeps the text", async () => {
+      (channelsService.update as jest.Mock).mockRejectedValue(
+        new ApiError("Name has already been taken", 422, {})
+      );
+      render({ channelActions: actions() });
+      expect(await run("/rename general")).toEqual({ handled: false });
+      expect(toast.error).toHaveBeenLastCalledWith(
+        "Name has already been taken"
+      );
+    });
+
+    it("/rename is refused in a DM, and without permission", async () => {
+      render({ isDirectMessage: true, channelActions: actions() });
+      expect(await run("/rename x-files")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Direct messages can't be renamed",
+        expect.anything()
+      );
+      expect(channelsService.update).not.toHaveBeenCalled();
+
+      // Alone it opens the dialog, which only a renamer has
+      render({});
+      expect(await run("/rename")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "You can't rename this channel",
+        expect.anything()
+      );
+      // With a name the server decides, as while the channel loads
+      (channelsService.update as jest.Mock).mockRejectedValue(
+        new ApiError("Permission denied", 403, {})
+      );
+      expect(await run("/rename x-files")).toEqual({ handled: false });
+      expect(toast.error).toHaveBeenLastCalledWith("Permission denied");
     });
   });
 });
