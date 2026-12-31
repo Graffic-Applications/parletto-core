@@ -31,6 +31,7 @@ import {
 } from "../../lib/utils/dateFormatting";
 import { useTimeFormat } from "../../lib/utils/timeFormat";
 import { MessageTimeLink } from "./MessageTimeLink";
+import { EditedMarker } from "./EditedMarker";
 import { PollCard } from "./PollCard";
 import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
@@ -692,9 +693,7 @@ export const Message: React.FC<MessageProps> = ({
                 >
                   <MessageTimeLink message={message}>{time}</MessageTimeLink>
                   {message.edited && (
-                    <span className="ml-1 text-gray-400" title="Edited">
-                      (edited)
-                    </span>
+                    <EditedMarker message={message} className="ml-1" />
                   )}
                   {/* Only the user who saved it sees this */}
                   {savedMarker}
@@ -752,11 +751,7 @@ export const Message: React.FC<MessageProps> = ({
           </div>
           {continuation && (message.edited || isSaved) && (
             <div className="text-xs">
-              {message.edited && (
-                <span className="text-gray-400" title="Edited">
-                  (edited)
-                </span>
-              )}
+              {message.edited && <EditedMarker message={message} />}
               {savedMarker}
             </div>
           )}
