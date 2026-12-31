@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.44] - 2026-12-31
+
+On a computer the composer's attach button opens Slack's "+" menu (upload, voice and video clips, poll, reminder, document), a "Jump to present ↓" pill takes you back to the newest messages from history, very long messages fold with Show more / Show less, mentions of you get Slack's highlighted yellow chip, mentioning someone who isn't in the channel and can't be added tells you they won't be notified, and a draft's pencil sits at the right end of its sidebar row, all as in Slack. Upgrading from v0.1.43 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: post, reply and edit responses gain an `unresolved_mentions` field, which bots that ignore unknown fields can skip. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0143--v0144).
+
 ### Added
 
 - The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
@@ -1196,7 +1200,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...HEAD
+[0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
