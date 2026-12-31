@@ -109,9 +109,7 @@ class DraftsSentSystemTest < ApplicationSystemTestCase
 
   # The page slides in after a load; measure once it is in place
   def wait_for_main_settled
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 until evaluate_script("getComputedStyle(document.querySelector('main')).transform") == "none"
-    end
+    assert_selector "main", style: { transform: "none" }
   end
 
   def emulate_phone(width)
