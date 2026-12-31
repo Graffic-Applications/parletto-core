@@ -685,6 +685,50 @@ describe("useSlashCommands", () => {
       expect(mockNavigate).not.toHaveBeenCalled();
     });
 
+    describe("/darkmode (PCORE-971)", () => {
+      afterEach(() => document.documentElement.classList.remove("dark"));
+
+      it("turns dark mode on while light shows, sending nothing", async () => {
+        expect(await run("/darkmode")).toEqual({ handled: true });
+        expect(mockSetUser).toHaveBeenCalledWith({
+          id: 1,
+          name: "Ana",
+          theme: "dark",
+        });
+        expect(usersService.update).toHaveBeenCalledWith({ theme: "dark" });
+      });
+
+      it("turns it off while dark shows, Match system included", async () => {
+        document.documentElement.classList.add("dark");
+        expect(await run("/darkmode")).toEqual({ handled: true });
+        expect(usersService.update).toHaveBeenCalledWith({ theme: "light" });
+      });
+
+      it("puts the theme back when the save fails, keeping the text", async () => {
+        (usersService.update as jest.Mock).mockRejectedValueOnce(
+          new Error("offline")
+        );
+        expect(await run("/darkmode")).toEqual({ handled: false });
+        const revert = mockSetUser.mock.calls[1][0];
+        expect(revert({ id: 1, name: "Ana", theme: "dark" })).toEqual({
+          id: 1,
+          name: "Ana",
+          theme: undefined,
+        });
+        // A later pick is left alone
+        expect(revert({ id: 1, name: "Ana", theme: "light" })).toEqual({
+          id: 1,
+          name: "Ana",
+          theme: "light",
+        });
+      });
+    });
+
+    it("/saved opens the Saved page, sending nothing", async () => {
+      expect(await run("/saved")).toEqual({ handled: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/organizations/3/saved");
+    });
+
     it("in a thread offers and runs only its commands; the rest are sent as typed", async () => {
       (channelCommandsService.list as jest.Mock).mockResolvedValue({
         success: true,

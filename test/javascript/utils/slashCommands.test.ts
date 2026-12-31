@@ -127,6 +127,8 @@ describe("matchingSlashCommands", () => {
       "shortcuts",
       "prefs",
       "invite_people",
+      "darkmode",
+      "saved",
     ]);
   });
 
@@ -136,6 +138,7 @@ describe("matchingSlashCommands", () => {
       "status",
       "search",
       "shortcuts",
+      "saved",
     ]);
     expect(matchingSlashCommands("x")).toEqual([]);
     expect(matchingSlashCommands("invite_").map((c) => c.name)).toEqual([
@@ -256,6 +259,8 @@ describe("Slack's everyday commands", () => {
       "shortcuts",
       "prefs",
       "invite_people",
+      "darkmode",
+      "saved",
     ]) {
       expect(parseSlashCommand(`/${name}\n`)).toMatchObject({
         type: "command",

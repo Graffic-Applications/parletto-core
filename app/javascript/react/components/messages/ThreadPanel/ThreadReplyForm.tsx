@@ -37,7 +37,12 @@ import {
 
 // The slash commands of a thread's composer: the ones that don't act on
 // the conversation (PCORE-958)
-const THREAD_SLASH_COMMANDS: SlashCommandName[] = ["shortcuts", "prefs"];
+const THREAD_SLASH_COMMANDS: SlashCommandName[] = [
+  "shortcuts",
+  "prefs",
+  "darkmode",
+  "saved",
+];
 
 interface ThreadReplyFormProps {
   channelId: number;

@@ -36,7 +36,9 @@ export type SlashCommandName =
   | "rename"
   | "shortcuts"
   | "prefs"
-  | "invite_people";
+  | "invite_people"
+  | "darkmode"
+  | "saved";
 
 export interface SlashCommand {
   /** A built-in's SlashCommandName, or a bot's command */
@@ -114,6 +116,8 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
     name: "invite_people",
     hint: "Invite people to the organization by email",
   },
+  { name: "darkmode", hint: "Turn dark mode on or off" },
+  { name: "saved", hint: "Open your saved items" },
 ];
 
 const COMMAND_NAMES = new Set<string>(SLASH_COMMANDS.map((c) => c.name));

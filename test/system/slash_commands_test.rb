@@ -261,6 +261,30 @@ class SlashCommandsTest < ApplicationSystemTestCase
         %(filename="#{blob.filename}" filesize="#{blob.byte_size}" url="/uploads/#{blob.key}" presentation="gallery"></action-text-attachment>))
   end
 
+  # As ThemeTest's: the test Chrome follows the OS and is reused
+  def emulate_color_scheme(scheme)
+    features = scheme ? [ { name: "prefers-color-scheme", value: scheme } ] : []
+    page.driver.browser.execute_cdp("Emulation.setEmulatedMedia", features: features)
+  end
+
+  # The save follows the page's change
+  def wait_for_theme(theme)
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until @user.reload.theme == theme
+    end
+  end
+
+  def wait_for_user_loaded
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until page.evaluate_script(<<~JS)
+        performance.getEntriesByType("resource")
+          .some((e) => e.name.endsWith("/api/v1/users/current") && e.responseEnd > 0)
+      JS
+    end
+    # The response is applied just after it arrives
+    sleep 0.2
+  end
+
   def add_member(email, name, role: "member")
     person = create_user(email, name)
     @created_objects << OrganizationMembership.create!(user: person, organization: @organization, role: role)
@@ -391,5 +415,37 @@ class SlashCommandsTest < ApplicationSystemTestCase
     assert_text "Invite New Member"
     assert_selector "input#email:focus"
     assert_equal 0, @channel.messages.written.count
+  end
+
+  # PCORE-971
+  test "/darkmode turns dark mode on and off, and /saved in a thread opens Saved, sending nothing" do
+    emulate_color_scheme("light")
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Thread starter</div>")
+    refresh
+    assert_selector "main", style: { transform: "none" }
+    assert_selector "html:not(.dark)"
+    # The page's first read of the user, still Match system, would undo a
+    # theme set before it lands
+    wait_for_user_loaded
+
+    editor = type_command("/darkmode")
+    assert_selector "html.dark[data-theme='dark']"
+    assert_equal "", editor.text
+    wait_for_theme("dark")
+
+    type_command("/darkmode")
+    assert_selector "html:not(.dark)[data-theme='light']"
+    wait_for_theme("light")
+
+    message = find("#messages [data-message-id='#{root.id}']")
+    message.hover
+    within(message) { find("button[aria-label='Reply in thread']").click }
+    reply_composer = find("trix-editor[input='thread_message_content_#{root.id}']")
+    type_command("/saved", editor: reply_composer)
+    assert_current_path "/organizations/#{@organization.id}/saved"
+
+    assert_equal [ root.id ], @channel.messages.pluck(:id)
+  ensure
+    emulate_color_scheme(nil)
   end
 end
