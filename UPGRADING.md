@@ -1438,3 +1438,26 @@ The API changes:
 Rolling back to v0.1.50 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version, which removes the alias columns from `custom_emojis` and `users.notification_previews` (people who turned previews off get them back). Delete any aliases first (Organization settings → Emoji): rolled back with them in place, they would stay as custom emoji without an image, which v0.1.50 lists but can't show.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.51 → main
+
+Until v0.1.52 is released, this applies to an upgrade from v0.1.51 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261231163847_add_display_name_to_users.rb` adds `users.display_name` (string, null), for the optional "Display name" in Settings → About Me (Slack's display name). Everyone starts without one, so every name shows as before. The migration changes no other data, so the usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes, all of them additions. A user's `name` is still the full name wherever a user record is returned; where a name is shown for someone's messages it is now their display name when they set one:
+
+- **Users:** `GET` and `PATCH /api/v1/users/current` return `display_name` (null unless set) and `shown_name` (the display name, or else the full name), and `PATCH` takes `display_name` (blank clears it; more than 50 characters is a 422).
+- **Members and people:** `GET /api/v1/channels/:id/members` (paged or not), `GET /api/v1/channels/dm_members` and `GET /api/v1/people` add `display_name` to each person; `name`, the order and the member cursor stay on the full name. `GET /api/v1/people?q=` also matches the display name.
+- **Message authors:** a message's `user.name` (in channel, thread, search, pin, saved, mention and reminder payloads and the live message events) is the author's display name when set, and the message's `user` adds `full_name` and `display_name`. So are the reaction user names, the typing event's `user_name`, the `sender_name` of thread reply and new message notifications, and push titles and bodies.
+- **DM names:** a DM's `name` and its `members[].name` in the channel lists, and `dm_display_name` in the `new_channel` event, use the other members' display names.
+- **Search:** `from:` and `in:@` match the display name as well as the full name.
+
+Rolling back to v0.1.51 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which removes `users.display_name`; everyone is shown by their full name again.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
