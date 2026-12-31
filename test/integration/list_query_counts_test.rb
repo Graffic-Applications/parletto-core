@@ -57,6 +57,24 @@ class ListQueryCountsTest < ActionDispatch::IntegrationTest
     assert_includes messages.last["content"], "<i>5</i>"
   end
 
+  test "a page of messages loads its threads' repliers together" do
+    repliers = Array.new(3) { |i| new_member(i).tap { |m| ChannelMembership.create!(user: m, channel: @channel) } }
+    add_thread = -> {
+      root = Message.create!(user: @user, channel: @channel, content: "<div>Root</div>")
+      repliers.each { |m| Message.create!(user: m, channel: @channel, thread_root: root, content: "<div>Reply</div>") }
+      root
+    }
+    add_thread.call
+    path = "/api/v1/channels/#{@channel.id}/messages"
+    few = queries_for(path)
+
+    4.times { add_thread.call }
+    assert_equal few, queries_for(path)
+    roots = response.parsed_body["messages"]
+    assert_equal 5, roots.size
+    assert_equal repliers.reverse.map(&:id), roots.last["repliers"].map { |r| r["id"] }
+  end
+
   test "the channel browser counts members in one query" do
     members = Array.new(3) { |i| new_member(i) }
     add_channel = ->(i) {

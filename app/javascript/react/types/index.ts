@@ -202,6 +202,14 @@ export type MessageKind =
   | "system_private"
   | "system_converted";
 
+// One face in a root's reply row (Message.thread_repliers)
+export interface ThreadReplier {
+  id: number;
+  name: string;
+  photo_url: string | null;
+  bot: boolean;
+}
+
 export interface Message {
   id: number;
   // "system_join" for the "Bo joined #General" line posted when someone
@@ -230,6 +238,9 @@ export interface Message {
   thread_unread_count?: number;
   // When the root's newest reply was posted, for its reply row
   last_reply_at?: string | null;
+  // The faces before "N replies": who wrote its live replies, whoever
+  // replied last first, at most three (people's reads only)
+  repliers?: ThreadReplier[];
   // The viewer's thread bell on a root message: null when they
   // aren't in the thread, which the server counts as muted
   thread_participation_muted?: boolean | null;

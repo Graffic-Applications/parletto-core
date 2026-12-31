@@ -31,6 +31,8 @@ class MessagePresenter
   # @option options [Hash] :thread_unread_counts root id => the viewer's new
   #   replies, with :last_reply_times (Message.last_reply_times); with them a
   #   root message has thread_unread_count and last_reply_at
+  # @option options [Hash] :thread_repliers Message.thread_repliers of the
+  #   page; with it, a root message has repliers
   # @option options [Set] :forwarded_channel_ids The viewer's channel ids among
   #   the page's forwarded messages (ChannelSummaries#forwarded_card_options),
   #   so a forward's card takes no membership query
@@ -82,6 +84,11 @@ class MessagePresenter
     if options.key?(:thread_unread_counts) && message.thread_root_id.nil?
       result[:thread_unread_count] = options[:thread_unread_counts].fetch(message.id, 0)
       result[:last_reply_at] = options[:last_reply_times][message.id]&.iso8601
+    end
+    # The faces before "N replies", whoever replied last first
+    # (Message.thread_repliers); people only
+    if options.key?(:thread_repliers) && message.thread_root_id.nil?
+      result[:repliers] = options[:thread_repliers].fetch(message.id, [])
     end
     result
   end

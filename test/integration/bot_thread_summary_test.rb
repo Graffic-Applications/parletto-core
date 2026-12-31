@@ -61,6 +61,8 @@ class BotThreadSummaryTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_summaries(by_id(response.parsed_body["messages"]))
+    # The reply row's faces are for people (docs/bots-api.md)
+    assert response.parsed_body["messages"].none? { |m| m.key?("repliers") }
   end
 
   test "after_id, before_id and around pages have them too" do
