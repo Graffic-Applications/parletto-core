@@ -143,6 +143,12 @@ describe("slash command suggestions", () => {
       "/dm @person [text]The same as /msg",
       "/search [text]Search messages",
       "/archiveArchive this channel",
+      "/collapseHide every image, video and link preview in this conversation",
+      "/expandShow every image, video and link preview in this conversation",
+      "/whoList the members of this conversation",
+      "/remove @personRemove someone from this channel",
+      "/kick @personThe same as /remove",
+      "/rename [new name]Rename this channel",
     ]);
     expect(selected()?.textContent).toMatch(/^\/shrug/);
     expect(editor().getAttribute("aria-expanded")).toBe("true");

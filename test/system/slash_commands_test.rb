@@ -1,4 +1,5 @@
 require "application_system_test_case"
+require "zlib"
 
 # Slash commands in the composer. "/" opens a list of commands,
 # /shrug sends the text with the shrug and /topic changes the header topic
@@ -90,7 +91,11 @@ class SlashCommandsTest < ApplicationSystemTestCase
   def type_command(command)
     editor = find("trix-editor")
     editor.click
-    editor.send_keys(command, :enter)
+    # A space after the command closes the list of commands; on a cold page
+    # it can still be open, and Enter would pick from it instead of sending
+    editor.send_keys("#{command} ")
+    assert_no_selector "[role=listbox][aria-label='Command suggestions']"
+    editor.send_keys(:enter)
     editor
   end
 
@@ -159,5 +164,96 @@ class SlashCommandsTest < ApplicationSystemTestCase
     assert_equal @organization.channels.find_by!(self_dm_user_id: @user.id), reminder.message.channel
     assert_includes reminder.message.content.to_plain_text, "send the release notes"
     assert_equal 0, @channel.messages.written.count
+  end
+
+  # A plain grey PNG
+  def png(width, height)
+    chunk = ->(type, data) { [ data.bytesize ].pack("N") + type + data + [ Zlib.crc32(type + data) ].pack("N") }
+    rows = ("\x00" + "\x80" * width) * height
+    "\x89PNG\r\n\x1a\n".b +
+      chunk.call("IHDR", [ width, height, 8, 0, 0, 0, 0 ].pack("NNCCCCC")) +
+      chunk.call("IDAT", Zlib::Deflate.deflate(rows.b)) +
+      chunk.call("IEND", "")
+  end
+
+  def post_photo(text)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(png(80, 60)), filename: "#{text.parameterize}.png",
+      content_type: "image/png", key: "organizations/#{@organization.id}/files/#{SecureRandom.alphanumeric(28)}.png")
+    Message.create!(user: @user, channel: @channel,
+      content: %(<div>#{text}</div><action-text-attachment sgid="#{blob.attachable_sgid}" content-type="image/png" ) +
+        %(filename="#{blob.filename}" filesize="#{blob.byte_size}" url="/uploads/#{blob.key}" presentation="gallery"></action-text-attachment>))
+  end
+
+  def add_member(email, name, role: "member")
+    person = create_user(email, name)
+    @created_objects << OrganizationMembership.create!(user: person, organization: @organization, role: role)
+    ChannelMembership.create!(user: person, channel: @channel)
+    person
+  end
+
+  test "/collapse hides every image in the conversation and /expand shows them, sending nothing" do
+    photos = [ post_photo("First photo"), post_photo("Second photo") ]
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    within("#messages") { assert_selector "img.attachment__preview-image", count: 2 }
+
+    type_command("/collapse")
+    within("#messages") do
+      assert_no_selector "img.attachment__preview-image"
+      photos.each do |photo|
+        assert_selector "article[data-message-id='#{photo.id}'] [data-media-toggle='collapsed']", text: /Show/
+      end
+    end
+
+    type_command("/expand")
+    within("#messages") do
+      assert_selector "img.attachment__preview-image", count: 2
+      assert_no_selector "[data-media-toggle='collapsed']"
+    end
+    assert_equal 2, @channel.messages.written.count
+  end
+
+  test "/who lists the channel's members to you only" do
+    add_member("slash-bo@example.com", "Bo Diaz")
+
+    type_command("/who")
+
+    assert_text "2 members in #release-planning"
+    assert_text "Olive Owner (you) and Bo Diaz"
+    assert_equal 0, @channel.messages.written.count
+  end
+
+  test "/rename renames the channel as the Rename dialog does" do
+    editor = type_command("/rename launch-week")
+
+    assert_text "Channel renamed to launch-week"
+    assert_equal "launch-week", @channel.reload.name
+    assert_equal 0, @channel.messages.written.count
+    assert_equal "", editor.text
+  end
+
+  test "/remove @person asks first and removes them; a member without permission is refused" do
+    bo = add_member("slash-bo@example.com", "Bo Diaz")
+    add_member("slash-cy@example.com", "Cy Lee")
+
+    using_session(:bo) do
+      log_in_as(bo)
+      visit organization_organization_channel_path(@organization, @channel)
+      assert_selector "main", style: { transform: "none" }
+      # Loaded, not the sidebar's entry: the page knows Bo may not remove
+      assert_text "Created by Olive Owner"
+      editor = type_command("/remove @Cy Lee")
+      assert_text "You can't remove people from this channel"
+      # The text stays for another try
+      assert_includes editor.text, "/remove @Cy Lee"
+      assert ChannelMembership.exists?(user: User.find_by!(email: "slash-cy@example.com"), channel: @channel)
+    end
+
+    type_command("/kick @Bo Diaz")
+    within("[role=alertdialog], [role=dialog]", text: "Remove Bo Diaz from #release-planning?") do
+      click_button "Remove"
+    end
+    assert_text "Removed Bo Diaz from #release-planning"
+    assert_not ChannelMembership.exists?(user: bo, channel: @channel)
   end
 end
