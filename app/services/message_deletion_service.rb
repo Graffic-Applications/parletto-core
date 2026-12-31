@@ -65,6 +65,11 @@ class MessageDeletionService
       message_id: message.id,
       channel_id: message.channel_id
     }
+    # A reply's root has one face fewer when it was its author's last reply
+    if (root_id = message.thread_root_id)
+      payload[:root_message_id] = root_id
+      payload[:repliers] = Message.thread_repliers_of([ root_id ]).fetch(root_id, [])
+    end
     message.channel.broadcast_recipients.find_each { |user| NotificationBroadcaster.deliver(user: user, payload: payload) }
   end
 

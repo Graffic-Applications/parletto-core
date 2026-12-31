@@ -140,17 +140,19 @@ class ThreadReplyService
   # sent: a query after the first broadcast waits on Solid Cable's writer.
   def broadcast_thread_reply
     replies_count = @root_message.replies.not_deleted.count
+    # The faces before the root's "N replies"
+    repliers = Message.thread_repliers_of([ @root_message.id ]).fetch(@root_message.id, [])
 
     ThreadParticipation.where(root_message_id: @root_message.id).includes(:user).find_in_batches do |batch|
       batch = batch.select { |participation| participant_recipient_ids.include?(participation.user_id) }
       on_badge = batch.select { |participation| on_channel_badge?(participation) }.map(&:user)
       unread_counts = on_badge.empty? ? {} : User.unread_counts_payloads(on_badge)
-      batch.each { |participation| deliver_thread_reply(participation, replies_count, unread_counts) }
+      batch.each { |participation| deliver_thread_reply(participation, replies_count, repliers, unread_counts) }
     end
   end
 
   # One participant's events for the reply, in order
-  def deliver_thread_reply(participation, replies_count, unread_counts)
+  def deliver_thread_reply(participation, replies_count, repliers, unread_counts)
     user = participation.user
     fields = {
       organization_id: @organization.id,
@@ -160,7 +162,8 @@ class ThreadReplyService
       sender_name: @message.user.name,
       timestamp: @message.created_at.iso8601,
       message_html: render_message(@message),
-      replies_count: replies_count
+      replies_count: replies_count,
+      repliers: repliers
     }
 
     if user.id == @message.user_id

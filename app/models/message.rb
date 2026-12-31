@@ -275,6 +275,44 @@ class Message < ApplicationRecord
     not_deleted.where(thread_root_id: root_ids).group(:thread_root_id).maximum(:created_at)
   end
 
+  # How many faces a root's reply row shows, as in Slack
+  THREAD_REPLIERS_LIMIT = 3
+
+  # Per root among +messages+ with replies, the people who wrote its replies
+  # that aren't deleted, whoever replied last first, at most
+  # THREAD_REPLIERS_LIMIT, as { id:, name:, photo_url:, bot: } for the
+  # reply row's faces. App messages have no face. Four queries (the
+  # grouped replies, the users, their photos) however many roots, none when
+  # no root has replies.
+  def self.thread_repliers(messages)
+    thread_repliers_of(messages.select { |message| message.thread_root_id.nil? && message.replies_count.to_i > 0 }.map(&:id))
+  end
+
+  # Message.thread_repliers by the roots' ids, for a reply's broadcast
+  def self.thread_repliers_of(root_ids)
+    return {} if root_ids.empty?
+
+    latest = not_deleted.where(thread_root_id: root_ids, app_name: nil).group(:thread_root_id, :user_id)
+      .pluck(:thread_root_id, :user_id, Arel.sql("MAX(messages.id)"))
+    by_root = latest.group_by(&:first).transform_values do |rows|
+      rows.sort_by { |_, _, last_id| -last_id }.first(THREAD_REPLIERS_LIMIT).map { |_, user_id, _| user_id }
+    end
+    users = User.where(id: by_root.values.flatten.uniq).includes(photo_attachment: :blob).index_by(&:id)
+    by_root.transform_values do |user_ids|
+      user_ids.filter_map { |user_id| users[user_id]&.then { |user| replier_json(user) } }
+    end
+  end
+
+  # One face in a reply row: the user shape a message's own user has
+  def self.replier_json(user)
+    {
+      id: user.id,
+      name: user.name,
+      photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
+      bot: user.bot?
+    }
+  end
+
   # For bot reads: per root among +messages+, how many replies
   # aren't deleted and the newest one's id, in one query. replies_count
   # counts deleted replies too. Roots with no live reply are left out.

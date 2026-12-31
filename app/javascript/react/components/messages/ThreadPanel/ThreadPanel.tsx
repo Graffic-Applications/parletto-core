@@ -523,6 +523,20 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
       handleReactionUpdate(data);
       handleLinkPreview(data);
 
+      // The root's faces, as the channel's copy of it has them, after a
+      // reply arrives or is deleted
+      const repliers = data.repliers;
+      if (
+        (data.type === "thread_reply" ||
+          data.type === "own_thread_reply" ||
+          data.type === "message_delete") &&
+        data.channel_id === channelId &&
+        data.root_message_id === rootMessage.id &&
+        Array.isArray(repliers)
+      ) {
+        setRoot((prev) => ({ ...prev, repliers }));
+      }
+
       if (
         data.type === "message_delete" &&
         data.channel_id === channelId &&

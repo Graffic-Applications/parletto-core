@@ -17,6 +17,7 @@ import { MessageContextMenu } from "./MessageContextMenu";
 import { MessageBottomSheet } from "./MessageBottomSheet";
 import { DeletedMessageDialog } from "../dialogs/DeletedMessageDialog";
 import { UserPopover } from "../ui/UserPopover";
+import { UserAvatar } from "../ui/UserAvatar";
 import { LinkPreviewCard } from "./LinkPreviewCard";
 import { MessageUnfurlCard } from "./MessageUnfurlCard";
 import { useLongPress } from "../../lib/hooks/useLongPress";
@@ -816,19 +817,35 @@ export const Message: React.FC<MessageProps> = ({
                   className="text-parletto-plum hover:text-parletto-plum/90 text-xs font-medium inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left min-h-11 md:min-h-0 cursor-pointer"
                   onClick={() => onViewThread?.(message.id)}
                 >
-                  <svg
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
-                    />
-                  </svg>
+                  {/* Who is talking in the thread, as in Slack; the
+                      bubble only when the server sent no faces */}
+                  {message.repliers?.length ? (
+                    <span data-thread-repliers className="flex -space-x-1">
+                      {message.repliers.map((replier) => (
+                        <UserAvatar
+                          key={replier.id}
+                          name={replier.name}
+                          photoUrl={replier.photo_url}
+                          size="xs"
+                          className="ring-2 ring-white"
+                        />
+                      ))}
+                    </span>
+                  ) : (
+                    <svg
+                      className="w-3.5 h-3.5"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"
+                      />
+                    </svg>
+                  )}
                   <span className={threadUnread > 0 ? "font-bold" : undefined}>
                     {message.reply_count}{" "}
                     {message.reply_count === 1 ? "reply" : "replies"}

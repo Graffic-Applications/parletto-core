@@ -76,6 +76,17 @@ export const useNotificationHandlers = <T extends Message>({
         data.message_id &&
         (!shouldProcess || shouldProcess(data))
       ) {
+        // A deleted reply's root may lose a face
+        const repliers = data.repliers;
+        if (data.root_message_id && Array.isArray(repliers)) {
+          setMessages((prev) =>
+            prev.map((message) =>
+              message.id === data.root_message_id
+                ? { ...message, repliers }
+                : message
+            )
+          );
+        }
         messagesService
           .after(channelId, data.message_id - 1, undefined, 1)
           .then((response) => {
@@ -178,6 +189,9 @@ export const useNotificationHandlers = <T extends Message>({
                 reply_count: data.replies_count as number,
                 ...(typeof data.timestamp === "string" && {
                   last_reply_at: data.timestamp,
+                }),
+                ...(Array.isArray(data.repliers) && {
+                  repliers: data.repliers,
                 }),
               };
             }

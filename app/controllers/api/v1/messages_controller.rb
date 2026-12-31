@@ -736,7 +736,9 @@ module Api
           thread_mutes: states.transform_values(&:first),
           thread_following: followed,
           thread_unread_counts: states.to_h { |id, (_, count)| [ id, followed.include?(id) ? count : 0 ] },
-          last_reply_times: Message.last_reply_times(messages)
+          last_reply_times: Message.last_reply_times(messages),
+          # The faces before "N replies"
+          thread_repliers: Message.thread_repliers(messages)
         }
       end
 
