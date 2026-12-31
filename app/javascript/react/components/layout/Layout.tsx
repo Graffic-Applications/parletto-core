@@ -254,8 +254,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
   // Alt+Up/Down opens the sidebar row above or below the open one
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
-  // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, and Cmd+[ ] or
-  // Alt+Left/Right go back and forward, as in Slack
+  // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, L the channel browser
+  // and Y "Set a status", and Cmd+[ ] or Alt+Left/Right go back and
+  // forward, as in Slack
   useNavigationShortcuts({
     unreads: unreadsPath,
     threads: threadsPath,
@@ -263,6 +264,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     saved: savedPath,
     drafts: draftsPath,
     directMessage: dmsNewPath,
+    browseChannels: channelsNewPath,
   });
   // Shift+Esc or the organization menu clears every badge here
   // Set yourself as away / active, the same as /away and /active
