@@ -38,6 +38,8 @@ class KeyboardShortcutsTest < ApplicationSystemTestCase
         "Bulleted list" => "8", "Numbered list" => "7", "Quote" => "9" }.each do |label, key|
         assert_equal "#{mod}+Shift+#{key}", keys[label], label
       end
+      # Paste and match style (PCORE-952)
+      assert_equal "#{mod}+Shift+V", keys["Paste as plain text, without the formatting"]
       within("section[aria-label='Slash commands']") { assert_text "/shrug [text]" }
     end
 
