@@ -278,6 +278,16 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     },
     [editorRef]
   );
+  // Cmd/Ctrl+U: the menu's Upload from your computer (File on a phone), the
+  // plain multi-file chooser. Its input is mounted while the menu is closed.
+  const openFileChooser = React.useCallback(() => {
+    setAttachMenuOpen(false);
+    containerRef.current
+      ?.querySelector<HTMLInputElement>(
+        "input[data-attach-input='upload'], input[data-attach-input='file']"
+      )
+      ?.click();
+  }, []);
 
   // The emoji button opens the picker, which inserts at the caret the
   // editor had when the button was pressed. The button keeps the editor's
@@ -567,6 +577,7 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
       slashAutocomplete.isOpen ||
       emojiAutocomplete.isOpen,
     disabled,
+    onAttachFiles: openFileChooser,
   });
 
   // "```", "1. ", "* " and "- " start a code block or list; ":) " → "🙂 "

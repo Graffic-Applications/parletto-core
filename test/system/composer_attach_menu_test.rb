@@ -5,12 +5,13 @@ require "application_system_test_case"
 # Camera and File. A picked GIF is sent as it is, so it keeps animating.
 # PCORE-913: with a mouse it opens Slack's "+" menu (Upload from your
 # computer, the recorders), and both menus end with Create: Poll, Remind me,
-# Document.
+# Document. PCORE-941: Cmd/Ctrl+U in a composer opens the same chooser.
 class ComposerAttachMenuTest < ApplicationSystemTestCase
   ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36".freeze
   COMPOSER = "trix-editor[aria-label^='Message']".freeze
   ATTACH = "trix-toolbar .trix-button--icon-attach".freeze
   MENU = "[role='menu'][aria-label='Attach']".freeze
+  REPLY_COMPOSER = "trix-editor[aria-label='Reply in thread']".freeze
 
   def setup
     @created_objects = []
@@ -105,6 +106,40 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
     assert_selector "#{COMPOSER} figure.attachment--preview[data-trix-attachment*='data-trix-blob-id']"
   end
 
+  test "Ctrl+U opens the file chooser and the picked file is sent; Ctrl+Shift+U still adds a link" do
+    open_channel
+    record_file_chooser
+    composer = find(COMPOSER)
+    composer.click
+
+    composer.send_keys([ :control, "u" ])
+    assert_equal [ "file" ], opened_choosers
+    assert_no_selector MENU
+    assert_no_selector "[data-trix-link-popover]"
+    find("input[data-attach-input='file']", visible: false)
+      .attach_file(file_fixture("tiny.gif"), make_visible: true)
+    assert_selector "#{COMPOSER} figure.attachment--preview[data-trix-attachment*='data-trix-blob-id']"
+
+    composer.send_keys([ :control, :shift, "u" ])
+    assert_selector "[data-trix-link-popover]"
+    assert_equal [ "file" ], opened_choosers
+  end
+
+  test "Ctrl+U in the thread composer opens its own chooser" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Thread root</div>")
+    visit organization_organization_channel_thread_path(@organization, @channel, root)
+    composer = find("#{REPLY_COMPOSER}:focus")
+    record_file_chooser
+
+    composer.send_keys([ :control, "u" ])
+    assert_equal [ "file" ], opened_choosers
+    thread_composer = composer.find(:xpath, "ancestor::*[.//input[@data-attach-input='file']][1]")
+    thread_composer.find("input[data-attach-input='file']", visible: false)
+      .attach_file(file_fixture("tiny.gif"), make_visible: true)
+    assert_selector "#{REPLY_COMPOSER} figure.attachment--preview[data-trix-attachment*='data-trix-blob-id']"
+    assert_no_selector "#{COMPOSER} figure"
+  end
+
   test "on a 390px phone the menu fits on screen and Remind me opens its dialog" do
     cdp("Emulation.setUserAgentOverride", userAgent: ANDROID_UA)
     cdp("Emulation.setTouchEmulationEnabled", enabled: true, maxTouchPoints: 5)
@@ -139,6 +174,22 @@ class ComposerAttachMenuTest < ApplicationSystemTestCase
     # A touch screen doesn't focus the composer on open (PCORE-682)
     assert_selector COMPOSER
     assert_selector "main", style: { transform: "none" }
+  end
+
+  # Records which chooser opens, in place of the browser's file dialog
+  def record_file_chooser
+    execute_script(<<~JS)
+      window.__openedChoosers = [];
+      HTMLInputElement.prototype.click = function () {
+        if (this.type === "file") window.__openedChoosers.push(this.dataset.attachInput);
+      };
+    JS
+  end
+
+  def opened_choosers
+    choosers = []
+    wait_until { (choosers = evaluate_script("window.__openedChoosers")).any? }
+    choosers
   end
 
   def wait_for_document
