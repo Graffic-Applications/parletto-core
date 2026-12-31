@@ -6,6 +6,11 @@ import { useNewItemsPill } from "./useNewItemsPill";
 // as when the list opens on it
 export const UNREAD_DIVIDER_OFFSET_PX = 8;
 
+// The same, under the date divider that floats at the top (PCORE-926)
+export const unreadDividerOffset = (container: HTMLElement) =>
+  UNREAD_DIVIDER_OFFSET_PX +
+  (container.querySelector<HTMLElement>("[data-date-divider]")?.offsetHeight ?? 0);
+
 const DIVIDER_SELECTOR = "[data-unread-divider]";
 
 type DividerPlace = "above" | "inView" | "below";
@@ -72,7 +77,7 @@ export const useUnreadJumpPill = (
       container.scrollTop +
       divider.getBoundingClientRect().top -
       container.getBoundingClientRect().top -
-      UNREAD_DIVIDER_OFFSET_PX;
+      unreadDividerOffset(container);
     if (typeof container.scrollTo === "function") {
       container.scrollTo({ top, behavior: scrollBehavior() });
     } else {

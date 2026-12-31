@@ -63,7 +63,7 @@ class UnreadJumpPillSystemTest < ApplicationSystemTestCase
     end
     # Opened on the divider: no pill there
     assert_no_selector PILL
-    assert_operator divider_offset, :<, 50
+    assert_operator divider_offset, :<, near_top
 
     page.execute_script(<<~JS)
       const list = document.getElementById("messages");
@@ -78,7 +78,7 @@ class UnreadJumpPillSystemTest < ApplicationSystemTestCase
     assert_no_selector PILL
     assert_until do
       offset = divider_offset
-      offset >= 0 && offset < 50
+      offset >= 0 && offset < near_top
     end
     # Seen: scrolling back down doesn't bring it back
     page.execute_script(<<~JS)
@@ -95,6 +95,11 @@ class UnreadJumpPillSystemTest < ApplicationSystemTestCase
       document.querySelector("[data-unread-divider]").getBoundingClientRect().top -
         document.getElementById("messages").getBoundingClientRect().top
     JS
+  end
+
+  # Just below the top: under the floating date pill (PCORE-926)
+  def near_top
+    50 + page.evaluate_script("document.querySelector('[data-date-divider]').offsetHeight")
   end
 
   def assert_until(timeout: 5)
