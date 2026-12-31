@@ -210,19 +210,23 @@ class Channel < ApplicationRecord
 
   # Check if user can archive this channel
   # Only organization owners/admins or channel creator can archive
-  # General channel cannot be archived
+  # General channel and DMs cannot be archived (a revoked bot's DM is
+  # archived by the system, for good)
   def can_be_archived_by?(user)
     return false unless user
     return false if general? # General channel cannot be archived
+    return false if dm?
 
     user.owner_of?(organization) || created_by_id == user.id
   end
 
   # Check if user can delete this channel
-  # Same as archive, but General channel cannot be deleted
+  # Same as archive: never the General channel or a DM (Close conversation
+  # is a DM's way out)
   def can_be_deleted_by?(user)
     return false unless user
     return false if general? # General channel cannot be deleted
+    return false if dm?
 
     user.owner_of?(organization) || created_by_id == user.id
   end

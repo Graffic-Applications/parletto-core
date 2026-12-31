@@ -369,10 +369,15 @@ const ChannelShowPageContent: React.FC = () => {
   });
 
   // Determine if user can delete channel
-  // User can delete if they're an owner and channel is not "General"
+  // User can delete if they're an owner and channel is not "General" or a
+  // DM (a DM has Close conversation instead; the server refuses it too)
   // Note: We could also check if user is the creator, but created_by_id is not in the API response
   const isOwner = userRole === "owner";
-  const canDelete = channel ? channel.name !== "General" && isOwner : false;
+  const canDelete = channel
+    ? channel.name !== "General" &&
+      channel.kind !== "direct_message" &&
+      isOwner
+    : false;
   // The server decides: never for DMs, creator or owner for private channels
   const canAddPeople = !!channel?.can_add_members;
   // Same, but the General channel keeps its name
