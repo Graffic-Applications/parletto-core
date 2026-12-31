@@ -29,8 +29,10 @@ describe("PhotoCropDialog", () => {
     onSave.mockReset();
     onCancel.mockReset();
     (renderCrop as jest.Mock).mockReset().mockResolvedValue(cropped);
-    URL.createObjectURL = jest.fn(() => "blob:photo");
-    URL.revokeObjectURL = jest.fn();
+    // jsdom has no canvas
+    HTMLCanvasElement.prototype.getContext = jest.fn(() => ({
+      drawImage: jest.fn(),
+    })) as unknown as typeof HTMLCanvasElement.prototype.getContext;
   });
 
   afterEach(() => {
@@ -39,7 +41,7 @@ describe("PhotoCropDialog", () => {
   });
 
   const frame = () => document.querySelector<HTMLElement>("[data-testid=photo-crop-frame]")!;
-  const photo = () => frame().querySelector("img")!;
+  const photo = () => frame().querySelector("canvas")!;
   const button = (name: string) =>
     [...document.querySelectorAll("button")].find((b) => b.textContent === name)!;
   const press = async (key: string, target: Element = frame()) => {
@@ -48,15 +50,15 @@ describe("PhotoCropDialog", () => {
     });
   };
 
-  // jsdom loads no images: give the photo a size and fire its load
+  // jsdom decodes no images: the photo is a bitmap of the given size
+  let bitmap: { width: number; height: number; close: jest.Mock };
   const open = async (width = 1200, height = 800) => {
+    bitmap = { width, height, close: jest.fn() };
+    (globalThis as unknown as { createImageBitmap: jest.Mock }).createImageBitmap = jest.fn(
+      async () => bitmap,
+    );
     await act(async () => {
       root.render(<PhotoCropDialog file={file} onSave={onSave} onCancel={onCancel} />);
-    });
-    Object.defineProperty(photo(), "naturalWidth", { value: width });
-    Object.defineProperty(photo(), "naturalHeight", { value: height });
-    await act(async () => {
-      photo().dispatchEvent(new Event("load"));
     });
   };
 
@@ -88,7 +90,7 @@ describe("PhotoCropDialog", () => {
   it("saves the crop on Enter", async () => {
     await open();
     await press("Enter");
-    expect(renderCrop).toHaveBeenCalledWith(photo(), { cx: 600, cy: 400, zoom: 1 }, file);
+    expect(renderCrop).toHaveBeenCalledWith(bitmap, { cx: 600, cy: 400, zoom: 1 }, file);
     expect(onSave).toHaveBeenCalledWith(cropped);
     expect(onCancel).not.toHaveBeenCalled();
   });
@@ -107,6 +109,13 @@ describe("PhotoCropDialog", () => {
     await open();
     await press("Enter", button("Cancel"));
     expect(renderCrop).not.toHaveBeenCalled();
+  });
+
+  it("draws the photo on a canvas, never from a URL", async () => {
+    await open();
+    expect(createImageBitmap).toHaveBeenCalledWith(file, { imageOrientation: "from-image" });
+    expect(document.querySelector("[role=dialog] img")).toBeNull();
+    expect(document.querySelectorAll("[role=dialog] canvas")).toHaveLength(2);
   });
 
   it("Escape cancels", async () => {

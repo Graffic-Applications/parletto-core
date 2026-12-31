@@ -30,6 +30,39 @@ interface PhotoCropDialogProps {
   onCancel: () => void;
 }
 
+// The photo on screen is drawn at most this many pixels on its longer side;
+// Save crops from the full-size bitmap
+const DISPLAY_SIZE = 1024;
+
+// The whole photo, drawn from the decoded bitmap and placed (as percentages)
+// so that the frame shows the crop. A canvas rather than an <img>, so no URL
+// made from the file ever reaches the DOM.
+const PhotoCanvas: React.FC<{
+  bitmap: ImageBitmap;
+  style: React.CSSProperties;
+  maxSize: number;
+}> = ({ bitmap, style, maxSize }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height));
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  useEffect(() => {
+    ref.current?.getContext("2d")?.drawImage(bitmap, 0, 0, width, height);
+  }, [bitmap, width, height]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={width}
+      height={height}
+      aria-hidden="true"
+      className="absolute max-w-none select-none"
+      style={style}
+    />
+  );
+};
+
 // A key press moves the frame by this share of its side, or zooms by this factor
 const KEY_STEP = 0.05;
 const KEY_ZOOM = 1.1;
@@ -40,31 +73,36 @@ const KEY_ZOOM = 1.1;
  * slider or +/- to zoom. The round guide and preview match the avatars.
  */
 export const PhotoCropDialog: React.FC<PhotoCropDialogProps> = ({ file, onSave, onCancel }) => {
-  const [url, setUrl] = useState<string | null>(null);
-  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
   const [crop, setCrop] = useState<Crop>({ cx: 0, cy: 0, zoom: 1 });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const frameRef = useRef<HTMLDivElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
 
+  // Decoded in code (EXIF orientation applied), never through a URL
   useEffect(() => {
-    setNatural(null);
+    setBitmap(null);
     setSaving(false);
     setError(null);
     if (!file) return;
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
+    let cancelled = false;
+    let decoded: ImageBitmap | null = null;
+    createImageBitmap(file, { imageOrientation: "from-image" })
+      .then((result) => {
+        decoded = result;
+        if (cancelled) return result.close();
+        setCrop(initialCrop(result.width, result.height));
+        setBitmap(result);
+      })
+      .catch(() => !cancelled && setError("Could not read this image."));
+    return () => {
+      cancelled = true;
+      decoded?.close();
+    };
   }, [file]);
 
-  const handleLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-    const { naturalWidth: width, naturalHeight: height } = e.currentTarget;
-    if (!width || !height) return;
-    setNatural({ width, height });
-    setCrop(initialCrop(width, height));
-  };
+  const natural = bitmap && { width: bitmap.width, height: bitmap.height };
 
   const pan = (dx: number, dy: number) => {
     const frame = frameRef.current;
@@ -78,10 +116,10 @@ export const PhotoCropDialog: React.FC<PhotoCropDialogProps> = ({ file, onSave, 
   };
 
   const save = async () => {
-    if (!file || !natural || !imageRef.current || saving) return;
+    if (!file || !bitmap || saving) return;
     setSaving(true);
     try {
-      onSave(await renderCrop(imageRef.current, crop, file));
+      onSave(await renderCrop(bitmap, crop, file));
     } catch (err: unknown) {
       setError((err as { message?: string }).message || "Could not crop the photo.");
       setSaving(false);
@@ -153,17 +191,12 @@ export const PhotoCropDialog: React.FC<PhotoCropDialogProps> = ({ file, onSave, 
     }
   };
 
-  const placement = natural ? imagePlacement(crop, natural.width, natural.height) : null;
-  const photo = (ref?: React.Ref<HTMLImageElement>) =>
-    url && (
-      <img
-        ref={ref}
-        src={url}
-        alt=""
-        draggable={false}
-        onLoad={ref ? handleLoad : undefined}
-        className="absolute max-w-none select-none"
-        style={placement ?? { visibility: "hidden" }}
+  const photo = (maxSize: number) =>
+    bitmap && (
+      <PhotoCanvas
+        bitmap={bitmap}
+        maxSize={maxSize}
+        style={imagePlacement(crop, bitmap.width, bitmap.height)}
       />
     );
 
@@ -201,7 +234,7 @@ export const PhotoCropDialog: React.FC<PhotoCropDialogProps> = ({ file, onSave, 
             onWheel={(e) => zoomTo((z) => z * Math.exp(-e.deltaY * 0.002))}
             className="relative mx-auto aspect-square w-full max-w-80 overflow-hidden rounded-md bg-gray-900 cursor-grab active:cursor-grabbing touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-parletto-plum focus-visible:ring-offset-2"
           >
-            {photo(imageRef)}
+            {photo(DISPLAY_SIZE)}
             {/* The avatar's circle; the corners are cut off where it is shown */}
             <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_9999px_rgba(0,0,0,0.5)] ring-2 ring-white/80" />
           </div>
@@ -225,7 +258,7 @@ export const PhotoCropDialog: React.FC<PhotoCropDialogProps> = ({ file, onSave, 
               aria-hidden="true"
               className="relative ml-2 h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-gray-200 bg-gray-100"
             >
-              {photo()}
+              {photo(256)}
             </div>
           </div>
 

@@ -100,12 +100,8 @@ export const outputName = (inputName: string, type: string) =>
   `${inputName.replace(/\.[^.]*$/, "") || "photo"}.${type === "image/jpeg" ? "jpg" : "png"}`;
 
 /** Draws the framed square to a canvas and returns it as a file */
-export const renderCrop = (
-  image: HTMLImageElement,
-  crop: Crop,
-  file: File,
-): Promise<File> => {
-  const { sx, sy, size } = cropSourceRect(crop, image.naturalWidth, image.naturalHeight);
+export const renderCrop = (image: ImageBitmap, crop: Crop, file: File): Promise<File> => {
+  const { sx, sy, size } = cropSourceRect(crop, image.width, image.height);
   const side = outputSize(size);
   const type = outputType(file.type);
   const canvas = document.createElement("canvas");

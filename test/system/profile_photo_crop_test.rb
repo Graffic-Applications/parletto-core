@@ -17,12 +17,12 @@ class ProfilePhotoCropTest < ApplicationSystemTestCase
     within "[role=dialog]" do
       assert_text "Adjust your photo"
       frame = find("[data-testid=photo-crop-frame]")
-      assert_selector "[data-testid=photo-crop-frame] img[style*='width: 160%']"
+      assert_selector "[data-testid=photo-crop-frame] canvas[style*='width: 160%']"
       frame.send_keys "+"
-      assert_no_selector "[data-testid=photo-crop-frame] img[style*='width: 160%']"
-      left = frame.find("img").style("left")["left"]
+      assert_no_selector "[data-testid=photo-crop-frame] canvas[style*='width: 160%']"
+      left = frame.find("canvas").style("left")["left"]
       page.driver.browser.action.drag_and_drop_by(frame.native, -40, 0).perform
-      assert_operator frame.find("img").style("left")["left"].to_f, :<, left.to_f
+      assert_operator frame.find("canvas").style("left")["left"].to_f, :<, left.to_f
       click_button "Save"
     end
 
