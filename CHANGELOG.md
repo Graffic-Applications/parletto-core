@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Esc marks the channel or DM you are looking at as read, as in Slack (Shift+Esc still marks everything read). It only does so when Esc has nothing else to do: an open dialog, menu, picker, the emoji, mention or command list, the thread panel or a search field takes it first, and Esc again then marks the channel read. In the composer the draft and caret stay. Listed in the keyboard shortcuts dialog. No migration, no API change (PCORE-922).
+
 ## [0.1.44] - 2026-12-31
 
 On a computer the composer's attach button opens Slack's "+" menu (upload, voice and video clips, poll, reminder, document), a "Jump to present ↓" pill takes you back to the newest messages from history, very long messages fold with Show more / Show less, mentions of you get Slack's highlighted yellow chip, mentioning someone who isn't in the channel and can't be added tells you they won't be notified, and a draft's pencil sits at the right end of its sidebar row, all as in Slack. Upgrading from v0.1.43 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: post, reply and edit responses gain an `unresolved_mentions` field, which bots that ignore unknown fields can skip. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0143--v0144).
@@ -20,7 +24,6 @@ On a computer the composer's attach button opens Slack's "+" menu (upload, voice
 - Mentions of you (@your name, @channel, @here and the user groups you are in) show as a highlighted yellow chip in messages, threads, search, pinned and saved lists, Activity and Mentions, a muted amber in the dark theme, as in Slack; mentions of other people keep the plum chip (PCORE-916).
 - Mentioning someone who isn't in the channel, when you can't add them (a private channel you don't own, a guest outside it), tells you so, as Slack's not-in-channel notice: a line under your message, only for you and not stored, says "Bo isn't in #general and won't be notified." (several: "Bo and Ann aren't …"). It goes with your next send, after about 10 seconds or with its ×, and works for channel messages, thread replies and edits. When you can add them they are still added, with no notice. Post, reply and edit responses have an additive `unresolved_mentions` list for this (PCORE-917).
 - A channel or DM with an unsent draft shows its pencil at the right end of the sidebar row, where Slack puts it, instead of after the name; while the row has unread messages the bold name or badge wins and the pencil comes back once it's read. Screen readers hear "Draft". Thread drafts stay on the Drafts page only. No migration, no API change (PCORE-921).
-- Esc marks the channel or DM you are looking at as read, as in Slack (Shift+Esc still marks everything read). It only does so when Esc has nothing else to do: an open dialog, menu, picker, the emoji, mention or command list, the thread panel or a search field takes it first, and Esc again then marks the channel read. In the composer the draft and caret stay. Listed in the keyboard shortcuts dialog. No migration, no API change (PCORE-922).
 
 ### Security
 
