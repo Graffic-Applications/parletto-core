@@ -120,6 +120,24 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
     ],
   },
   {
+    title: "Messages",
+    shortcuts: [
+      {
+        combos: [["Shift", "Tab"]],
+        description: "Focus the latest message, from the composer",
+      },
+      {
+        combos: [["↑"], ["↓"]],
+        description: "Move to the older or newer message",
+      },
+      {
+        combos: [["Home"], ["End"]],
+        description: "Move to the first or last loaded message",
+      },
+      { combos: [["Esc"], ["Tab"]], description: "Back to the composer" },
+    ],
+  },
+  {
     title: "Suggestions and channel search",
     shortcuts: [
       { combos: [["↑"], ["↓"]], description: "Move through the list" },

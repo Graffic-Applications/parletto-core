@@ -73,6 +73,7 @@ import {
 } from "../../lib/utils/unreadDivider";
 import { findLastEditableMessage } from "../../lib/utils/editLastMessage";
 import { openReactionPickerOnLatest } from "../../lib/utils/reactToLatestMessage";
+import { useMessageRovingFocus } from "../../lib/hooks/useMessageRovingFocus";
 import { groupMessages } from "../../lib/utils/messageGrouping";
 import {
   onPendingMessageSent,
@@ -129,6 +130,9 @@ export interface MessageListHandle {
   // Opens the reaction picker on the newest message, focus going back to
   // `returnFocusTo` when it closes; false when there is none
   reactToLatestMessage: (returnFocusTo: HTMLElement) => boolean;
+  // Shift+Tab in the composer: focuses the newest message, Esc going back to
+  // `returnFocusTo`; false when there is none
+  focusLatestMessage: (returnFocusTo: HTMLElement) => boolean;
 }
 
 interface LinkTarget {
@@ -481,7 +485,17 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       return true;
     };
 
-    // Expose openThread, editLastOwnMessage and reactToLatestMessage via ref
+    // ↑/↓ between the messages, Esc back to the channel's composer
+    const focusLatestMessage = useMessageRovingFocus(containerRef, {
+      getComposer: () =>
+        document.querySelector<HTMLElement>(
+          'trix-editor[input^="message_content_"]',
+        ),
+      listKey: listMounted,
+    });
+
+    // Expose openThread, editLastOwnMessage, reactToLatestMessage and
+    // focusLatestMessage via ref
     useImperativeHandle(ref, () => ({
       openThread: handleViewThread,
       editLastOwnMessage,
@@ -491,6 +505,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           messages,
           returnFocusTo
         ),
+      focusLatestMessage,
     }));
 
     // Handle opening thread panel. linkedReplyId (a message link to a reply)

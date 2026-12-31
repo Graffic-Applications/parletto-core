@@ -13,6 +13,7 @@ import { draftKey, useDraft } from "../../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../../lib/hooks/useEditLastOnArrowUp";
 import { useReactToLatestShortcut } from "../../../lib/hooks/useReactToLatestShortcut";
+import { useFocusMessagesShortcut } from "../../../lib/hooks/useFocusMessagesShortcut";
 import {
   composerKey,
   useComposerEdit,
@@ -46,6 +47,8 @@ interface ThreadReplyFormProps {
   onEditLast?: () => boolean;
   /** Cmd/Ctrl+Shift+\: react to the newest reply, true if the picker opened */
   onReactLatest?: (editor: HTMLElement) => boolean;
+  /** Shift+Tab: focus the newest reply, true if there was one */
+  onFocusMessages?: (editor: HTMLElement) => boolean;
   /** "Also send to #channel": the checkbox's label, none without it */
   alsoSendLabel?: string;
   /**
@@ -68,6 +71,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   setReplies,
   onEditLast,
   onReactLatest,
+  onFocusMessages,
   alsoSendLabel,
   queueSends = true,
 }) => {
@@ -99,6 +103,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   );
   useEditLastOnArrowUp(formRef, onEditLast);
   useReactToLatestShortcut(formRef, onReactLatest);
+  useFocusMessagesShortcut(formRef, onFocusMessages);
   const typingUsers = useTypingIndicator({
     channelId,
     threadRootId: rootMessageId,

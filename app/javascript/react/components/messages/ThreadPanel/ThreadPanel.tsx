@@ -41,6 +41,7 @@ import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
 import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
 import { openReactionPickerOnLatest } from "../../../lib/utils/reactToLatestMessage";
+import { useMessageRovingFocus } from "../../../lib/hooks/useMessageRovingFocus";
 import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 
 // The newest reply's id, or the root's when there are none (replies come after it)
@@ -687,6 +688,15 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     [root, replies]
   );
 
+  // Shift+Tab in the reply form: ↑/↓ between the root and its replies, Esc
+  // back to the reply form; ↑ onto the root loads older replies
+  const handleFocusMessages = useMessageRovingFocus(repliesContainerRef, {
+    getComposer: () =>
+      formRef.current?.querySelector<HTMLElement>("trix-editor") ?? null,
+    onReachStart:
+      hasMore && oldestId ? () => void loadOlderReplies() : undefined,
+  });
+
   return (
     <div
       ref={panelRef}
@@ -774,6 +784,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           setReplies={setReplies}
           onEditLast={handleEditLast}
           onReactLatest={handleReactLatest}
+          onFocusMessages={handleFocusMessages}
           alsoSendLabel={alsoSendLabel}
         />
       )}
