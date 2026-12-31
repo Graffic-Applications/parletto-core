@@ -236,7 +236,7 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
       ref={navRef}
       aria-label={pinsOnly ? "Pinned messages" : "Channel bookmarks"}
       data-testid="channel-bookmarks-bar"
-      className="relative flex items-center gap-1 h-8 px-4 border-b border-gray-200 bg-white overflow-hidden shrink-0"
+      className={`relative flex items-center gap-1 ${pinsOnly ? "h-11" : "h-8"} px-4 border-b border-gray-200 bg-white overflow-hidden shrink-0`}
     >
       {/* Every pill at its natural width, for fit() */}
       <div
@@ -268,7 +268,8 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
       <ChannelPinnedPill
         ref={pinnedRef}
         phone={pinsOnly}
-        className={PILL_CLASS}
+        // A finger's 44px on a phone
+        className={pinsOnly ? `${PILL_CLASS} h-11` : PILL_CLASS}
       />
       {shown.length > 0 && (
         <ul className="flex items-center gap-1 min-w-0">

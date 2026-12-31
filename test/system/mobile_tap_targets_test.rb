@@ -121,6 +121,12 @@ class MobileTapTargetsSystemTest < ApplicationSystemTestCase
     visit organization_organization_channel_path(@organization, @channel)
     # A phone's header has no Pinned button: it is in the channel details
     assert_selector "main", style: { transform: "none" }
+    # "1 Pinned" opens them in a bottom sheet (PCORE-931)
+    assert_tap_targets("[data-testid='channel-pinned-pill']")
+    find("[data-testid='channel-pinned-pill']").click
+    assert_tap_targets("[data-testid='pinned-messages-flyout'] button[aria-label='Close']")
+    find("[data-testid='pinned-messages-flyout'] button[aria-label='Close']").click
+    assert_no_selector "[data-testid='pinned-messages-flyout']"
     find("button[data-channel-details]").click
     find("[role='dialog'] [role='tab']", text: "Pinned").click
     assert_selector "[role='dialog'] ul[aria-label='Pinned messages']"

@@ -119,9 +119,9 @@ export const ChannelPinnedPill = forwardRef<HTMLButtonElement, ChannelPinnedPill
               type="button"
               onClick={() => close(true)}
               aria-label="Close"
-              className={`p-1.5 -mr-1.5 rounded text-gray-400 hover:text-gray-600 ${FOCUS_RING}`}
+              className={`${phone ? "p-3 -mr-3" : "p-1.5 -mr-1.5"} rounded text-gray-400 hover:text-gray-600 ${FOCUS_RING}`}
             >
-              <X className="w-4 h-4" />
+              <X className={phone ? "w-5 h-5" : "w-4 h-4"} />
             </button>
           </div>
         )}
