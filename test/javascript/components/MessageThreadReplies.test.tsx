@@ -95,4 +95,29 @@ describe("Thread reply row", () => {
 
     expect(row()).toBeNull();
   });
+
+  it("shows the repliers' faces before the count, in the order sent, instead of the bubble", () => {
+    render({
+      repliers: [
+        { id: 4, name: "Cal", photo_url: "https://example.test/cal.png", bot: false },
+        { id: 5, name: "deploy bot", photo_url: null, bot: true },
+      ],
+    });
+
+    const faces = row()!.querySelector("[data-thread-repliers]")!;
+    const avatars = faces.querySelectorAll("[data-testid='user-avatar']");
+    expect(avatars).toHaveLength(2);
+    expect(avatars[0].querySelector("img")?.getAttribute("src")).toBe("https://example.test/cal.png");
+    expect(avatars[1].textContent).toBe("D");
+    expect(faces.getAttribute("class")).toContain("-space-x-1");
+    expect(row()!.firstElementChild).toBe(faces);
+    expect(row()!.querySelector("svg")).toBeNull();
+  });
+
+  it("keeps the bubble and shows no faces without repliers", () => {
+    render({ repliers: [] });
+
+    expect(row()!.querySelector("[data-thread-repliers]")).toBeNull();
+    expect(row()!.querySelector("svg")).not.toBeNull();
+  });
 });

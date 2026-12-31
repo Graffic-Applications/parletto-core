@@ -12,7 +12,7 @@ import { Subscription } from "@rails/actioncable";
 import { disconnectConsumer, getConsumer } from "../lib/actioncable";
 import { useAuth } from "./AuthContext";
 import { confirmSignedOut } from "../lib/utils/signedOut";
-import { LinkPreview, NotificationLevel } from "../types";
+import { LinkPreview, NotificationLevel, ThreadReplier } from "../types";
 import { messagesService } from "../lib/services/messages";
 import { USER_GROUPS_QUERY_KEY } from "../lib/hooks/useMentionAutocomplete";
 import { invalidateMemberLists } from "../lib/memberLists";
@@ -65,6 +65,8 @@ export interface NotificationData {
   message_id?: number;
   root_message_id?: number;
   replies_count?: number;
+  // A thread's faces after a reply arrives or is deleted
+  repliers?: ThreadReplier[];
   unread_count?: number;
   reactions?: Array<{
     emoji: string;
