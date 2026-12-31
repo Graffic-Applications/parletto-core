@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Esc marks the channel or DM you are looking at as read, as in Slack (Shift+Esc still marks everything read). It only does so when Esc has nothing else to do: an open dialog, menu, picker, the emoji, mention or command list, the thread panel or a search field takes it first, and Esc again then marks the channel read. In the composer the draft and caret stay. Listed in the keyboard shortcuts dialog. No migration, no API change (PCORE-922).
+
 ### Fixed
 
 - An organization owner no longer sees "Delete channel" in a DM's or group DM's details; a DM has Close conversation, as in Slack. The API agrees: deleting, archiving or unarchiving a DM (self-DMs included) through the channel endpoints now answers 403 for everyone, owners and the DM's starter too. No migration (PCORE-854).

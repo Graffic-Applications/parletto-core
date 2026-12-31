@@ -403,6 +403,8 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
             onFocus={() => setOpen(true)}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
+                // Taken here, so it doesn't also mark the channel read
+                event.preventDefault();
                 if (onClose) onClose();
                 else clear();
               } else if (event.key === "Enter") {
@@ -523,6 +525,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({ organizationId, in
           role="region"
           aria-label="Search results"
           onKeyDown={(event) => {
+            if (event.key === "Escape") event.preventDefault();
             if (event.key === "Escape" && onClose) {
               onClose();
             } else if (event.key === "Escape") {
