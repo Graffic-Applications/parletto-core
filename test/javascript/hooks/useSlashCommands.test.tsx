@@ -382,6 +382,15 @@ describe("useSlashCommands", () => {
       expect(hook.reminder).toBeNull();
     });
 
+    it("/remind list opens the reminders list, sending nothing", async () => {
+      expect(await run("/remind LIST ")).toEqual({ handled: true });
+      await settle();
+      expect(hook.remindersListOpen).toBe(true);
+      expect(hook.reminder).toBeNull();
+      act(() => hook.closeRemindersList());
+      expect(hook.remindersListOpen).toBe(false);
+    });
+
     it("/remind for a channel or someone else is refused", async () => {
       expect(await run("/remind #general to stand up at 9am")).toEqual({
         handled: false,

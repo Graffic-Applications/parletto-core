@@ -67,7 +67,7 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   {
     name: "remind",
     args: "me [when] to [text]",
-    hint: "Set a reminder, e.g. /remind me in 20 minutes to call Bo",
+    hint: "Set a reminder, e.g. /remind me in 20 minutes to call Bo; /remind list shows yours",
   },
   {
     name: "dnd",
@@ -330,16 +330,20 @@ export type RemindArgs =
   /** at is null when no time was understood: the dialog asks for one */
   | { for: "me"; text: string; at: Date | null }
   /** "/remind #channel …" or "/remind @someone …": reminders are private */
-  | { for: "other"; target: string };
+  | { for: "other"; target: string }
+  /** "/remind list": the user's pending reminders, shown only to them */
+  | { for: "list" };
 
 /**
  * "/remind me in 20 minutes to call Bo", "/remind me to call Bo at 3pm",
- * "/remind me tomorrow call Bo"; "me" may be left out.
+ * "/remind me tomorrow call Bo"; "me" may be left out. "/remind list" lists
+ * them.
  */
 export function parseRemindArgs(
   args: string,
   now: Date = new Date()
 ): RemindArgs {
+  if (args.trim().toLowerCase() === "list") return { for: "list" };
   let words = args.trim().split(/\s+/).filter(Boolean);
   const first = words[0] ?? "";
   if (first.toLowerCase() === "me") words = words.slice(1);

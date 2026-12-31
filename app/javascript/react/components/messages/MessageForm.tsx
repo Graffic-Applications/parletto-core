@@ -29,6 +29,7 @@ import { CreatePollDialog } from "../dialogs/CreatePollDialog";
 import { ScheduledMessagesDialog } from "../dialogs/ScheduledMessagesDialog";
 import { SendLaterMenu } from "./SendLaterMenu";
 import { SlashRemindDialog } from "./SlashRemindDialog";
+import { RemindersListDialog } from "./RemindersListDialog";
 import { ScheduledCountBar, ScheduledForChip } from "./ScheduledNotices";
 import { useSendLater } from "../../lib/hooks/useSendLater";
 import { useBroadcastConfirm } from "../../lib/hooks/useBroadcastConfirm";
@@ -279,6 +280,10 @@ export const MessageForm: React.FC<MessageFormProps> = ({
           reminder={slashCommands.reminder}
           onClose={slashCommands.closeReminder}
         />
+      )}
+      {/* Mounted while /remind list has it open */}
+      {slashCommands.remindersListOpen && (
+        <RemindersListDialog open onClose={slashCommands.closeRemindersList} />
       )}
     </div>
   );

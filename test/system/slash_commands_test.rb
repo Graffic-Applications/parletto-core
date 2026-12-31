@@ -205,6 +205,44 @@ class SlashCommandsTest < ApplicationSystemTestCase
     assert_equal 0, @channel.messages.written.count
   end
 
+  test "/remind list shows only you your reminders, each with Delete, and sends nothing" do
+    type_command("/remind me tomorrow at 9 to send the release notes")
+    within("[role=dialog]", text: "Remind me") { click_button "Set reminder" }
+    assert_text "Reminder set for tomorrow at"
+    message = Message.create!(user: @user, channel: @channel, content: "<div>Ship the beta</div>")
+    MessageReminder.create!(user: @user, message: message, remind_at: 2.hours.from_now)
+    written = @channel.messages.written.count
+
+    type_command("/remind list")
+    within("[role=dialog]", text: "Your reminders") do
+      assert_text "Only you can see these."
+      within("ul[aria-label='Your reminders']") do
+        assert_selector "li", count: 2
+        assert_selector "li", text: "send the release notes"
+        assert_selector "li", text: "Olive Owner's message in #release-planning"
+        assert_selector "li", text: "Ship the beta"
+      end
+      find("button[aria-label='Delete reminder: send the release notes']").click
+      within("ul[aria-label='Your reminders']") do
+        assert_selector "li", count: 1
+        assert_no_text "send the release notes"
+      end
+    end
+    assert_equal [ message.id ], MessageReminder.where(user: @user).pluck(:message_id)
+    assert_equal written, @channel.messages.written.count
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    type_command("/remind list")
+    within("[role=dialog]", text: "Your reminders") do
+      assert_selector "ul[aria-label='Your reminders'] li", count: 1, text: "Ship the beta"
+      assert_no_text "send the release notes"
+      find("button[aria-label='Delete reminder: Ship the beta']").click
+      assert_text "You have no reminders."
+    end
+    assert_equal written, @channel.messages.written.count
+  end
+
   # A plain grey PNG
   def png(width, height)
     chunk = ->(type, data) { [ data.bytesize ].pack("N") + type + data + [ Zlib.crc32(type + data) ].pack("N") }
