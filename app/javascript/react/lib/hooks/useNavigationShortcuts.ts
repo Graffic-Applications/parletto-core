@@ -148,17 +148,20 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
       // Swallowed even at a history edge, so the browser's own back doesn't
       // leave the app
       event.preventDefault();
-      if (shortcut.kind === "page" && shortcut.page === "status") {
+      if (shortcut.kind === "history") {
+        if (canGoInHistory(shortcut.delta)) navigate(shortcut.delta);
+        return;
+      }
+      const { page } = shortcut;
+      if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
-      } else if (shortcut.kind === "page" && shortcut.page === "browseChannels") {
+      } else if (page === "browseChannels") {
         // The quick switcher's page, so Escape goes back here as from Mod+K
         const state: QuickSwitcherState = { quickSwitcherFrom: here };
         navigate(pagePaths.browseChannels, { state });
-      } else if (shortcut.kind === "page") {
-        navigate(pagePaths[shortcut.page]);
-      } else if (canGoInHistory(shortcut.delta)) {
-        navigate(shortcut.delta);
+      } else {
+        navigate(pagePaths[page]);
       }
     };
 

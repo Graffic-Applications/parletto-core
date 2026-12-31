@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Slack's /collapse and /expand, /who, /remove @person (or /kick) and /rename in the composer. /collapse hides every image, video and link preview in the open conversation and /expand shows them again, for this session; a message toggled afterwards keeps its own state. /who lists the conversation's members in a notice only you see. /remove asks "Remove Bo from #channel?" as Remove from channel does. /rename new-name renames the channel with the Rename dialog's checks, and /rename alone opens that dialog. Neither works in a DM, and both follow the same permissions as the channel details. The composer's command list and the keyboard shortcuts dialog list them. No migration, no API change (PCORE-933).
+- Slack's Ctrl+Shift+Y (⌘+Shift+Y on a Mac) opens "Set a status" in Settings → About Me with the caret in the status text, and Ctrl+Shift+L (⌘+Shift+L) opens the channel browser, where Escape goes back. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-940).
 
 ## [0.1.46] - 2026-12-31
 
