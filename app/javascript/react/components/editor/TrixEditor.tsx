@@ -483,8 +483,12 @@ export const TrixEditor: React.FC<TrixEditorProps> = ({
     offerKeywords: offerMentionKeywords,
   });
 
-  // ":thu" suggests 👍, and the organization's custom emoji
-  const { emojis: customEmojis } = useCustomEmoji();
+  // ":thu" suggests 👍, and the organization's custom emoji and aliases
+  const { emojis: imageEmojis, aliases: emojiAliases } = useCustomEmoji();
+  const customEmojis = React.useMemo(
+    () => [...imageEmojis, ...emojiAliases],
+    [imageEmojis, emojiAliases]
+  );
   const emojiAutocomplete = useEmojiAutocomplete({
     editorRef: editorRef as React.RefObject<HTMLElement | null>,
     customEmojis,

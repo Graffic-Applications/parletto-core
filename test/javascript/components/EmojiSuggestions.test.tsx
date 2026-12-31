@@ -45,7 +45,9 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => ({
 
 const mockCustomEmojis = {
   emojis: [{ id: 1, name: "thumbsup_parrot", url: "/uploads/parrot.png" }],
+  aliases: [],
   byName: new Map(),
+  standardAliases: new Map(),
 };
 jest.mock("../../../app/javascript/react/contexts/CustomEmojiContext", () => ({
   useCustomEmoji: () => mockCustomEmojis,

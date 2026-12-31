@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_31_094217) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_31_152317) do
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.text "body"
     t.datetime "created_at", null: false
@@ -217,6 +217,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_094217) do
     t.string "name", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.integer "alias_target_id"
+    t.string "alias_emoji"
+    t.index ["alias_target_id"], name: "index_custom_emojis_on_alias_target_id"
     t.index ["created_by_id"], name: "index_custom_emojis_on_created_by_id"
     t.index ["organization_id", "name"], name: "index_custom_emojis_on_organization_id_and_name", unique: true
     t.index ["organization_id"], name: "index_custom_emojis_on_organization_id"
@@ -748,6 +751,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_31_094217) do
   add_foreign_key "content_reports", "users", column: "reported_user_id", on_delete: :cascade
   add_foreign_key "content_reports", "users", column: "reporter_id", on_delete: :cascade
   add_foreign_key "content_reports", "users", column: "resolved_by_id", on_delete: :nullify
+  add_foreign_key "custom_emojis", "custom_emojis", column: "alias_target_id", on_delete: :cascade
   add_foreign_key "custom_emojis", "organizations"
   add_foreign_key "custom_emojis", "users", column: "created_by_id"
   add_foreign_key "document_comment_threads", "channel_documents"

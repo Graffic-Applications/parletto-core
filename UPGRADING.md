@@ -1420,7 +1420,7 @@ Nothing else changes: no new settings in `.env`, and neither the Android nor the
 
 ### v0.1.50 → main
 
-Until v0.1.51 is released, this applies to an upgrade from v0.1.50 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null), for "Include a preview of the message in each notification" in Settings → Notifications. Existing users get it on, so their notifications don't change. It changes no other data, so the usual `bin/backup` before an upgrade is enough:
+Until v0.1.51 is released, this applies to an upgrade from v0.1.50 to `main`. It has 2 new migrations, applied on the first boot. `db/migrate/20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null), for "Include a preview of the message in each notification" in Settings → Notifications. Existing users get it on, so their notifications don't change. `db/migrate/20261231152317_add_alias_targets_to_custom_emojis.rb` adds two empty columns to `custom_emojis` for custom emoji aliases: `alias_target_id` (a reference to another custom emoji, whose deletion deletes the alias) and `alias_emoji` (string). Existing emoji are unchanged. Neither migration changes other data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
@@ -1433,7 +1433,8 @@ The API changes:
 
 - **Message previews:** `PATCH /api/v1/users/current` takes `notification_previews` (`true` or `false`; null is refused with 422), and `GET /api/v1/users/current` returns it.
 - **In-app notifications:** for someone with previews off, the `new_message`, `mention` and `thread_reply` events have a null `message_preview` and `preview_hidden: true`, and a `document_comment_notification` has no `preview` and `preview_hidden: true`. Everyone else's events are unchanged, and the `message` in them still carries the full message.
+- **Custom emoji aliases:** each emoji in `GET /api/v1/custom_emojis` (and in `POST`'s response) has `alias_for`: null for an emoji with an image, or what an alias names, a standard emoji (`"👍"`) or a custom one (`":shipit:"`). An alias of a custom emoji has that emoji's `url`, so a client that ignores `alias_for` shows it as the image; an alias of a standard emoji has a null `url`, and older clients already skip emoji without one. `POST /api/v1/custom_emojis` with `name` and `alias_for` (and no image) adds an alias; an unknown target, a target in another organization or text that isn't an emoji is a 422. A reaction with an alias (`":lgtm:"`, in `POST` or `DELETE` of a message's reactions) is stored, broadcast and returned as its emoji (`"👍"`), so bots never see `":lgtm:"` in a reaction.
 
-Rolling back to v0.1.50 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_previews` (people who turned previews off get them back).
+Rolling back to v0.1.50 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version, which removes the alias columns from `custom_emojis` and `users.notification_previews` (people who turned previews off get them back). Delete any aliases first (Organization settings → Emoji): rolled back with them in place, they would stay as custom emoji without an image, which v0.1.50 lists but can't show.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

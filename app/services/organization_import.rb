@@ -27,7 +27,8 @@
 #
 # Custom emoji come with their image. One whose name the organization already
 # uses is left alone, and one whose image is missing or not a PNG, GIF or WebP
-# of at most 256 KB is counted and skipped.
+# of at most 256 KB is counted and skipped. Aliases come after the emoji, and
+# one whose custom emoji isn't there is skipped too.
 #
 # Running it again with the same export creates nothing new: each imported
 # message stores "parletto:<exported id>" in messages.import_ref, unique per
@@ -252,10 +253,16 @@ class OrganizationImport
   end
 
   def import_custom_emojis(exported_emojis)
-    exported_emojis.each do |entry|
+    aliases, emojis = exported_emojis.partition { |entry| entry.is_a?(Hash) && entry["alias_for"].present? }
+    (emojis + aliases).each do |entry|
       name = entry["name"].to_s.strip.delete_prefix(":").delete_suffix(":")
       if @organization.custom_emojis.exists?(name: name)
         @emojis_existing += 1
+        next
+      end
+
+      if entry["alias_for"].present?
+        import_emoji_alias(name, entry)
         next
       end
 
@@ -281,6 +288,17 @@ class OrganizationImport
       end
     ensure
       file&.close(true)
+    end
+  end
+
+  def import_emoji_alias(name, entry)
+    emoji = @organization.custom_emojis.new(name: name, created_by: user_for(entry["created_by_id"]),
+                                            created_at: time(entry["created_at"]) || Time.current)
+    emoji.alias_for = entry["alias_for"]
+    if emoji.save
+      @emojis_created += 1
+    else
+      @skipped["custom emoji alias of an emoji that isn't there"] += 1
     end
   end
 

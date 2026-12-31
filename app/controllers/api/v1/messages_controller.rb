@@ -243,6 +243,9 @@ module Api
           return render json: { errors: [ "Action must be \"add\" or \"remove\"" ] }, status: :unprocessable_entity
         end
 
+        # An alias reacts with its emoji: :lgtm: is a 👍 like the others
+        emoji = CustomEmoji.reaction_emoji(@channel.organization, emoji)
+
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
 
         # Already as asked: nothing changes, so nothing is broadcast
@@ -311,7 +314,7 @@ module Api
 
         return not_found if message.deleted?
 
-        emoji = params[:emoji]
+        emoji = CustomEmoji.reaction_emoji(@channel.organization, params[:emoji].to_s)
         reaction = message.reactions.find_by(user: current_user, emoji: emoji)
 
         if reaction

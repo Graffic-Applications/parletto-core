@@ -154,6 +154,85 @@ class CustomEmojisTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_entity
   end
 
+  def add_alias(name, target)
+    post "/api/v1/custom_emojis", params: { name: name, alias_for: target }, headers: { "Accept" => "application/json" }
+  end
+
+  test "an owner adds an alias of a standard emoji; reacting with it reacts with the emoji" do
+    channel = create_channel("emoji-alias")
+    ChannelMembership.create!(user: @user, channel: channel)
+    message = Message.create!(user: @user, channel: channel, content: "<div>ship it?</div>")
+    log_in_as @user
+
+    assert_no_difference "ActiveStorage::Blob.count" do
+      add_alias("lgtm", "👍")
+    end
+    assert_response :created
+    body = response.parsed_body["custom_emoji"]
+    assert_equal [ "lgtm", "👍", nil ], body.values_at("name", "alias_for", "url")
+
+    post "/api/v1/channels/#{channel.id}/messages/#{message.id}/reactions", params: { emoji: ":lgtm:" }, as: :json
+    assert_response :success
+    assert_equal [ "👍" ], response.parsed_body["message"]["reactions"].map { |r| r["emoji"] }
+
+    # The same reaction: removing :lgtm: removes the 👍
+    delete "/api/v1/channels/#{channel.id}/messages/#{message.id}/reactions/#{ERB::Util.url_encode(":lgtm:")}", as: :json
+    assert_response :success
+    assert_equal 0, message.reactions.count
+  end
+
+  test "an alias of a custom emoji is listed with its image and goes with it" do
+    shipit = add_emoji("shipit")
+    add_alias("ship", ":shipit:")
+    assert_response :created
+
+    log_in_as @member
+    get "/api/v1/custom_emojis", as: :json
+    listed = response.parsed_body["custom_emojis"].index_by { |e| e["name"] }
+    assert_nil listed["shipit"]["alias_for"]
+    assert_equal ":shipit:", listed["ship"]["alias_for"]
+    # The target's image, for clients that don't know aliases
+    assert_equal listed["shipit"]["url"], listed["ship"]["url"]
+    assert listed["ship"]["url"].present?
+
+    log_in_as @user
+    delete "/api/v1/custom_emojis/#{shipit.id}", as: :json
+    assert_response :success
+    get "/api/v1/custom_emojis", as: :json
+    assert_equal [], response.parsed_body["custom_emojis"]
+  end
+
+  test "an alias is checked like an emoji" do
+    add_emoji("shipit")
+    assert_no_difference "CustomEmoji.count" do
+      # Name taken by an emoji
+      add_alias("shipit", "👍")
+      assert_response :unprocessable_entity
+      add_alias("Bad Name", "👍")
+      assert_response :unprocessable_entity
+      add_alias("nope", ":unknown:")
+      assert_response :unprocessable_entity
+      add_alias("nope", "not an emoji")
+      assert_response :unprocessable_entity
+      add_alias("nope", "")
+      assert_response :unprocessable_entity
+    end
+
+    add_alias("lgtm", "👍")
+    assert_response :created
+    # Name taken by an alias
+    assert_no_difference "CustomEmoji.count" do
+      upload("lgtm")
+      assert_response :unprocessable_entity
+    end
+
+    log_in_as @member
+    assert_no_difference "CustomEmoji.count" do
+      add_alias("mine", "👍")
+      assert_response :forbidden
+    end
+  end
+
   private
 
   def add_emoji(name)
