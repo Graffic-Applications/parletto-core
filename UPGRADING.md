@@ -1239,3 +1239,28 @@ On a rollback, images and videos a reader hid and the playback speed they picked
 The Content-Security-Policy gains `frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com`, so YouTube and Vimeo link previews can play in place. If your reverse proxy passes Parletto's own header, nothing changes for you. If it sets its own `Content-Security-Policy`, add that `frame-src` there (see [TLS in DEPLOYMENT.md](DEPLOYMENT.md#tls)), or those previews can't play.
 
 There is no API change. Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.43 → v0.1.44
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.43 needs no restore: run v0.1.43 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.43. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.44 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.44
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: the sidebar's draft pencil, folded long messages, the highlighted chips for your own mentions and "Jump to present" are all drawn in the browser from data v0.1.43 already has, so v0.1.43 simply shows them as before. Browser caches from the new version are harmless to an older server too.
+
+The only API change is additive, so bots and scripts need no change: the responses to posting a message, replying in a thread and editing a message gain `unresolved_mentions`, the people a mention chip names who aren't in the channel and weren't added to it, so they aren't notified (`[{"id", "username", "display_name"}]`, usually `[]`; see [docs/bots-api.md](docs/bots-api.md)). A bot that ignores unknown fields needs nothing.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
