@@ -42,7 +42,7 @@ class SavedMessage < ApplicationRecord
         id: message.id,
         excerpt: message.plain_text.to_s.squish.truncate(EXCERPT_LENGTH),
         created_at: message.created_at.iso8601,
-        user: { id: message.user.id, name: message.user.name }
+        user: { id: message.user.id, name: message.user.shown_name }
       }
     }
   end

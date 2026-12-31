@@ -67,6 +67,8 @@ export const usersService = {
 
   update: (data: {
     name?: string;
+    // Empty clears it: the full name shows again
+    display_name?: string;
     email?: string;
     description?: string;
     show_link_previews?: boolean;

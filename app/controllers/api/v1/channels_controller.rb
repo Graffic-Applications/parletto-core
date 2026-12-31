@@ -739,9 +739,10 @@ module Api
         end
       end
 
-      # bot marks a bot's user, shown with a BOT badge
+      # bot marks a bot's user, shown with a BOT badge. display_name, null
+      # unless set, is shown in place of the name (PCORE-981)
       def member_columns
-        show_member_emails? && !current_bot ? %i[id name email bot] : %i[id name bot]
+        show_member_emails? && !current_bot ? %i[id name display_name email bot] : %i[id name display_name bot]
       end
 
       # One page of +members+, ordered by name and id, after ?cursor=
@@ -939,8 +940,8 @@ module Api
           # The channel page shows the header and the composer from the
           # sidebar's entry while the channel itself loads (PCORE-732)
           json[:system_dm] = channel.system_dm?
-          json[:members] = dm_other_users(channel).sort_by(&:name).map do |user|
-            { id: user.id, name: user.name, bot: user.bot? }
+          json[:members] = dm_other_users(channel).sort_by(&:shown_name).map do |user|
+            { id: user.id, name: user.shown_name, bot: user.bot? }
           end
         end
 
@@ -952,8 +953,8 @@ module Api
           others = channel.dm_others(current_user).to_a if others.empty?
           # Parletto's welcome DM: no composer
           json[:system_dm] = channel.system_dm?
-          json[:members] = others.sort_by(&:name).map do |user|
-            member = { id: user.id, name: user.name, bot: user.bot? }
+          json[:members] = others.sort_by(&:shown_name).map do |user|
+            member = { id: user.id, name: user.shown_name, bot: user.bot? }
             member[:email] = user.email if show_member_emails?
             member
           end
@@ -998,12 +999,12 @@ module Api
       # A DM's name: its other members, from the users association
       # (preload it for a list), or dm_others' bots for a revoked bot's DM
       def dm_display_name(channel)
-        return "#{current_user.name} (you)" if channel.self_dm?
+        return "#{current_user.shown_name} (you)" if channel.self_dm?
 
         others = dm_other_users(channel)
-        return others.first.name.to_s if others.size == 1
+        return others.first.shown_name.to_s if others.size == 1
 
-        others.first(3).map(&:name).join(", ") + (others.size > 3 ? ", …" : "")
+        others.first(3).map(&:shown_name).join(", ") + (others.size > 3 ? ", …" : "")
       end
 
       def dm_other_users(channel)
@@ -1079,9 +1080,9 @@ module Api
           if channel.dm?
             other_users = channel.users.where.not(id: user.id)
             payload[:dm_display_name] = if other_users.size == 1
-              other_users.first.name
+              other_users.first.shown_name
             else
-              other_users.limit(3).map(&:name).join(", ") + (other_users.count > 3 ? ", …" : "")
+              other_users.limit(3).map(&:shown_name).join(", ") + (other_users.count > 3 ? ", …" : "")
             end
           end
 

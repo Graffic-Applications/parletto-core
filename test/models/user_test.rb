@@ -65,6 +65,49 @@ class UserTest < ActiveSupport::TestCase
     assert_includes @user.errors[:pronouns], "is too long (maximum is 30 characters)"
   end
 
+  test "the display name is optional, squished, blank as nil, length-capped, and shown in place of the name" do
+    assert_nil @user.display_name
+    assert_equal @user.name, @user.shown_name
+
+    @user.display_name = "  Ana   B "
+    assert_equal "Ana B", @user.display_name
+    assert_equal "Ana B", @user.shown_name
+    assert @user.valid?
+
+    @user.display_name = "   "
+    assert_nil @user.display_name
+    assert_equal @user.name, @user.shown_name
+
+    @user.display_name = "x" * 50
+    assert @user.valid?
+    @user.display_name = "x" * 51
+    assert_not @user.valid?
+    assert_includes @user.errors[:display_name], "is too long (maximum is 50 characters)"
+  end
+
+  test "a message's author name is the display name when set, the full name otherwise" do
+    channel =create_channel("display-names")
+    message = Message.create!(user: @user, channel: channel, content: "<div>Hi</div>")
+    assert_equal @user.name, message.author_name
+
+    @user.update!(display_name: "Ana")
+    message.reload
+    assert_equal "Ana", message.author_name
+    assert_equal({ id: @user.id, name: "Ana" }, message.author_summary)
+
+    user = MessagePresenter.present(message, organization: @organization)[:user]
+    assert_equal "Ana", user[:name]
+    assert_equal @user.name, user[:full_name]
+    assert_equal "Ana", user[:display_name]
+  end
+
+  test "anonymize! clears the display name" do
+    @user.update!(display_name: "Ana")
+    @user.anonymize!
+    assert_nil @user.reload.display_name
+    assert_equal User::DELETED_NAME, @user.shown_name
+  end
+
   test "as_json never includes the password hash or the two-factor columns" do
     @user.save!
     @user.update!(otp_secret: "JBSWY3DPEHPK3PXP", otp_enabled_at: Time.current, otp_last_used_at: Time.current, otp_recovery_code_digests: [ "abc" ])

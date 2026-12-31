@@ -165,6 +165,21 @@ class MessageSearchTest < ActiveSupport::TestCase
     assert_equal [ by_ana ], filtered("from:@Ana deploy one")
   end
 
+  test "from: and in:@ match the display name as well as the full name" do
+    filter_fixture
+    @ana.update!(display_name: "Nina")
+    by_ana = send_message(@general, "deploy one", user: @ana)
+    send_message(@general, "deploy two", user: @other)
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    @created_objects << dm
+    in_dm = send_message(dm, "deploy three", user: @ana)
+
+    assert_equal [ in_dm, by_ana ], filtered("from:nina deploy")
+    assert_equal [ in_dm, by_ana ], filtered("from:ana deploy")
+    assert_equal [ in_dm ], filtered("in:@Nina deploy")
+    assert_equal [ in_dm ], filtered("in:@ana deploy")
+  end
+
   test "in: and from: combine" do
     filter_fixture
     hit = send_message(@general, "deploy", user: @ana)

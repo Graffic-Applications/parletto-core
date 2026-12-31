@@ -370,7 +370,7 @@ class SlashCommandsTest < ApplicationSystemTestCase
     reply_composer = find("trix-editor[input='thread_message_content_#{root.id}']")
     type_command("/prefs", editor: reply_composer)
     assert_current_path "/user/settings"
-    assert_field "Display Name"
+    assert_field "Full name"
 
     assert_equal [ root.id ], @channel.messages.pluck(:id)
   end

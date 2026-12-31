@@ -110,7 +110,7 @@ module Api
           id: reaction.id,
           created_at: reaction.created_at.iso8601,
           emoji: reaction.emoji,
-          user: { id: reaction.user.id, name: reaction.user.name },
+          user: { id: reaction.user.id, name: reaction.user.shown_name },
           message: message_json(reaction.message)
         }
       end

@@ -218,7 +218,11 @@ class MessagePresenter
   def user_attributes
     attrs = {
       id: message.user.id,
-      name: message.user.name,
+      # The display name when they set one, else the full name (PCORE-981);
+      # the popover shows both
+      name: message.user.shown_name,
+      full_name: message.user.name,
+      display_name: message.user.display_name,
       # No email: messages go to every member, also over cable
       # The user popover's local time
       time_zone: message.user.time_zone,
@@ -243,7 +247,7 @@ class MessagePresenter
     message.reactions_grouped_by_emoji.map do |reaction_data|
       {
         emoji: reaction_data[:emoji],
-        users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
+        users: reaction_data[:users].map { |user| { id: user.id, name: user.shown_name } }
       }
     end
   end

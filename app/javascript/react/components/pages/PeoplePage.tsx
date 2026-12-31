@@ -170,6 +170,11 @@ export const PeoplePage: React.FC = () => {
                             <span className="font-semibold text-gray-900 truncate">
                               {person.name}
                             </span>
+                            {person.display_name && (
+                              <span className="min-w-0 text-gray-500 text-xs truncate">
+                                {person.display_name}
+                              </span>
+                            )}
                             {isYou && (
                               <span className="shrink-0 text-gray-500 text-xs">
                                 (you)

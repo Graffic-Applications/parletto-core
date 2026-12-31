@@ -212,7 +212,7 @@ module Api
             id: message.id,
             content: highlight_mentions(message.get_html_content, organization: message_organization, message: message),
             user: {
-              name: message.user.name
+              name: message.user.shown_name
             },
             created_at: message.created_at.iso8601
           }
@@ -299,7 +299,7 @@ module Api
               user = reaction.user
               {
                 id: user.id,
-                name: user.name,
+                name: user.shown_name,
                 photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil
               }
             end
@@ -934,7 +934,7 @@ module Api
         reactions = message.reactions_grouped_by_emoji.map do |reaction_data|
           {
             emoji: reaction_data[:emoji],
-            users: reaction_data[:users].map { |user| { id: user.id, name: user.name } }
+            users: reaction_data[:users].map { |user| { id: user.id, name: user.shown_name } }
           }
         end
 

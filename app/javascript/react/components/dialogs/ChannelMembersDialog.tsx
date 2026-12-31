@@ -20,6 +20,7 @@ import { GuestBadge } from "../ui/GuestBadge";
 import { BotBadge } from "../ui/BotBadge";
 import { CustomStatus } from "../../types";
 import { isMobileDevice } from "../../lib/utils/browser_detection";
+import { shownName } from "../../lib/utils/shownName";
 
 interface ChannelMembersListProps {
   channelId: number;
@@ -124,8 +125,13 @@ export const ChannelMembersList: React.FC<
     if (!active) setQuery("");
   }, [active]);
   const needle = query.trim().toLowerCase();
-  const matches = (person: { name: string; email?: string }) =>
+  const matches = (person: {
+    name: string;
+    display_name?: string | null;
+    email?: string;
+  }) =>
     person.name.toLowerCase().includes(needle) ||
+    !!person.display_name?.toLowerCase().includes(needle) ||
     !!person.email?.toLowerCase().includes(needle);
   const showUser = !!user && (!needle || matches(user));
   const shownMembers = needle ? members.filter(matches) : members;
@@ -171,7 +177,7 @@ export const ChannelMembersList: React.FC<
         >
           {user && showUser && (
             <MemberRow
-              name={`${user.name} (you)`}
+              name={`${shownName(user)} (you)`}
               email={user.email}
               online={isOnline(user.id)}
               status={statusFor(user.id)}
@@ -180,7 +186,7 @@ export const ChannelMembersList: React.FC<
           {shownMembers.map((member) => (
             <MemberRow
               key={member.id}
-              name={member.name}
+              name={shownName(member)}
               email={member.email}
               guest={member.guest}
               bot={member.bot}
@@ -188,7 +194,7 @@ export const ChannelMembersList: React.FC<
               status={statusFor(member.id)}
               onRemove={
                 canRemoveMembers && member.id !== user?.id
-                  ? () => setRemoving({ id: member.id, name: member.name })
+                  ? () => setRemoving({ id: member.id, name: shownName(member) })
                   : undefined
               }
             />

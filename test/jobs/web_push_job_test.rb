@@ -53,6 +53,18 @@ class WebPushJobTest < ActiveSupport::TestCase
     }, push_payload(pushes.sole))
   end
 
+  test "a push names the sender by their display name when they set one" do
+    @user.update!(display_name: "Pat")
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+    @channel.channel_memberships.where(user: @ana).update_all(notification_level: "all")
+
+    dm_pushes = deliver { post("<div>Got a minute?</div>", channel: dm) }
+    channel_pushes = deliver { post("<div>Shipping today</div>") }
+
+    assert_equal "Pat", push_payload(dm_pushes.sole)["title"]
+    assert_equal "Pat: Shipping today", push_payload(channel_pushes.find { |push| push.url == @ana_device.endpoint })["body"]
+  end
+
   # For the installed web app's icon (PCORE-726), as the iOS app's badge
   test "the push carries the recipient's unread total as the badge" do
     other = create_channel("other")

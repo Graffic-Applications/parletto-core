@@ -29,6 +29,10 @@ class UpgradeDocsTest < ActiveSupport::TestCase
   V0121_NEWEST_MIGRATION = "20261225130000"
   # The newest migration in v0.1.22
   V0122_NEWEST_MIGRATION = "20261225140000"
+  # The newest migration in v0.1.50 (v0.1.49 has the same)
+  V0150_NEWEST_MIGRATION = "20261229181437"
+  # The newest migration in v0.1.51
+  V0151_NEWEST_MIGRATION = "20261231152317"
 
   test "the v0.1.2 -> v0.1.3 migration count in UPGRADING.md and CHANGELOG.md matches v0.1.3" do
     count = migration_versions.count { |version| version > V012_NEWEST_MIGRATION && version <= V013_NEWEST_MIGRATION }
@@ -479,7 +483,21 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes changelog, "the Android and iOS apps need no new build"
     assert_includes changelog, "1 migration: `20261231094217_add_notification_previews_to_users.rb`"
     assert_includes changelog, "1 migration: `20261231152317_add_alias_targets_to_custom_emojis.rb`"
-    assert_equal "20261231152317", migration_versions.max
+    assert_equal 2, migration_versions.count { |version| version > V0150_NEWEST_MIGRATION && version <= V0151_NEWEST_MIGRATION }
+  end
+
+  test "the v0.1.51 -> main note in UPGRADING.md and the Unreleased CHANGELOG name the display name migration" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.51 → main\n\n.*?(?=^### |\z)/m]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.51 → main note"
+    assert_includes upgrading, "Until v0.1.52 is released"
+    assert_includes upgrading, "It has 1 new migration,"
+    assert_includes upgrading, "20261231163847_add_display_name_to_users.rb"
+    assert_includes upgrading, "db:rollback:primary STEP=1"
+    assert_includes upgrading, "display_name"
+    assert_includes upgrading, "shown_name"
+    changelog = Rails.root.join("CHANGELOG.md").read[/^## \[Unreleased\].*?(?=^## \[)/m]
+    assert_includes changelog, "1 migration: `20261231163847_add_display_name_to_users.rb`"
+    assert_equal "20261231163847", migration_versions.max
   end
 
   private

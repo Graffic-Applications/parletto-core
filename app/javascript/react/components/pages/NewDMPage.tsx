@@ -28,10 +28,14 @@ import {
   PENDING_UPLOAD_MESSAGE,
   waitForEditorSync,
 } from "../../lib/utils/messageSubmission";
+import { shownName } from "../../lib/utils/shownName";
 
 interface Member {
   id: number;
+  // The shown name: the display name when they set one (PCORE-981)
   name: string;
+  // Their full name, which the search matches too
+  full_name?: string;
   // Organization owners only: everyone else searches by name
   email?: string;
   // A bot in a channel with the user
@@ -66,7 +70,13 @@ export const NewDMPage: React.FC = () => {
     const fetchMembers = async () => {
       try {
         const response = await channelsService.dmMembers({ includeBots: true });
-        setMembers(response);
+        setMembers(
+          response.map(({ display_name, ...member }) => ({
+            ...member,
+            name: shownName({ name: member.name, display_name }),
+            full_name: member.name,
+          }))
+        );
       } catch (error) {
         console.error("Failed to fetch members:", error);
       } finally {
@@ -142,11 +152,12 @@ export const NewDMPage: React.FC = () => {
 
   // You first, as in Slack, for a DM with yourself
   const pickableMembers: Member[] = user
-    ? [{ id: user.id, name: `${user.name} (you)`, self: true }, ...members]
+    ? [{ id: user.id, name: `${shownName(user)} (you)`, self: true }, ...members]
     : members;
   const filteredMembers = pickableMembers.filter(
     (member) =>
       member.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      member.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       member.email?.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
