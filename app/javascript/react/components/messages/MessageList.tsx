@@ -52,6 +52,7 @@ import { useScrollToBottom } from "../../lib/utils/scrollUtils";
 import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
 import { isNearBottom } from "../../lib/hooks/useNewItemsPill";
 import { useJumpToPresentPill } from "../../lib/hooks/useJumpToPresentPill";
+import { useStuckDateDivider } from "../../lib/hooks/useStuckDateDivider";
 import {
   applyChannelView,
   type ChannelView,
@@ -59,12 +60,13 @@ import {
   viewToRestore,
 } from "../../lib/hooks/useChannelViewMemory";
 import {
-  UNREAD_DIVIDER_OFFSET_PX,
+  unreadDividerOffset,
   unreadJumpPillLabel,
   useMessageListPills,
 } from "../../lib/hooks/useUnreadJumpPill";
 import { useLogLive } from "../../lib/hooks/useLogLive";
 import { highlightMessage } from "../../lib/utils/messageLinks";
+import { toDateInputValue } from "../../lib/utils/jumpToDate";
 import {
   findFirstUnread,
   UNREAD_LOAD_CAP,
@@ -767,6 +769,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     };
     jumpToLatestRef.current = jumpToLatest;
     // Away from the newest messages: "Jump to present ↓" (PCORE-914)
+    const stuckDay = useStuckDateDivider(containerRef, listMounted, messages);
     const jumpToPresentPill = useJumpToPresentPill(containerRef, {
       listMounted,
       hasNewer,
@@ -960,7 +963,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         container.scrollTop +=
           divider.getBoundingClientRect().top -
           container.getBoundingClientRect().top -
-          UNREAD_DIVIDER_OFFSET_PX;
+          unreadDividerOffset(container);
       } else if (container && restoredView) {
         if (!applyChannelView(container, restoredView)) {
           container.scrollTop = container.scrollHeight;
@@ -1073,6 +1076,25 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const dividerIndex = unreadDivider
       ? messages.findIndex((m) => m.id === unreadDivider.messageId)
       : -1;
+    // Runs of messages from one day, each under its date divider. A message
+    // without a valid date joins the day before it
+    const days: { date: Date | null; key: string; from: number; to: number }[] =
+      [];
+    messages.forEach((message, i) => {
+      if (i === 0 || startsDay(messages[i - 1], message)) {
+        const date = startsDay(messages[i - 1], message)
+          ? new Date(message.created_at)
+          : null;
+        days.push({
+          date,
+          key: date ? toDateInputValue(date) : `from-${message.id}`,
+          from: i,
+          to: i + 1,
+        });
+      } else {
+        days[days.length - 1].to = i + 1;
+      }
+    });
     const unreadJumpLabel = unreadJumpPillLabel(
       dividerIndex < 0 || unreadDivider?.above
         ? null
@@ -1111,64 +1133,75 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           )}
           {!hasMore && intro}
           <div>
-            {messages.map((message, i) => (
-              <Fragment key={message.id}>
-                {startsDay(messages[i - 1], message) && (
+            {days.map(({ date, key, from, to }) => (
+              // A day's section bounds its sticky divider, so the next
+              // day's pushes it away (PCORE-926)
+              <div key={key} data-day={key}>
+                {date && (
                   <DateDivider
-                    date={new Date(message.created_at)}
+                    date={date}
                     onJump={jumpToDate}
+                    stuck={stuckDay === toDateInputValue(date)}
+                    belowTopPill={unreadJumpPill.visible}
                   />
                 )}
-                {unreadDivider?.messageId === message.id && (
-                  <UnreadDividerLine
-                    label={
-                      unreadDivider.above ? "New messages above" : "New messages"
-                    }
-                  />
-                )}
-                <Message
-                  message={message}
-                  currentUserId={currentUserId}
-                  isOrganizationOwner={isOrganizationOwner}
-                  isContinuation={grouping[i].isContinuation}
-                  hasContinuation={grouping[i].hasContinuation}
-                  onViewThread={handleViewThread}
-                  onImageClick={(images, index) =>
-                    setSelectedImage({ images, index })
-                  }
-                  onEdit={(messageId) => {
-                    const messageToEdit = messages.find(
-                      (m) => m.id === messageId,
-                    );
-                    if (messageToEdit) {
-                      editMessage(messageToEdit);
-                    }
-                  }}
-                  onDelete={async (messageId) => {
-                    try {
-                      await deleteMessage(messageId);
-                    } catch (error) {
-                      if (!reportChannelNotFound(error, channelId)) {
-                        handleApiError(
-                          error,
-                          "Failed to delete message. Please try again.",
-                        );
-                      }
-                    }
-                  }}
-                  onMarkUnread={handleMarkUnread}
-                  onReact={async (messageId, emoji) => {
-                    try {
-                      await toggleReaction(messageId, emoji);
-                    } catch (error) {
-                      if (!reportChannelNotFound(error, channelId)) {
-                        console.error("Failed to toggle reaction:", error);
-                      }
-                    }
-                  }}
-                />
-                <UnresolvedMentionsNotice messageId={message.id} />
-              </Fragment>
+                {messages.slice(from, to).map((message, j) => {
+                  const i = from + j;
+                  return (
+                    <Fragment key={message.id}>
+                      {unreadDivider?.messageId === message.id && (
+                        <UnreadDividerLine
+                          label={
+                            unreadDivider.above ? "New messages above" : "New messages"
+                          }
+                        />
+                      )}
+                      <Message
+                        message={message}
+                        currentUserId={currentUserId}
+                        isOrganizationOwner={isOrganizationOwner}
+                        isContinuation={grouping[i].isContinuation}
+                        hasContinuation={grouping[i].hasContinuation}
+                        onViewThread={handleViewThread}
+                        onImageClick={(images, index) =>
+                          setSelectedImage({ images, index })
+                        }
+                        onEdit={(messageId) => {
+                          const messageToEdit = messages.find(
+                            (m) => m.id === messageId,
+                          );
+                          if (messageToEdit) {
+                            editMessage(messageToEdit);
+                          }
+                        }}
+                        onDelete={async (messageId) => {
+                          try {
+                            await deleteMessage(messageId);
+                          } catch (error) {
+                            if (!reportChannelNotFound(error, channelId)) {
+                              handleApiError(
+                                error,
+                                "Failed to delete message. Please try again.",
+                              );
+                            }
+                          }
+                        }}
+                        onMarkUnread={handleMarkUnread}
+                        onReact={async (messageId, emoji) => {
+                          try {
+                            await toggleReaction(messageId, emoji);
+                          } catch (error) {
+                            if (!reportChannelNotFound(error, channelId)) {
+                              console.error("Failed to toggle reaction:", error);
+                            }
+                          }
+                        }}
+                      />
+                      <UnresolvedMentionsNotice messageId={message.id} />
+                    </Fragment>
+                  );
+                })}
+              </div>
             ))}
           </div>
           {!hasNewer && <PendingMessageRows pending={pendingSends} />}

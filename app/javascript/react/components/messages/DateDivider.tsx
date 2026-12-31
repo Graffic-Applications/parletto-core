@@ -129,13 +129,24 @@ interface DateDividerProps {
   date: Date;
   // A local midnight, or null for the newest message
   onJump: (date: Date | null) => void;
+  // Floating at the top of the list (useStuckDateDivider): just the pill
+  stuck?: boolean;
+  // The "↑ N new messages" pill is over the top of the list: float under it
+  belowTopPill?: boolean;
 }
 
 // The line above the first message of each day, as in Slack (PCORE-823):
 // its label opens "Jump to date": Most recent, Today, Yesterday, Last
 // week, Last month or a specific date. Not a separator, so the "New
-// messages" line stays the log's only one.
-export const DateDivider: React.FC<DateDividerProps> = ({ date, onJump }) => {
+// messages" line stays the log's only one. Sticky, as Slack's date pill
+// (PCORE-926): the divider of the day at the top of the list floats there,
+// under the hover toolbars and the list's pills, so you always see the day.
+export const DateDivider: React.FC<DateDividerProps> = ({
+  date,
+  onJump,
+  stuck = false,
+  belowTopPill = false,
+}) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<"menu" | "date" | null>(null);
@@ -154,15 +165,28 @@ export const DateDivider: React.FC<DateDividerProps> = ({ date, onJump }) => {
   ];
 
   return (
-    <div data-date-divider={toDateInputValue(date)} className="relative flex items-center px-4 py-1">
-      <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+    <div
+      data-date-divider={toDateInputValue(date)}
+      data-stuck={stuck || undefined}
+      // Only the pill takes the pointer when floating, so the message under
+      // the rest of the row still gets its hover
+      className={`sticky z-[5] flex items-center px-4 py-1 ${
+        belowTopPill ? "top-11" : "top-0"
+      } ${stuck ? "pointer-events-none" : ""}`}
+    >
+      <span
+        aria-hidden="true"
+        className={`h-px flex-1 ${stuck ? "invisible" : "bg-gray-200"}`}
+      />
       <button
         ref={buttonRef}
         type="button"
         aria-haspopup={fullScreen ? "dialog" : "menu"}
         aria-expanded={!!menuAt || dialog !== null}
         title="Jump to date"
-        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-white px-3 min-h-11 md:min-h-7 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer"
+        className={`pointer-events-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-gray-200 bg-white px-3 min-h-11 md:min-h-7 text-xs font-semibold text-gray-700 hover:bg-gray-50 cursor-pointer ${
+          stuck ? "shadow-sm" : ""
+        }`}
         onClick={() => {
           if (fullScreen) {
             setDialog("menu");
@@ -176,7 +200,10 @@ export const DateDivider: React.FC<DateDividerProps> = ({ date, onJump }) => {
         {label}
         <ChevronDown aria-hidden="true" className="w-3 h-3 text-gray-500" />
       </button>
-      <span aria-hidden="true" className="h-px flex-1 bg-gray-200" />
+      <span
+        aria-hidden="true"
+        className={`h-px flex-1 ${stuck ? "invisible" : "bg-gray-200"}`}
+      />
       {menuAt && (
         <SidebarRowMenu
           label="Jump to date"

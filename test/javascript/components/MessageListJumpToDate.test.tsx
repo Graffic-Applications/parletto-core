@@ -311,4 +311,62 @@ describe("MessageList jump to date", () => {
     expect(ids()).toEqual([]);
     expect(container.textContent).toContain("No messages yet");
   });
+
+  describe("floating date pill (PCORE-926)", () => {
+    // jsdom has no layout: place each divider and its day's section by hand.
+    // A divider below its section's top is one sticky positioning moved
+    const place = (rects: [sectionTop: number, dividerTop: number][]) =>
+      dividers().forEach((divider, i) => {
+        const [sectionTop, dividerTop] = rects[i];
+        divider.parentElement!.getBoundingClientRect = () =>
+          ({ top: sectionTop }) as DOMRect;
+        divider.getBoundingClientRect = () => ({ top: dividerTop }) as DOMRect;
+      });
+    const scroll = () =>
+      act(() => {
+        container.querySelector("#messages")!.dispatchEvent(new Event("scroll"));
+      });
+    const stuck = () => dividers().map((d) => d.hasAttribute("data-stuck"));
+
+    it("floats the divider of the day at the top, with just its pill", async () => {
+      render();
+      await flush();
+
+      // Every divider is sticky inside its own day's section
+      dividers().forEach((d, i) => {
+        expect(d.className).toContain("sticky");
+        expect(d.parentElement!.hasAttribute("data-day")).toBe(true);
+        expect(d.parentElement!.firstElementChild).toBe(d);
+        expect(d.parentElement!.querySelector("[data-message-id]")).toBeTruthy();
+        expect(i === 0 || d.parentElement !== dividers()[i - 1].parentElement).toBe(true);
+      });
+      expect(stuck()).toEqual([false, false, false]);
+
+      // Scrolled past the first day's start: its divider floats at the top
+      place([[-400, 0], [200, 200], [600, 600]]);
+      await scroll();
+      expect(stuck()).toEqual([true, false, false]);
+      const rules = (d: HTMLElement) =>
+        Array.from(d.querySelectorAll("span[aria-hidden='true']")).filter(
+          (span) => span.className.includes("h-px")
+        );
+      rules(dividers()[0]).forEach((r) => expect(r.className).toContain("invisible"));
+      rules(dividers()[1]).forEach((r) => expect(r.className).toContain("bg-gray-200"));
+      expect(dividers()[0].className).toContain("pointer-events-none");
+      expect(dividers()[0].querySelector("button")!.className).toContain("pointer-events-auto");
+
+      // Further down, yesterday's takes over and the first goes back inline
+      place([[-900, -900], [-300, 0], [100, 100]]);
+      await scroll();
+      expect(stuck()).toEqual([false, true, false]);
+      expect(dividers()[1].textContent?.trim()).toBe("Yesterday");
+      rules(dividers()[0]).forEach((r) => expect(r.className).toContain("bg-gray-200"));
+
+      // The floating pill still opens Jump to date
+      await openMenu(1);
+      expect(document.querySelector("[role='menu']")?.getAttribute("aria-label")).toBe(
+        "Jump to date"
+      );
+    });
+  });
 });
