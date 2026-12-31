@@ -350,13 +350,25 @@ describe("useSlashCommands", () => {
           "search",
         ])
       );
-      for (const name of ["mute", "unmute", "leave", "invite", "archive"]) {
+      for (const name of [
+        "mute",
+        "unmute",
+        "leave",
+        "invite",
+        "archive",
+        "invite_people",
+      ]) {
         expect(names).not.toContain(name);
       }
       render({ channelActions: actions() });
       expect(hook.commands.map((c) => c.name)).toEqual(
         expect.arrayContaining(["mute", "unmute", "leave", "invite", "archive"])
       );
+      expect(hook.commands.map((c) => c.name)).not.toContain("invite_people");
+      render({
+        channelActions: { ...actions(), openInvitePeople: jest.fn() },
+      });
+      expect(hook.commands.map((c) => c.name)).toContain("invite_people");
     });
 
     it("/remind opens the Remind me dialog filled in, sending nothing", async () => {
@@ -645,6 +657,23 @@ describe("useSlashCommands", () => {
       expect(await run("/prefs")).toEqual({ handled: true });
       expect(mockNavigate).toHaveBeenCalledWith("/user/settings");
       expect(mockOpenKeyboardShortcuts).not.toHaveBeenCalled();
+    });
+
+    it("/invite_people opens the organization's invite form for an admin, sending nothing", async () => {
+      const openInvitePeople = jest.fn();
+      render({ channelActions: { openInvitePeople } });
+      expect(await run("/invite_people")).toEqual({ handled: true });
+      expect(openInvitePeople).toHaveBeenCalledTimes(1);
+    });
+
+    it("/invite_people is refused for someone who can't invite, keeping the text", async () => {
+      render({ channelActions: { canAddPeople: true } });
+      expect(await run("/invite_people")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenCalledWith(
+        "Only admins can invite people to the organization",
+        { id: "slash-command" }
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
     });
 
     it("in a thread offers and runs only its commands; the rest are sent as typed", async () => {

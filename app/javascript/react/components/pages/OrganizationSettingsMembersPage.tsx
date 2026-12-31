@@ -1,5 +1,10 @@
 import React, { useEffect, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
 import { toast } from "sonner";
 import {
   OrganizationMember,
@@ -54,6 +59,10 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const { currentOrganization } = useOrganization();
+  // Opened by the composer's /invite_people: straight to the email field
+  const invitePeople =
+    (useLocation().state as { invitePeople?: boolean } | null)
+      ?.invitePeople === true;
   const [members, setMembers] = useState<OrganizationMember[]>([]);
   const [pendingInvitations, setPendingInvitations] = useState<
     OrganizationInvitation[]
@@ -460,6 +469,7 @@ export const OrganizationSettingsMembersPage: React.FC = () => {
                     onChange={(e) => setInviteEmail(e.target.value)}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
                     placeholder="Enter email address"
+                    autoFocus={invitePeople}
                     required
                   />
                 </div>
