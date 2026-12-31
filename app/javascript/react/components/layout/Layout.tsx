@@ -30,6 +30,7 @@ import {
   stopsOnUnread,
 } from "../../lib/hooks/useSidebarStepShortcut";
 import { useNavigationShortcuts } from "../../lib/hooks/useNavigationShortcuts";
+import { useFocusSectionShortcut } from "../../lib/hooks/useFocusSectionShortcut";
 import { searchInConversationQuery } from "../../lib/utils/messageSearchFilters";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import {
@@ -259,6 +260,9 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
   // Alt+Up/Down opens the sidebar row above or below the open one
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
+  // F6 / Shift+F6 move focus between the sidebar, the messages, the
+  // composer and the thread, as in Slack
+  useFocusSectionShortcut(SIDEBAR_NAV_LABEL);
   const queryClient = useQueryClient();
   // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, L the channel browser
   // and Y "Set a status", E People, Mod+, Preferences, Mod+N New message,
