@@ -862,7 +862,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         linkedMessageId,
         viewToRestore(channelId, {
           linkedMessageId,
-          unreadCount: unreadCountsRef.current[channelId],
+          unreadCount: unreadCountsRef.current?.[channelId],
         }),
       );
     }, [channelId, linkedMessageId]);
