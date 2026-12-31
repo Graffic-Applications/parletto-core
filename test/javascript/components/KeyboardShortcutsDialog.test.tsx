@@ -232,6 +232,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open or start a direct message": "⌘+Shift+K",
       "Browse channels": "⌘+Shift+L",
       "Set a status": "⌘+Shift+Y",
+      "Search messages": "⌘+G",
+      "Search the open channel or direct message": "⌘+F",
       "Go back": "⌘+[",
       "Go forward": "⌘+]",
     });
@@ -245,6 +247,8 @@ describe("KeyboardShortcutsProvider", () => {
       "Open Unreads": "Ctrl+Shift+A",
       "Browse channels": "Ctrl+Shift+L",
       "Set a status": "Ctrl+Shift+Y",
+      "Search messages": "Ctrl+G",
+      "Search the open channel or direct message": "Ctrl+F",
       "Go back": "Alt+←",
       "Go forward": "Alt+→",
     });

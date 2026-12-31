@@ -3,6 +3,8 @@
  * sidebar's pages, and Cmd+[ ] on macOS or Alt+Left/Right elsewhere go back
  * and forward. Mod must be the platform's own and nothing else held; dialogs,
  * text fields other than the composer, and the quick switcher keep their keys.
+ * Mod+G opens the message search, Mod+F scoped to the open conversation
+ * (PCORE-943).
  */
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -14,6 +16,10 @@ import {
   useNavigationShortcuts,
 } from "../../../app/javascript/react/lib/hooks/useNavigationShortcuts";
 import { QUICK_SWITCHER_INPUT_ID } from "../../../app/javascript/react/lib/hooks/useQuickSwitcherShortcut";
+import {
+  OPEN_MESSAGE_SEARCH_EVENT,
+  OpenMessageSearchDetail,
+} from "../../../app/javascript/react/lib/utils/messageSearchFilters";
 
 // Every navigate() the hook makes, still carried out by the router
 const mockNavigateCalls = jest.fn();
@@ -113,6 +119,18 @@ describe("navigationShortcut", () => {
     expect(navigationShortcut(keydown({ key: "ArrowLeft", altKey: true, ctrlKey: true }), false)).toBeNull();
     expect(navigationShortcut(keydown({ key: "ArrowUp", altKey: true }), false)).toBeNull();
   });
+
+  it("reads Mod+G as the search and Mod+F as the search in the conversation", () => {
+    expect(navigationShortcut(keydown({ key: "g", metaKey: true }), true)).toEqual({ kind: "search", scoped: false });
+    expect(navigationShortcut(keydown({ key: "f", metaKey: true }), true)).toEqual({ kind: "search", scoped: true });
+    expect(navigationShortcut(keydown({ key: "g", ctrlKey: true }), false)).toEqual({ kind: "search", scoped: false });
+    expect(navigationShortcut(keydown({ key: "f", ctrlKey: true }), false)).toEqual({ kind: "search", scoped: true });
+    // Shift+Mod+G is find-previous, and Ctrl on macOS isn't Mod
+    expect(navigationShortcut(keydown({ key: "G", metaKey: true, shiftKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "f", metaKey: true, altKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "f", ctrlKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "g" }), false)).toBeNull();
+  });
 });
 
 describe("canGoInHistory", () => {
@@ -146,8 +164,9 @@ describe("useNavigationShortcuts", () => {
   const originalPlatform = window.navigator.platform;
   const originalState = window.history.state;
 
+  let scope: string | null = null;
   const Harness = () => {
-    useNavigationShortcuts(PATHS);
+    useNavigationShortcuts(PATHS, () => scope);
     pathname = useLocation().pathname;
     return null;
   };
@@ -170,6 +189,7 @@ describe("useNavigationShortcuts", () => {
 
   afterEach(() => {
     act(() => root.unmount());
+    scope = null;
     document.body.innerHTML = "";
     setPlatform(originalPlatform);
     window.history.replaceState(originalState, "");
@@ -304,6 +324,68 @@ describe("useNavigationShortcuts", () => {
     document.body.appendChild(switcher);
     expect(press({ key: "A", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
     expect(pathname).toBe("/organizations/7/channels/3");
+  });
+
+  describe("search", () => {
+    const searches: string[] = [];
+    const onOpen = (event: Event) =>
+      searches.push((event as CustomEvent<OpenMessageSearchDetail>).detail.query);
+    beforeEach(() => {
+      searches.length = 0;
+      window.addEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen);
+    });
+    afterEach(() => window.removeEventListener(OPEN_MESSAGE_SEARCH_EVENT, onOpen));
+
+    it("opens the search with Mod+G, also from the composer, instead of find-next", () => {
+      setPlatform("MacIntel");
+      render();
+      scope = "in:#general ";
+      expect(press({ key: "g", metaKey: true }).defaultPrevented).toBe(true);
+
+      const composer = document.createElement("trix-editor");
+      composer.setAttribute("contenteditable", "");
+      document.body.appendChild(composer);
+      expect(press({ key: "g", metaKey: true }, composer).defaultPrevented).toBe(true);
+
+      expect(searches).toEqual(["", ""]);
+      expect(pathname).toBe("/organizations/7/channels/3");
+    });
+
+    it("opens it scoped to the open conversation with Mod+F", () => {
+      setPlatform("Win32");
+      render();
+      scope = "in:#general ";
+      expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(true);
+      // A group DM has no in: filter: the plain search
+      scope = "";
+      expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(searches).toEqual(["in:#general ", ""]);
+    });
+
+    it("leaves Mod+F to the browser's find with no conversation open", () => {
+      setPlatform("Win32");
+      render();
+      expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(searches).toEqual([]);
+    });
+
+    it("leaves other text fields and open dialogs alone", () => {
+      setPlatform("Win32");
+      render();
+      scope = "in:#general ";
+      const input = document.createElement("input");
+      document.body.appendChild(input);
+      expect(press({ key: "g", ctrlKey: true }, input).defaultPrevented).toBe(false);
+      expect(press({ key: "f", ctrlKey: true }, input).defaultPrevented).toBe(false);
+      input.remove();
+
+      const holder = document.createElement("div");
+      holder.innerHTML = '<div role="dialog"></div>';
+      document.body.appendChild(holder);
+      expect(press({ key: "g", ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(press({ key: "f", ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(searches).toEqual([]);
+    });
   });
 
   it("goes back and forward with navigate(-1) and navigate(1)", () => {

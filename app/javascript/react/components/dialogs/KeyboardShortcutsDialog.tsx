@@ -53,6 +53,11 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       },
       { combos: [["Mod", "Shift", "L"]], description: "Browse channels" },
       { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
+      { combos: [["Mod", "G"]], description: "Search messages" },
+      {
+        combos: [["Mod", "F"]],
+        description: "Search the open channel or direct message",
+      },
       {
         combos: [["Alt", "←"]],
         macCombos: [["Mod", "["]],
