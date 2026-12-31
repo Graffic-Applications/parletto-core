@@ -46,6 +46,9 @@ import type {
 
 export type ChannelDetailsTab = "about" | "members" | "pinned" | "files";
 
+// The open dialog, which Mod+Shift+I and Mod+. still reach
+export const CHANNEL_DETAILS_SELECTOR = '[data-testid="channel-details"]';
+
 const TAB_LABELS: Record<ChannelDetailsTab, string> = {
   about: "About",
   members: "Members",

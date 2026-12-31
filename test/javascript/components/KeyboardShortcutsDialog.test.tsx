@@ -246,6 +246,33 @@ describe("KeyboardShortcutsProvider", () => {
     });
   });
 
+  it("lists Cmd/Ctrl+Shift+I for the details and Cmd/Ctrl+. for closing the pane", () => {
+    const keysOf = () =>
+      Object.fromEntries(
+        Array.from(dialog()!.querySelectorAll("section[aria-label='General'] dl > div")).map(
+          (row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]
+        )
+      );
+
+    setPlatform("MacIntel");
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({
+      "Open or close the channel's or direct message's details": "⌘+Shift+I",
+      "Close the thread or details": "⌘+.",
+    });
+    act(() => root.unmount());
+
+    setPlatform("Win32");
+    root = createRoot(container);
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({
+      "Open or close the channel's or direct message's details": "Ctrl+Shift+I",
+      "Close the thread or details": "Ctrl+.",
+    });
+  });
+
   it("lists Cmd/Ctrl+Shift+\\ for reacting to the latest message", () => {
     setPlatform("MacIntel");
     render();

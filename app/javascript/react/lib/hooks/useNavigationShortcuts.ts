@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { isTypingTarget } from "./useKeyboardShortcutsHelp";
 import {
@@ -89,11 +89,14 @@ const isOtherTextField = (target: EventTarget | null): boolean =>
   isTypingTarget(target) &&
   !(target instanceof Element && target.closest("trix-editor"));
 
-const shouldIgnore = (event: KeyboardEvent): boolean =>
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog[open]';
+
+// A dialog matching allowedDialog doesn't count as one open
+const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
   isOtherTextField(event.target) ||
   !!document.getElementById(QUICK_SWITCHER_INPUT_ID) ||
-  !!document.querySelector(
-    '[role="dialog"], [role="alertdialog"], dialog[open]'
+  Array.from(document.querySelectorAll(DIALOG_SELECTOR)).some(
+    (dialog) => !(allowedDialog && dialog.closest(allowedDialog))
   );
 
 /**
@@ -133,4 +136,49 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [navigate, isMac, unreads, threads, mentions, saved, drafts, directMessage]);
+};
+
+/** Slack's keys for the conversation's details and the right-hand pane */
+export type PaneShortcut = "toggleDetails" | "closePane";
+
+/** Mod+Shift+I toggles the details, Mod+. closes the thread or details */
+export const paneShortcut = (
+  event: KeyboardEvent,
+  isMac: boolean
+): PaneShortcut | null => {
+  if (event.isComposing || event.altKey) return null;
+  const mod = isMac ? event.metaKey : event.ctrlKey;
+  const otherMod = isMac ? event.ctrlKey : event.metaKey;
+  if (!mod || otherMod) return null;
+  if (event.shiftKey) return letterOf(event) === "i" ? "toggleDetails" : null;
+  return event.key === "." || event.code === "Period" ? "closePane" : null;
+};
+
+/**
+ * Runs the handler given for Mod+Shift+I or Mod+. and swallows the key; one
+ * left out is passed on. The guard is the navigation keys': they work from
+ * the composer, but not in other text fields or with a dialog open, other
+ * than allowedDialog, the one these keys close.
+ */
+export const usePaneShortcuts = (
+  handlers: Partial<Record<PaneShortcut, () => void>>,
+  allowedDialog?: string
+) => {
+  const [isMac] = useState(isMacPlatform);
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const shortcut = paneShortcut(event, isMac);
+      const handler = shortcut && handlersRef.current[shortcut];
+      if (!handler || shouldIgnore(event, allowedDialog)) return;
+      event.preventDefault();
+      handler();
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isMac, allowedDialog]);
 };
