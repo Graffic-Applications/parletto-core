@@ -142,7 +142,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   # left in the composer of a channel whose id the next test reused, came
   # back as a draft in that test's Bo session (PCORE-974).
   def clear_other_sessions_storage
-    @used_sessions&.to_a&.each { |name| using_session(name) { clear_app_storage } }
+    @used_sessions.to_a.each { |name| using_session(name) { clear_app_storage } }
   end
 
   # Console errors and failed requests (e.g. a 401) the page logged since the
