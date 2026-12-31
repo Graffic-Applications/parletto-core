@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Slack's Ctrl+, (⌘+, on a Mac) opens Preferences, the user's settings, and Ctrl+Shift+E (⌘+Shift+E) opens People, the organization's member directory; back returns to where you were. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-951).
+- Single keys act on the message that has keyboard focus, as in Slack: E edits your own message, R opens its reaction picker, T opens its thread, P pins or unpins it, A saves or unsaves it, M marks the channel unread from it, and Delete or Backspace deletes your own message after the usual confirm. Each key uses the message menu's own action and permissions and does nothing where that action isn't offered (T and M in the thread panel, E and Delete on someone else's message). The keys only work on the focused message, never while typing in the composer or another text field, or while a dialog or menu is open, and focus comes back to the message when the reaction picker or the delete dialog closes. The keyboard shortcuts dialog lists them under Messages. No migration, no API change (PCORE-948).
 
 ## [0.1.48] - 2026-12-31
 

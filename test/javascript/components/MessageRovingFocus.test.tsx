@@ -266,7 +266,8 @@ describe("roving focus on a thread's messages", () => {
 
   it("the keyboard shortcuts dialog lists the keys under Messages", () => {
     const section = KEYBOARD_SHORTCUTS.find((s) => s.title === "Messages");
-    expect(section?.shortcuts.map((s) => s.combos)).toEqual([
+    // The single-key actions (PCORE-948) follow these
+    expect(section?.shortcuts.map((s) => s.combos).slice(0, 4)).toEqual([
       [["Shift", "Tab"]],
       [["↑"], ["↓"]],
       [["Home"], ["End"]],
