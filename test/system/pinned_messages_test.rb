@@ -58,6 +58,64 @@ class PinnedMessagesSystemTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @channel, message: @messages[5].id)
   end
 
+  # "N Pinned" starts the bookmarks bar while anything is pinned, and opens
+  # the pins; choosing one jumps to it (PCORE-931)
+  test "the N Pinned pill appears on a pin, opens the list and jumps to the message, and goes on unpin" do
+    Pin.where(channel: @channel).delete_all
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    assert_selector "[data-message-id='#{@messages.last.id}']"
+    assert_no_selector "[data-testid='channel-pinned-pill']"
+
+    choose_message_action(find("#messages [data-message-id='#{@messages[57].id}']"), "Pin to channel")
+    pill = find("[data-testid='channel-bookmarks-bar'] button[aria-label='1 pinned message']", text: "1 Pinned")
+    within("[data-testid='channel-bookmarks-bar']") do
+      assert_equal pill, all("button, a").first
+    end
+
+    # Scrolled away first, so the jump has somewhere to go
+    execute_script("document.getElementById('messages').scrollTop = 0")
+    pill.click
+    within("[data-testid='pinned-messages-flyout']") do
+      assert_text "1 pinned message"
+      find("li", text: "History line 57").click
+    end
+    assert_no_selector "[data-testid='pinned-messages-flyout']"
+    highlighted = find("#messages [data-message-id='#{@messages[57].id}'][data-link-highlight]", text: "History line 57")
+    assert evaluate_script(<<~JS, highlighted)
+      (() => {
+        const box = arguments[0].getBoundingClientRect();
+        const list = document.getElementById("messages").getBoundingClientRect();
+        return box.bottom > list.top && box.top < list.bottom;
+      })()
+    JS
+
+    # Escape closes the list without leaving the channel
+    find("[data-testid='channel-pinned-pill']").click
+    assert_selector "[data-testid='pinned-messages-flyout']"
+    find("body").send_keys(:escape)
+    assert_no_selector "[data-testid='pinned-messages-flyout']"
+
+    choose_message_action(find("#messages [data-message-id='#{@messages[57].id}']"), "Unpin from channel")
+    assert_no_selector "[data-testid='channel-pinned-pill']"
+    assert_selector "[data-testid='channel-bookmarks-bar']", exact_text: "Add bookmark"
+  end
+
+  test "on a phone the pill is the bar's only item and opens the pins as a bottom sheet" do
+    page.driver.browser.execute_cdp("Emulation.setDeviceMetricsOverride", width: 390, height: 844, deviceScaleFactor: 3, mobile: true)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "[data-message-id='#{@messages.last.id}']"
+
+    within("[data-testid='channel-bookmarks-bar']") do
+      assert_equal [ "1 Pinned" ], all("button, a").map(&:text)
+    end
+    find("[data-testid='channel-pinned-pill']").click
+    within("[data-testid='pinned-messages-flyout'][aria-modal='true']") do
+      find("li", text: "History line 5").click
+    end
+    assert_selector "#messages [data-message-id='#{@messages[5].id}'][data-link-highlight]", text: "History line 5"
+  end
+
   test "a pin shows live in another member's open channel: the marker, the line and the list entry" do
     bruno = create_user("pinned-bruno@example.com", "Bruno Pin")
     OrganizationMembership.create!(user: bruno, organization: @organization, role: "member")
