@@ -1417,3 +1417,23 @@ On a rollback, nothing needs doing: S on a focused message, F6 and Shift+F6, and
 No API change: S uses the Forward dialog's existing calls, `/invite_people` opens the existing members page, and `/remind list` reads and cancels reminders through the existing reminders list. Bots see no change.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.50 → main
+
+Until v0.1.51 is released, this applies to an upgrade from v0.1.50 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null), for "Include a preview of the message in each notification" in Settings → Notifications. Existing users get it on, so their notifications don't change. It changes no other data, so the usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Message previews:** `PATCH /api/v1/users/current` takes `notification_previews` (`true` or `false`; null is refused with 422), and `GET /api/v1/users/current` returns it.
+- **In-app notifications:** for someone with previews off, the `new_message`, `mention` and `thread_reply` events have a null `message_preview` and `preview_hidden: true`, and a `document_comment_notification` has no `preview` and `preview_hidden: true`. Everyone else's events are unchanged, and the `message` in them still carries the full message.
+
+Rolling back to v0.1.50 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which drops `users.notification_previews` (people who turned previews off get them back).
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
