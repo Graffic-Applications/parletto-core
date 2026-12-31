@@ -1342,3 +1342,28 @@ On a rollback, nothing needs doing: the slash commands, Alt+click to mark unread
 No API change: /remove (or /kick) and /rename call the same endpoints as Remove from channel and the Rename dialog, with the same permissions, and Alt+click calls the same one as "Mark unread". Bots see no change.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.47 → v0.1.48
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.47 needs no restore: run v0.1.47 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.47. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.48 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.48
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: the new keyboard shortcuts (Ctrl/⌘+U, ⌘/Ctrl+G and F, ⌘/Ctrl+Shift+I and ., keyboard focus on messages, Ctrl/⌘+N) are all browser-side and store nothing of their own. A file attached with Ctrl/⌘+U is uploaded exactly as the attach button uploads it, so v0.1.47 simply shows it. Browser caches from the new version are harmless to an older server too.
+
+No API change: the shortcuts open the file chooser, the search, the details, New message and the messages the app already has, and call the same endpoints those already call. Bots see no change.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

@@ -10,11 +10,20 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- Slack's Ctrl+, (⌘+, on a Mac) opens Preferences, the user's settings, and Ctrl+Shift+E (⌘+Shift+E) opens People, the organization's member directory; back returns to where you were. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-951).
+- Single keys act on the message that has keyboard focus, as in Slack: E edits your own message, R opens its reaction picker, T opens its thread, P pins or unpins it, A saves or unsaves it, M marks the channel unread from it, and Delete or Backspace deletes your own message after the usual confirm. Each key uses the message menu's own action and permissions and does nothing where that action isn't offered (T and M in the thread panel, E and Delete on someone else's message). The keys only work on the focused message, never while typing in the composer or another text field, or while a dialog or menu is open, and focus comes back to the message when the reaction picker or the delete dialog closes. The keyboard shortcuts dialog lists them under Messages. No migration, no API change (PCORE-948).
+
+## [0.1.48] - 2026-12-31
+
+More of Slack's keyboard: Ctrl/⌘+U in the composer uploads a file; ⌘/Ctrl+G opens the message search and ⌘/Ctrl+F searches the open channel or DM; ⌘/Ctrl+Shift+I toggles the conversation's details and ⌘/Ctrl+. closes the thread or details; Shift+Tab from the composer moves focus onto the messages, where ↑/↓, Home/End move and Esc or Tab goes back; and Ctrl/⌘+N (or Ctrl/⌘+Alt+N) opens New message. Upgrading from v0.1.47 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0147--v0148).
+
+### Added
+
 - Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
 - ⌘/Ctrl+G opens the message search with the box focused, and ⌘/Ctrl+F in a channel or DM opens it filled in with that conversation's filter (`in:#channel`, or `in:@person` in a one-to-one DM), as in Slack, so only its messages match. They work from the composer, not in other text fields or while a dialog is open, and override the browser's find-next and find-in-page there; with no channel or DM open ⌘/Ctrl+F stays the browser's find. The keyboard shortcuts dialog lists them. No migration, no API change (PCORE-943).
 - ⌘/Ctrl+Shift+I opens the details of the open channel or DM, the same as clicking its name in the header, and pressing it again closes them. ⌘/Ctrl+. closes the thread or the details, and does nothing when neither is open. Slack's ⌘/Ctrl+. also reopens the pane; ours only closes it. Both work from the composer, but not in other text fields or while another dialog is open. Esc works as before, and the keyboard shortcuts dialog lists both. No migration, no API change (PCORE-944).
 - Messages can be reached from the keyboard, as in Slack: Shift+Tab in the composer of a channel, DM or thread focuses the latest message, which gets a focus ring and its hover actions. ↑ and ↓ move to the older or newer message, scrolling it into view and loading older messages (or older replies) at the top, Home and End go to the first and last loaded one, and Esc or Tab goes back to the composer. A screen reader reads the author, time and text. Only one message at a time is a Tab stop, ↑ in an empty composer still edits your last message, and the keyboard shortcuts dialog lists the keys under Messages. No migration, no API change (PCORE-947).
-- Single keys act on the message that has keyboard focus, as in Slack: E edits your own message, R opens its reaction picker, T opens its thread, P pins or unpins it, A saves or unsaves it, M marks the channel unread from it, and Delete or Backspace deletes your own message after the usual confirm. Each key uses the message menu's own action and permissions and does nothing where that action isn't offered (T and M in the thread panel, E and Delete on someone else's message). The keys only work on the focused message, never while typing in the composer or another text field, or while a dialog or menu is open, and focus comes back to the message when the reaction picker or the delete dialog closes. The keyboard shortcuts dialog lists them under Messages. No migration, no API change (PCORE-948).
+- Ctrl+N (⌘N on a Mac) opens New message with the cursor in "To:", as in Slack, from anywhere in the organization including the composer and other text fields; pressed on New message it starts a blank one. Browsers that keep Ctrl+N/⌘N for a new window (Chrome does in a tab) never pass it to the page, so Ctrl+Alt+N (⌘⌥N) does the same everywhere. Nothing happens while a dialog is open, and the keyboard shortcuts dialog lists both. No migration, no API change (PCORE-949).
 
 ## [0.1.47] - 2026-12-31
 
@@ -1247,7 +1256,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...HEAD
+[0.1.48]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45

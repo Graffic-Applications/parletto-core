@@ -59,6 +59,7 @@ const PATHS: NavigationPaths = {
   drafts: "/organizations/7/drafts",
   directMessage: "/organizations/7/dms/new",
   browseChannels: "/organizations/7/channels/new",
+  people: "/organizations/7/people",
 };
 
 describe("navigationShortcut", () => {
@@ -71,6 +72,7 @@ describe("navigationShortcut", () => {
       D: "drafts",
       K: "directMessage",
       L: "browseChannels",
+      E: "people",
       Y: "status",
     };
     Object.entries(letters).forEach(([key, page]) => {
@@ -91,6 +93,17 @@ describe("navigationShortcut", () => {
     ).toEqual({ kind: "page", page: "browseChannels" });
   });
 
+  // PCORE-951
+  it("maps Cmd+, on macOS and Ctrl+, elsewhere to Preferences", () => {
+    const preferences = { kind: "page", page: "preferences" };
+    expect(navigationShortcut(keydown({ key: ",", metaKey: true }), true)).toEqual(preferences);
+    expect(navigationShortcut(keydown({ key: ",", ctrlKey: true }), false)).toEqual(preferences);
+    expect(navigationShortcut(keydown({ key: ",", ctrlKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: ",", metaKey: true, altKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "<", ctrlKey: true, shiftKey: true }), false)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "," }), false)).toBeNull();
+  });
+
   it("needs the modifiers exactly", () => {
     const none = [
       { key: "A", ctrlKey: true, shiftKey: true }, // Ctrl on macOS
@@ -103,6 +116,28 @@ describe("navigationShortcut", () => {
     ];
     none.forEach((init) => expect([init, navigationShortcut(keydown(init), true)]).toEqual([init, null]));
     expect(navigationShortcut(keydown({ key: "A", metaKey: true, shiftKey: true }), false)).toBeNull();
+  });
+
+  // PCORE-949
+  it("is Mod+N or Mod+Alt+N for New message", () => {
+    const newMessage = { kind: "page", page: "newMessage" };
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", metaKey: true }), true)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", ctrlKey: true }), false)).toEqual(newMessage);
+    // Option turns N into a dead key on a Mac
+    expect(navigationShortcut(keydown({ key: "Dead", code: "KeyN", metaKey: true, altKey: true }), true)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", ctrlKey: true, altKey: true }), false)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "т", code: "KeyN", ctrlKey: true }), false)).toEqual(newMessage);
+
+    const none: [KeyboardEventInit, boolean][] = [
+      [{ key: "n", code: "KeyN", ctrlKey: true }, true], // Ctrl on macOS
+      [{ key: "n", code: "KeyN", metaKey: true }, false],
+      [{ key: "N", code: "KeyN", metaKey: true, shiftKey: true }, true],
+      [{ key: "n", code: "KeyN", metaKey: true, ctrlKey: true }, true],
+      [{ key: "n", code: "KeyN" }, false],
+      // AltGr+N types ń on a Polish keyboard
+      [{ key: "ń", code: "KeyN", ctrlKey: true, altKey: true }, false],
+    ];
+    none.forEach(([init, mac]) => expect([init, navigationShortcut(keydown(init), mac)]).toEqual([init, null]));
   });
 
   it("is Cmd+[ and Cmd+] on macOS, not Option+arrows", () => {
@@ -268,6 +303,63 @@ describe("useNavigationShortcuts", () => {
 
     press({ key: "L", ctrlKey: true, shiftKey: true }, composer);
     expect(pathname).toBe(PATHS.browseChannels);
+  });
+
+  // PCORE-951
+  it("opens Preferences with Mod+, and People with Mod+Shift+E from the composer, not in other fields or dialogs", () => {
+    setPlatform("MacIntel");
+    render();
+    const composer = document.createElement("trix-editor");
+    composer.setAttribute("contenteditable", "");
+    const input = document.createElement("input");
+    document.body.append(composer, input);
+
+    expect(press({ key: ",", metaKey: true }, input).defaultPrevented).toBe(false);
+    expect(press({ key: "e", metaKey: true, shiftKey: true }, input).defaultPrevented).toBe(false);
+    const holder = document.createElement("div");
+    holder.innerHTML = '<div role="dialog"></div>';
+    document.body.appendChild(holder);
+    expect(press({ key: ",", metaKey: true }, composer).defaultPrevented).toBe(false);
+    expect(press({ key: "e", metaKey: true, shiftKey: true }, composer).defaultPrevented).toBe(false);
+    holder.remove();
+    expect(pathname).toBe("/organizations/7/channels/3");
+
+    expect(press({ key: ",", metaKey: true }, composer).defaultPrevented).toBe(true);
+    expect(pathname).toBe("/user/settings");
+    expect(press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true }, composer).defaultPrevented).toBe(true);
+    expect(pathname).toBe(PATHS.people);
+  });
+
+  // PCORE-949
+  it("opens New message with Mod+N from any field, but not in a dialog", () => {
+    setPlatform("Win32");
+    render();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    const holder = document.createElement("div");
+    holder.innerHTML = '<div role="dialog"></div>';
+    document.body.appendChild(holder);
+
+    expect(press({ key: "n", code: "KeyN", ctrlKey: true }, input).defaultPrevented).toBe(false);
+    expect(pathname).toBe("/organizations/7/channels/3");
+    holder.remove();
+
+    const event = press({ key: "n", code: "KeyN", ctrlKey: true }, input);
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockNavigateCalls).toHaveBeenCalledWith(PATHS.directMessage, {
+      state: { newMessage: true },
+    });
+    expect(pathname).toBe(PATHS.directMessage);
+  });
+
+  it("opens New message with Cmd+Option+N on macOS", () => {
+    setPlatform("MacIntel");
+    render();
+
+    const event = press({ key: "Dead", code: "KeyN", metaKey: true, altKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(pathname).toBe(PATHS.directMessage);
   });
 
   it("uses Cmd on macOS and leaves Ctrl alone there", () => {
