@@ -1,0 +1,270 @@
+/**
+ * Slack's navigation keys (PCORE-929): Mod+Shift+A/T/M/S/D/K open the
+ * sidebar's pages, and Cmd+[ ] on macOS or Alt+Left/Right elsewhere go back
+ * and forward. Mod must be the platform's own and nothing else held; dialogs,
+ * text fields other than the composer, and the quick switcher keep their keys.
+ */
+import { act } from "react";
+import { createRoot, Root } from "react-dom/client";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import {
+  canGoInHistory,
+  navigationShortcut,
+  NavigationPaths,
+  useNavigationShortcuts,
+} from "../../../app/javascript/react/lib/hooks/useNavigationShortcuts";
+import { QUICK_SWITCHER_INPUT_ID } from "../../../app/javascript/react/lib/hooks/useQuickSwitcherShortcut";
+
+// Every navigate() the hook makes, still carried out by the router
+const mockNavigateCalls = jest.fn();
+jest.mock("react-router-dom", () => {
+  const actual = jest.requireActual("react-router-dom");
+  const { useCallback } = jest.requireActual("react");
+  return {
+    ...actual,
+    useNavigate: () => {
+      const navigate = actual.useNavigate();
+      return useCallback(
+        (...args: unknown[]) => {
+          mockNavigateCalls(...args);
+          return navigate(...args);
+        },
+        [navigate]
+      );
+    },
+  };
+});
+
+(globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const keydown = (init: KeyboardEventInit) =>
+  new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+
+const setPlatform = (platform: string) =>
+  Object.defineProperty(window.navigator, "platform", { value: platform, configurable: true });
+
+const PATHS: NavigationPaths = {
+  unreads: "/organizations/7/unreads",
+  threads: "/organizations/7/threads",
+  mentions: "/organizations/7/mentions",
+  saved: "/organizations/7/saved",
+  drafts: "/organizations/7/drafts",
+  directMessage: "/organizations/7/dms/new",
+};
+
+describe("navigationShortcut", () => {
+  it("maps Cmd+Shift+letter on macOS and Ctrl+Shift+letter elsewhere", () => {
+    const letters = { A: "unreads", T: "threads", M: "mentions", S: "saved", D: "drafts", K: "directMessage" };
+    Object.entries(letters).forEach(([key, page]) => {
+      expect(navigationShortcut(keydown({ key, metaKey: true, shiftKey: true }), true)).toEqual({ kind: "page", page });
+      expect(navigationShortcut(keydown({ key, ctrlKey: true, shiftKey: true }), false)).toEqual({ kind: "page", page });
+    });
+  });
+
+  it("goes by the key's place on layouts that don't type Latin letters", () => {
+    expect(
+      navigationShortcut(keydown({ key: "Ф", code: "KeyA", ctrlKey: true, shiftKey: true }), false)
+    ).toEqual({ kind: "page", page: "unreads" });
+  });
+
+  it("needs the modifiers exactly", () => {
+    const none = [
+      { key: "A", ctrlKey: true, shiftKey: true }, // Ctrl on macOS
+      { key: "A", metaKey: true, ctrlKey: true, shiftKey: true },
+      { key: "A", metaKey: true, shiftKey: true, altKey: true },
+      { key: "a", metaKey: true }, // no Shift
+      { key: "A", shiftKey: true }, // no Mod
+      { key: "X", metaKey: true, shiftKey: true }, // the composer's strikethrough
+      { key: "A", metaKey: true, shiftKey: true, isComposing: true },
+    ];
+    none.forEach((init) => expect([init, navigationShortcut(keydown(init), true)]).toEqual([init, null]));
+    expect(navigationShortcut(keydown({ key: "A", metaKey: true, shiftKey: true }), false)).toBeNull();
+  });
+
+  it("is Cmd+[ and Cmd+] on macOS, not Option+arrows", () => {
+    expect(navigationShortcut(keydown({ key: "[", metaKey: true }), true)).toEqual({ kind: "history", delta: -1 });
+    expect(navigationShortcut(keydown({ key: "]", metaKey: true }), true)).toEqual({ kind: "history", delta: 1 });
+    expect(navigationShortcut(keydown({ key: "ArrowLeft", altKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "[", metaKey: true, shiftKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "[", ctrlKey: true }), true)).toBeNull();
+  });
+
+  it("is Alt+Left and Alt+Right elsewhere, not Ctrl+[", () => {
+    expect(navigationShortcut(keydown({ key: "ArrowLeft", altKey: true }), false)).toEqual({ kind: "history", delta: -1 });
+    expect(navigationShortcut(keydown({ key: "ArrowRight", altKey: true }), false)).toEqual({ kind: "history", delta: 1 });
+    expect(navigationShortcut(keydown({ key: "[", ctrlKey: true }), false)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "ArrowLeft", altKey: true, shiftKey: true }), false)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "ArrowLeft", altKey: true, ctrlKey: true }), false)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "ArrowUp", altKey: true }), false)).toBeNull();
+  });
+});
+
+describe("canGoInHistory", () => {
+  const originalState = window.history.state;
+  afterEach(() => window.history.replaceState(originalState, ""));
+
+  it("can't go back from React Router's first entry, or forward from the last", () => {
+    window.history.replaceState({ idx: 0 }, "");
+    expect(canGoInHistory(-1)).toBe(false);
+
+    window.history.replaceState({ idx: window.history.length - 1 }, "");
+    expect(canGoInHistory(1)).toBe(false);
+    if (window.history.length > 1) expect(canGoInHistory(-1)).toBe(true);
+
+    window.history.pushState({ idx: window.history.length }, "");
+    window.history.replaceState({ idx: 0 }, "");
+    expect(canGoInHistory(1)).toBe(true);
+  });
+
+  it("lets the step happen when there is no entry number", () => {
+    window.history.replaceState(null, "");
+    expect(canGoInHistory(-1)).toBe(true);
+    expect(canGoInHistory(1)).toBe(true);
+  });
+});
+
+describe("useNavigationShortcuts", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  let pathname = "";
+  const originalPlatform = window.navigator.platform;
+  const originalState = window.history.state;
+
+  const Harness = () => {
+    useNavigationShortcuts(PATHS);
+    pathname = useLocation().pathname;
+    return null;
+  };
+
+  const render = () => {
+    mockNavigateCalls.mockClear();
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={["/organizations/7/channels/3"]}>
+          <Routes>
+            <Route path="*" element={<Harness />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    });
+  };
+
+  afterEach(() => {
+    act(() => root.unmount());
+    document.body.innerHTML = "";
+    setPlatform(originalPlatform);
+    window.history.replaceState(originalState, "");
+  });
+
+  const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
+    const event = keydown(init);
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it("opens each page with Ctrl+Shift+letter off macOS", () => {
+    setPlatform("Win32");
+    render();
+    const letters: [string, string][] = [
+      ["A", PATHS.unreads],
+      ["T", PATHS.threads],
+      ["M", PATHS.mentions],
+      ["S", PATHS.saved],
+      ["D", PATHS.drafts],
+      ["K", PATHS.directMessage],
+    ];
+    letters.forEach(([key, path]) => {
+      const event = press({ key, ctrlKey: true, shiftKey: true });
+      expect(event.defaultPrevented).toBe(true);
+      expect(pathname).toBe(path);
+    });
+  });
+
+  it("uses Cmd on macOS and leaves Ctrl alone there", () => {
+    setPlatform("MacIntel");
+    render();
+
+    const ctrl = press({ key: "A", ctrlKey: true, shiftKey: true });
+    expect(ctrl.defaultPrevented).toBe(false);
+    expect(pathname).toBe("/organizations/7/channels/3");
+
+    press({ key: "T", metaKey: true, shiftKey: true });
+    expect(pathname).toBe(PATHS.threads);
+  });
+
+  it("works from the composer, captured before Trix", () => {
+    setPlatform("Win32");
+    render();
+    const composer = document.createElement("trix-editor");
+    composer.setAttribute("contenteditable", "");
+    document.body.appendChild(composer);
+    const trixSaw = jest.fn((event: Event) => event.defaultPrevented);
+    composer.addEventListener("keydown", trixSaw);
+
+    press({ key: "A", ctrlKey: true, shiftKey: true }, composer);
+
+    expect(pathname).toBe(PATHS.unreads);
+    expect(trixSaw).toHaveReturnedWith(true);
+  });
+
+  it("leaves other text fields, open dialogs and the quick switcher alone", () => {
+    setPlatform("Win32");
+    render();
+    const input = document.createElement("input");
+    const editable = document.createElement("div");
+    editable.setAttribute("contenteditable", "true");
+    document.body.append(input, editable);
+
+    [input, editable].forEach((target) => {
+      const event = press({ key: "A", ctrlKey: true, shiftKey: true }, target);
+      expect(event.defaultPrevented).toBe(false);
+    });
+    expect(pathname).toBe("/organizations/7/channels/3");
+
+    ['<div role="dialog"></div>', '<div role="alertdialog"></div>', "<dialog open></dialog>"].forEach(
+      (html) => {
+        const holder = document.createElement("div");
+        holder.innerHTML = html;
+        document.body.appendChild(holder);
+        expect(press({ key: "A", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+        holder.remove();
+      }
+    );
+
+    const switcher = document.createElement("input");
+    switcher.id = QUICK_SWITCHER_INPUT_ID;
+    document.body.appendChild(switcher);
+    expect(press({ key: "A", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    expect(pathname).toBe("/organizations/7/channels/3");
+  });
+
+  it("goes back and forward with navigate(-1) and navigate(1)", () => {
+    setPlatform("Win32");
+    render();
+    window.history.replaceState({ idx: 1 }, "");
+    window.history.pushState({ idx: 2 }, "");
+    window.history.replaceState({ idx: 1 }, "");
+
+    press({ key: "ArrowLeft", altKey: true });
+    expect(mockNavigateCalls).toHaveBeenCalledWith(-1);
+
+    press({ key: "ArrowRight", altKey: true });
+    expect(mockNavigateCalls).toHaveBeenCalledWith(1);
+  });
+
+  it("swallows back at the first entry without navigating", () => {
+    setPlatform("MacIntel");
+    render();
+    window.history.replaceState({ idx: 0 }, "");
+
+    const event = press({ key: "[", metaKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockNavigateCalls).not.toHaveBeenCalled();
+  });
+});

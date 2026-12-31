@@ -212,6 +212,40 @@ describe("KeyboardShortcutsProvider", () => {
     expect(dialog()!.textContent).not.toContain("⌘");
   });
 
+  it("lists the navigation keys, with Cmd+[ ] for back and forward on macOS and Alt+arrows elsewhere", () => {
+    const keysOf = () =>
+      Object.fromEntries(
+        Array.from(dialog()!.querySelectorAll("section[aria-label='General'] dl > div")).map(
+          (row) => [row.querySelector("dt")!.textContent, row.querySelector("dd")!.textContent]
+        )
+      );
+
+    setPlatform("MacIntel");
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({
+      "Open Unreads": "⌘+Shift+A",
+      "Open Threads": "⌘+Shift+T",
+      "Open Your Mentions": "⌘+Shift+M",
+      "Open Saved": "⌘+Shift+S",
+      "Open Drafts": "⌘+Shift+D",
+      "Open or start a direct message": "⌘+Shift+K",
+      "Go back": "⌘+[",
+      "Go forward": "⌘+]",
+    });
+    act(() => root.unmount());
+
+    setPlatform("Win32");
+    root = createRoot(container);
+    render();
+    press({ key: "?" });
+    expect(keysOf()).toMatchObject({
+      "Open Unreads": "Ctrl+Shift+A",
+      "Go back": "Alt+←",
+      "Go forward": "Alt+→",
+    });
+  });
+
   it('opens from the "Keyboard shortcuts" button in user settings', () => {
     render(<UserSettingsPage />);
     const button = Array.from(document.querySelectorAll("button")).find(

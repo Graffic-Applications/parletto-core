@@ -53,6 +53,23 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @alpha)
   end
 
+  # PCORE-929: Slack's keys, Cmd on a Mac host and Ctrl elsewhere
+  test "Mod+Shift+A opens Unreads, Mod+Shift+T Threads, and back returns to Unreads" do
+    open_channel(@alpha)
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+    mod = mac ? :meta : :control
+
+    # From the composer, which has the focus on an open channel
+    active_element.send_keys([ mod, :shift, "a" ])
+    assert_current_path organization_organization_unreads_path(@organization)
+
+    active_element.send_keys([ mod, :shift, "t" ])
+    assert_current_path organization_organization_threads_path(@organization)
+
+    active_element.send_keys(mac ? [ :meta, "[" ] : [ :alt, :left ])
+    assert_current_path organization_organization_unreads_path(@organization)
+  end
+
   test "Escape closes the thread and puts focus back on Reply in thread" do
     open_channel(@alpha)
     message = find("#messages [data-message-id='#{@root.id}']")
