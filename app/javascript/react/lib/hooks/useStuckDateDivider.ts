@@ -33,12 +33,11 @@ export const useStuckDateDivider = (
       return;
     }
     const dividers = container.querySelectorAll<HTMLElement>("[data-date-divider]");
+    // The days above the top have theirs pushed to their ends, so moved
+    // too: the floating one is the last
     let day: string | null = null;
     for (const divider of dividers) {
-      if (isStuck(divider)) {
-        day = divider.dataset.dateDivider ?? null;
-        break;
-      }
+      if (isStuck(divider)) day = divider.dataset.dateDivider ?? null;
     }
     setStuckDay(day);
   };

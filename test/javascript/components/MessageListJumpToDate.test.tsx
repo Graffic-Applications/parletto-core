@@ -356,7 +356,8 @@ describe("MessageList jump to date", () => {
       expect(dividers()[0].querySelector("button")!.className).toContain("pointer-events-auto");
 
       // Further down, yesterday's takes over and the first goes back inline
-      place([[-900, -900], [-300, 0], [100, 100]]);
+      // (the first day's divider is pushed to its section's end, so moved too)
+      place([[-900, -350], [-300, 0], [100, 100]]);
       await scroll();
       expect(stuck()).toEqual([false, true, false]);
       expect(dividers()[1].textContent?.trim()).toBe("Yesterday");
