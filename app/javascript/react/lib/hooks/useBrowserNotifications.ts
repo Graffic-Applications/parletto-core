@@ -31,6 +31,21 @@ const mentionTag = (data: NotificationData, fallback: string): string =>
     : fallback;
 
 /**
+ * The body for someone who turned off "Include a preview of the message in
+ * each notification" (preview_hidden, PCORE-976): who wrote and where, as
+ * their push says it (NotificationPreview.hidden_body). The server sent no
+ * text to show.
+ */
+const hiddenPreviewBody = (data: NotificationData, reply = false): string => {
+  const text = `New ${reply ? "reply" : "message"} from ${
+    data.sender_name || "Someone"
+  }`;
+  return data.channel_kind === "dm"
+    ? text
+    : `${text} in #${data.channel_name || "Channel"}`;
+};
+
+/**
  * What a click opens: the message link, with its organization, as the Web
  * Push for the message has it (WebPushJob#url_for). The notification may be
  * for another organization than the page's, and a bare /channels/:id would
@@ -153,9 +168,9 @@ export const useBrowserNotifications = () => {
       const title = isDM
         ? data.sender_name || "New message"
         : `New message in ${data.channel_name || "Channel"}`;
-      const body = `${data.sender_name || "Someone"}: ${
-        data.message_preview || ""
-      }`;
+      const body = data.preview_hidden
+        ? hiddenPreviewBody(data)
+        : `${data.sender_name || "Someone"}: ${data.message_preview || ""}`;
 
       BrowserNotifications.showNotification(title, {
         body: body,
@@ -184,7 +199,9 @@ export const useBrowserNotifications = () => {
       const title = `${data.sender_name || "Someone"} mentioned you in ${
         data.channel_name || "Channel"
       }`;
-      const body = data.message_preview || "";
+      const body = data.preview_hidden
+        ? hiddenPreviewBody(data)
+        : data.message_preview || "";
 
       BrowserNotifications.showNotification(title, {
         body: body,
@@ -217,7 +234,9 @@ export const useBrowserNotifications = () => {
             data.channel_name || "Channel"
           }`
         : `New comment on thread in ${data.channel_name || "Channel"}`;
-      const body = isOwnMention
+      const body = data.preview_hidden
+        ? hiddenPreviewBody(data, true)
+        : isOwnMention
         ? data.message_preview || ""
         : `${data.sender_name || "Someone"}: ${data.message_preview || ""}`;
 
@@ -252,7 +271,10 @@ export const useBrowserNotifications = () => {
       if (!isPageInFocus()) {
         if (!areBrowserNotificationsEnabled()) return;
         BrowserNotifications.showNotification(title, {
-          body: preview,
+          // Previews off: no comment text came (DocumentCommentNotifier)
+          body: data.preview_hidden
+            ? `New comment from ${sender} on ${documentTitle}`
+            : preview,
           tag: `document-comment-${data.thread_id}`,
           data: { url },
         });
@@ -266,7 +288,7 @@ export const useBrowserNotifications = () => {
       if (viewingDocument) return;
       toast(title, {
         id: `document-comment-${data.thread_id}`,
-        description: preview,
+        description: preview || undefined,
         action: { label: "Open", onClick: () => navigate(url) },
       });
     },

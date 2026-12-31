@@ -61,6 +61,16 @@ class WebPushJobNativeTest < ActiveSupport::TestCase
     assert @ana_phone.reload.last_used_at
   end
 
+  test "previews off, the iPhone's alert names who and where, not the text (PCORE-976)" do
+    @ana.update!(notification_previews: false)
+
+    requests = deliver { post("<div>#{chip('@Ana Member')} the code is 0451</div>") }
+
+    assert_equal({ "title" => "Pat Author mentioned you in launch", "body" => "New message from Pat Author in #launch" },
+      requests.sole.json.dig("aps", "alert"))
+    assert_no_match(/0451/, requests.sole.body.to_s)
+  end
+
   test "a thread reply reaches the root's author on Android through FCM, linking to the thread" do
     root = post("<div>Root</div>", user: @ben)
 

@@ -28,7 +28,7 @@ class DocumentCommentNotifier
 
     users = @channel.organization.users.active.where(id: recipients, bot: false).to_a
     users.each do |user|
-      NotificationBroadcaster.deliver(user: user, payload: payload(mentioned: mentioned_ids.include?(user.id)))
+      NotificationBroadcaster.deliver(user: user, payload: payload(user, mentioned: mentioned_ids.include?(user.id)))
     end
     DocumentCommentPushJob.enqueue_for(@comment, users.map(&:id), mentioned_ids.to_a & users.map(&:id))
     users
@@ -69,8 +69,10 @@ class DocumentCommentNotifier
     candidates.select { |id| levels.key?(id) && (levels[id] != "nothing" || mentioned_ids.include?(id)) }
   end
 
-  def payload(mentioned:)
-    {
+  # Without the comment's text for someone who turned previews off
+  # (NotificationPreview)
+  def payload(user, mentioned:)
+    fields = {
       type: "document_comment_notification",
       organization_id: @channel.organization_id,
       channel_id: @channel.id,
@@ -84,5 +86,6 @@ class DocumentCommentNotifier
       preview: @comment.body.squish.truncate(PREVIEW_LENGTH),
       is_mention: mentioned
     }
+    user.notification_previews ? fields : fields.except(:preview).merge(preview_hidden: true)
   end
 end

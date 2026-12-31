@@ -65,7 +65,7 @@ class WebPushJob < ApplicationJob
     skipped_active = []
     NativePush.session do |native|
       recipients(message, platforms, mentioned_ids, skipped_active).each do |user|
-        payload = payload_for(message, mentioned: mentioned_ids.include?(user.id))
+        payload = payload_for(message, mentioned: mentioned_ids.include?(user.id), preview: user.notification_previews)
         deliver_to_user(native, user, platforms, payload, outcome: outcome)
       end
     end
@@ -125,8 +125,18 @@ class WebPushJob < ApplicationJob
   # own, tagged by the message and titled like the in-app one.
   # useBrowserNotifications.ts gives the in-app notifications the same tags,
   # so a hidden tab with push on shows one of the two, not both.
-  def payload_for(message, mentioned:)
+  #
+  # Without +preview+ (the recipient turned off "Include a preview of the
+  # message in each notification") the body says who wrote and where, never
+  # the text: "New message from Ana in #design".
+  def payload_for(message, mentioned:, preview: true)
     channel = message.channel
+    unless preview
+      return payload_for(message, mentioned: mentioned).merge(
+        body: NotificationPreview.hidden_body(sender: message.author_name, channel: channel, reply: message.thread_root_id.present?)
+      )
+    end
+
     text = message.plain_text.to_s.squish.presence || "Sent an attachment"
     if mentioned && !channel.dm?
       return {

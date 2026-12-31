@@ -65,6 +65,8 @@ export interface User {
   skin_tone?: SkinTone;
   // A desktop/web tab plays a sound for a message that notifies; on unless false
   notification_sound?: boolean;
+  // Notifications include the message's text; off, only who wrote and where
+  notification_previews?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
   // The composer turns typed emoticons into emoji; on unless false

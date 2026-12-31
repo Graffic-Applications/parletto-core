@@ -542,6 +542,41 @@ class WebPushJobTest < ActiveSupport::TestCase
     assert_empty pushes
   end
 
+  # "Include a preview of the message in each notification" off (PCORE-976)
+  test "a recipient with previews off gets who and where, another the text" do
+    all_messages(@ana, @ben)
+    @ben.update!(notification_previews: false)
+
+    pushes = deliver { post("<div>The launch code is 0451</div>") }
+
+    by_url = pushes.to_h { |push| [ push.url, push_payload(push) ] }
+    assert_equal "Pat Author: The launch code is 0451", by_url.fetch(@ana_device.endpoint)["body"]
+    hidden = by_url.fetch(@ben_device.endpoint)
+    assert_equal "launch", hidden["title"]
+    assert_equal "New message from Pat Author in #launch", hidden["body"]
+    assert_equal "channel-#{@channel.id}", hidden["tag"]
+    assert_not_includes hidden.values.join, "0451"
+  end
+
+  test "previews off: a DM, a mention and a thread reply carry no text" do
+    @ana.update!(notification_previews: false)
+    dm = Channel.find_or_create_dm([ @user.id, @ana.id ], @organization)
+
+    dm_push = push_payload(deliver { post("<div>Secret plan</div>", channel: dm) }.sole)
+    assert_equal({ "title" => "Pat Author", "body" => "New message from Pat Author" }, dm_push.slice("title", "body"))
+
+    mention = push_payload(deliver { post("<div>#{chip('@Ana Member')} secret plan</div>") }.sole)
+    assert_equal "Pat Author mentioned you in launch", mention["title"]
+    assert_equal "New message from Pat Author in #launch", mention["body"]
+
+    root = @channel.messages.last
+    thread = push_payload(deliver { reply(root, "<div>More of the secret plan</div>") }.sole)
+    assert_equal "New reply from Pat Author in #launch", thread["body"]
+    assert_equal "thread-#{root.id}", thread["tag"]
+
+    [ dm_push, mention, thread ].each { |payload| assert_no_match(/secret/i, payload.values.join) }
+  end
+
   test "the body is plain text, at most 140 characters" do
     pushes = deliver { post("<div><strong>Bold</strong> &amp; <em>#{'long ' * 60}</em> #{chip('@Ana Member')}</div>") }
 

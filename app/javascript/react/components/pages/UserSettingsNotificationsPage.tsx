@@ -29,6 +29,7 @@ export const UserSettingsNotificationsPage: React.FC = () => {
   const [savingPresence, setSavingPresence] = useState(false);
   const [savingAwayDigest, setSavingAwayDigest] = useState(false);
   const [savingSound, setSavingSound] = useState(false);
+  const [savingPreviews, setSavingPreviews] = useState(false);
   // No SMTP on the server: the away email is never sent (AwayDigestJob)
   const mailOff = user?.mail_configured === false;
   const {
@@ -149,6 +150,24 @@ export const UserSettingsNotificationsPage: React.FC = () => {
       toast.error("Failed to update the setting. Please try again.");
     } finally {
       setSavingSound(false);
+    }
+  };
+
+  const updateNotificationPreviews = async (enabled: boolean) => {
+    setSavingPreviews(true);
+    try {
+      await usersService.update({ notification_previews: enabled });
+      await refreshUser();
+      toast.success(
+        enabled
+          ? "Notifications will include a preview of the message"
+          : "Notifications won't include the message's text"
+      );
+    } catch (error) {
+      console.error("Error updating preview setting:", error);
+      toast.error("Failed to update the setting. Please try again.");
+    } finally {
+      setSavingPreviews(false);
     }
   };
 
@@ -359,6 +378,44 @@ export const UserSettingsNotificationsPage: React.FC = () => {
             </section>
           </>
         )}
+
+        {/* Message previews: every device's notifications, the apps' push
+            too (WebPushJob, NotificationPreview) */}
+        <section
+          aria-labelledby="notification-previews-heading"
+          className="bg-white border border-gray-200 rounded-lg p-6 mt-6"
+        >
+          <h3
+            id="notification-previews-heading"
+            className="text-lg font-semibold text-gray-900 mb-4"
+          >
+            Message previews
+          </h3>
+          <label
+            htmlFor="user_notification_previews"
+            className="flex items-start gap-3"
+          >
+            <input
+              type="checkbox"
+              id="user_notification_previews"
+              name="user[notification_previews]"
+              checked={user?.notification_previews !== false}
+              disabled={!user || savingPreviews}
+              onChange={(e) => updateNotificationPreviews(e.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-gray-300 accent-parletto-plum"
+            />
+            <span className="text-sm">
+              <span className="block font-medium text-gray-700">
+                Include a preview of the message in each notification
+              </span>
+              <span className="block text-gray-500">
+                Turn this off to keep message text off your lock screen and
+                desktop: notifications on all your devices then say only who
+                wrote and where, such as "New message from Ana in #design".
+              </span>
+            </span>
+          </label>
+        </section>
 
         {/* Pause notifications */}
         <section
