@@ -248,6 +248,8 @@ export interface Message {
   // in it, is mentioned in it or followed it by hand), PCORE-858
   following?: boolean;
   edited?: boolean;
+  // When it was last edited; only set on edited messages
+  edited_at?: string;
   deleted?: boolean;
   deleted_at?: string;
   link_preview?: LinkPreview | null;

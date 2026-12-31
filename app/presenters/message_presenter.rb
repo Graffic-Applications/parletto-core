@@ -61,6 +61,8 @@ class MessagePresenter
     result[:forwarded] = message.forward? && !message.deleted? ? forwarded_attributes : nil
     # The author (or an owner) removed the link preview; people only
     result[:link_preview_removed] = true if message.link_preview_removed_url.present? && !viewer&.bot?
+    # When it was last edited, for the "(edited)" tooltip; people only
+    result[:edited_at] = message.edited_at.iso8601 if message.edited? && !viewer&.bot?
     # Whether the message @mentions the bot reading it, so it can
     # tell what is addressed to it. Only a bot's reads have it.
     result[:mentions_bot] = mentions_viewer? if viewer&.bot?
