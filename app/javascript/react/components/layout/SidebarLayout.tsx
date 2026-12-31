@@ -5,7 +5,7 @@ import {
   AnimatePresence,
   useReducedMotionConfig,
 } from "framer-motion";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, Pencil } from "lucide-react";
 import { useLongPress } from "../../lib/hooks/useLongPress";
 import { SidebarRowMenu, SidebarRowMenuItem } from "./SidebarRowMenu";
 import { PullToRefresh, PULL_TO_REFRESH_QUERY } from "../ui/PullToRefresh";
@@ -34,6 +34,9 @@ export interface SidebarNavItem {
   mentions?: boolean;
   // A bold label, for something new to look at, e.g. Threads with new replies
   unread?: boolean;
+  // An unsent draft waits here: a pencil at the row's right end, as in
+  // Slack, unless there's a badge to show (PCORE-921)
+  draft?: boolean;
   // A channel or DM the user muted: a dimmed name, listed after the
   // section's other rows as in Slack (PCORE-841)
   muted?: boolean;
@@ -364,6 +367,9 @@ function SidebarRow({
   const linkRef = useRef<HTMLAnchorElement>(null);
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const hasMenu = !!item.menuItems?.length;
+  // Nothing to count is no badge, never a pill reading 0
+  const hasBadge =
+    item.badge !== undefined && item.badge !== 0 && item.badge !== "";
 
   // The sidebar's phone layout, the one whose list pulls to refresh
   const phone = useMediaQuery(PULL_TO_REFRESH_QUERY);
@@ -444,8 +450,18 @@ function SidebarRow({
         </span>
         {item.muted && <span className="sr-only">, muted</span>}
         {item.afterLabel}
-        {/* Nothing to count is no badge, never a pill reading 0 */}
-        {item.badge !== undefined && item.badge !== 0 && item.badge !== "" && (
+        {item.draft && !hasBadge && (
+          <span
+            className="ml-auto pl-2 inline-flex shrink-0 text-gray-400"
+            title="Draft"
+            aria-label="Draft"
+            role="img"
+            data-testid="draft-marker"
+          >
+            <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+          </span>
+        )}
+        {hasBadge && (
           <span
             className={`${
               item.badgeLabel

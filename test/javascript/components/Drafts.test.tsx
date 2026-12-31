@@ -41,8 +41,10 @@ jest.mock("../../../app/javascript/react/contexts/OrganizationContext", () => ({
   useOrganization: () => ({ currentOrganization: { id: 7, name: "Org" }, loading: false }),
 }));
 
+// Unread per channel, set by a test
+let mockUnreadCounts: Record<number, number> = {};
 jest.mock("../../../app/javascript/react/contexts/NotificationsContext", () => ({
-  useNotifications: () => ({ unreadCounts: {}, organizationCounts: {} }),
+  useNotifications: () => ({ unreadCounts: mockUnreadCounts, organizationCounts: {} }),
   useNotificationSubscription: () => {},
 }));
 
@@ -82,6 +84,7 @@ describe("drafts", () => {
 
   beforeEach(() => {
     window.localStorage.clear();
+    mockUnreadCounts = {};
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -127,7 +130,11 @@ describe("drafts", () => {
       writeDraft("draft:1:8:channel:3", "<div>Other org</div>");
       await render(<Layout><span>content</span></Layout>);
 
-      expect(marker("random")?.textContent).toBe("Draft");
+      expect(marker("random")?.getAttribute("aria-label")).toBe("Draft");
+      expect(marker("random")?.getAttribute("title")).toBe("Draft");
+      // At the row's right end, where a badge would be; the name is unchanged
+      expect(row("random").lastElementChild).toBe(marker("random"));
+      expect(row("random").textContent).toBe("random");
       // A thread draft isn't the channel's composer
       expect(marker("general")).toBeNull();
       expect(marker("Grace")).toBeNull();
@@ -154,6 +161,32 @@ describe("drafts", () => {
       act(() => {
         window.dispatchEvent(new StorageEvent("storage", { key: "draft:1:7:channel:3" }));
       });
+      expect(marker("general")).not.toBeNull();
+    });
+
+    // As in Slack: the badge or the bold unread row wins, and the pencil
+    // comes back once the channel is read (PCORE-921)
+    it("hides the pencil while the channel or DM has unread", async () => {
+      writeDraft("draft:1:7:channel:4", "<div>Half a thought</div>");
+      writeDraft("draft:1:7:channel:5", "<div>Hi Grace</div>");
+      mockUnreadCounts = { 4: 2, 5: 1 };
+      await render(<Layout><span>content</span></Layout>);
+
+      expect(marker("random")).toBeNull();
+      expect(marker("Grace")).toBeNull();
+      expect(row("Grace").textContent).toMatch(/1\s*unread message$/);
+
+      mockUnreadCounts = {};
+      await render(<Layout><span>content</span></Layout>);
+      expect(marker("random")).not.toBeNull();
+      expect(marker("Grace")).not.toBeNull();
+    });
+
+    it("shows the pencil on the open channel's row too", async () => {
+      writeDraft("draft:1:7:channel:3", "<div>Still typing</div>");
+      await render(<Layout><span>content</span></Layout>, "/organizations/7/channels/3");
+
+      expect(row("general").getAttribute("aria-current")).toBe("page");
       expect(marker("general")).not.toBeNull();
     });
   });
