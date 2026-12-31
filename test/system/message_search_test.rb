@@ -100,6 +100,26 @@ class MessageSearchSystemTest < ApplicationSystemTestCase
     end
   end
 
+  # PCORE-943: Slack's Cmd/Ctrl+F, from the composer
+  test "Mod+F in a channel opens the search scoped to it" do
+    filter_fixture
+    visit organization_organization_channel_path(@organization, @general)
+    assert_selector "main", style: { transform: "none" }
+    # The composer has the focus on an open channel
+    composer = find("trix-editor:focus")
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+
+    composer.send_keys([ mac ? :meta : :control, "f" ])
+
+    assert_field "Search (in:, from:)", with: "in:#General ", focused: true
+    find_field("Search (in:, from:)").send_keys("hello")
+    within("[aria-label='Search results']") do
+      within("[aria-label='Search filters']") { assert_text "in #General" }
+      assert_text "hello from general"
+      assert_no_text "hello from the room"
+    end
+  end
+
   # On a phone the sidebar's box is a screen away, so the channel header has
   # a Search button that searches full-screen over the channel.
   test "on a phone, the channel header's Search opens prefilled, a result opens, and back returns to the channel" do

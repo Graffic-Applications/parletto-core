@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isTypingTarget } from "./useKeyboardShortcutsHelp";
+import { openMessageSearch } from "../utils/messageSearchFilters";
 import {
   QUICK_SWITCHER_INPUT_ID,
   QuickSwitcherState,
@@ -30,7 +31,15 @@ export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
   | { kind: "page"; page: NavigationPage | StatusShortcutPage }
-  | { kind: "history"; delta: -1 | 1 };
+  | { kind: "history"; delta: -1 | 1 }
+  // Mod+G the message search, Mod+F the same in the open conversation
+  | { kind: "search"; scoped: boolean };
+
+/**
+ * What Mod+F starts the search with in the open channel or DM (`in:#general `,
+ * or "" for a group DM), or null when none is open.
+ */
+export type SearchScope = () => string | null;
 
 const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
   a: "unreads",
@@ -70,6 +79,12 @@ export const navigationShortcut = (
     const letter = letterOf(event);
     const page = letter ? PAGE_KEYS[letter] : undefined;
     return page ? { kind: "page", page } : null;
+  }
+
+  if (mod && !event.shiftKey && !event.altKey) {
+    const letter = letterOf(event);
+    if (letter === "g") return { kind: "search", scoped: false };
+    if (letter === "f") return { kind: "search", scoped: true };
   }
 
   if (isMac) {
@@ -115,10 +130,15 @@ const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
  * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
- * and back and forward through the pages visited. Captured, so they work
- * from the composer before Trix.
+ * and back and forward through the pages visited. Mod+G opens the message
+ * search, and Mod+F the same scoped to the open channel or DM; with none
+ * open Mod+F stays the browser's find. Captured, so they work from the
+ * composer before Trix.
  */
-export const useNavigationShortcuts = (paths: NavigationPaths) => {
+export const useNavigationShortcuts = (
+  paths: NavigationPaths,
+  searchScope: SearchScope = () => null
+) => {
   const navigate = useNavigate();
   const location = useLocation();
   const here = location.pathname + location.search;
@@ -132,6 +152,9 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     directMessage,
     browseChannels,
   } = paths;
+  // Read at the key press, so a new function each render is no new listener
+  const searchScopeRef = useRef(searchScope);
+  searchScopeRef.current = searchScope;
 
   useEffect(() => {
     const pagePaths: NavigationPaths = {
@@ -147,6 +170,14 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
       if (event.defaultPrevented) return;
       const shortcut = navigationShortcut(event, isMac);
       if (!shortcut || shouldIgnore(event)) return;
+      if (shortcut.kind === "search") {
+        const scope = shortcut.scoped ? searchScopeRef.current() : "";
+        if (scope === null) return;
+        // Not the browser's find-next or find-in-page
+        event.preventDefault();
+        openMessageSearch(scope);
+        return;
+      }
 
       // Swallowed even at a history edge, so the browser's own back doesn't
       // leave the app

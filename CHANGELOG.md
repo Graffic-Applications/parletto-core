@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
+- ⌘/Ctrl+G opens the message search with the box focused, and ⌘/Ctrl+F in a channel or DM opens it filled in with that conversation's filter (`in:#channel`, or `in:@person` in a one-to-one DM), as in Slack, so only its messages match. They work from the composer, not in other text fields or while a dialog is open, and override the browser's find-next and find-in-page there; with no channel or DM open ⌘/Ctrl+F stays the browser's find. The keyboard shortcuts dialog lists them. No migration, no API change (PCORE-943).
 - ⌘/Ctrl+Shift+I opens the details of the open channel or DM, the same as clicking its name in the header, and pressing it again closes them. ⌘/Ctrl+. closes the thread or the details, and does nothing when neither is open. Slack's ⌘/Ctrl+. also reopens the pane; ours only closes it. Both work from the composer, but not in other text fields or while another dialog is open. Esc works as before, and the keyboard shortcuts dialog lists both. No migration, no API change (PCORE-944).
 
 ## [0.1.47] - 2026-12-31
