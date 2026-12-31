@@ -12,6 +12,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - Slack's Ctrl+, (⌘+, on a Mac) opens Preferences, the user's settings, and Ctrl+Shift+E (⌘+Shift+E) opens People, the organization's member directory; back returns to where you were. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-951).
 
+### Fixed
+
+- Ctrl+Shift+C (⌘+Shift+C on a Mac) with nothing selected now turns inline code on for what you type next, as in Slack, until you press it again or move the caret out of the code; before, only the first character was code. With text selected it still codes just the selection, and the backtick shortcut is unchanged. No migration, no API change (PCORE-946).
+
 ## [0.1.48] - 2026-12-31
 
 More of Slack's keyboard: Ctrl/⌘+U in the composer uploads a file; ⌘/Ctrl+G opens the message search and ⌘/Ctrl+F searches the open channel or DM; ⌘/Ctrl+Shift+I toggles the conversation's details and ⌘/Ctrl+. closes the thread or details; Shift+Tab from the composer moves focus onto the messages, where ↑/↓, Home/End move and Esc or Tab goes back; and Ctrl/⌘+N (or Ctrl/⌘+Alt+N) opens New message. Upgrading from v0.1.47 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0147--v0148).
