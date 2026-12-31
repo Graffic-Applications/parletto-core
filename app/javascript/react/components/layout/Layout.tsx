@@ -22,6 +22,7 @@ import {
   useQuickSwitcherShortcutHint,
 } from "../../lib/hooks/useQuickSwitcherShortcut";
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
+import { useMarkChannelReadShortcut } from "../../lib/hooks/useMarkChannelReadShortcut";
 import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
@@ -259,6 +260,16 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     ...channels.map((channel) => channel.id),
     ...directMessages.map((channel) => channel.id),
   ]);
+  // Esc marks the open channel or DM read, as its row's "Mark as read"
+  const openChannelId = currentChannelId ? Number(currentChannelId) : undefined;
+  useMarkChannelReadShortcut(
+    openChannelId,
+    openChannelId !== undefined && (unreadCounts[openChannelId] || 0) > 0,
+    (channelId) => {
+      releaseUnreadHold(channelId);
+      markAsRead(channelId);
+    }
+  );
 
   const queryClient = useQueryClient();
 

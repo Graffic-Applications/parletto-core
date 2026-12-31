@@ -10,6 +10,19 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- Esc marks the channel or DM you are looking at as read, as in Slack (Shift+Esc still marks everything read). It only does so when Esc has nothing else to do: an open dialog, menu, picker, the emoji, mention or command list, the thread panel or a search field takes it first, and Esc again then marks the channel read. In the composer the draft and caret stay. Listed in the keyboard shortcuts dialog. No migration, no API change (PCORE-922).
+- Switching back to a channel or DM you left mid-history puts you where you were, as in Slack: the same older message in view at the same height, with "Jump to present ↓". A channel with new unread messages still opens at the unread line, one you left at the bottom opens at the bottom, and a message link opens its message. Remembered in this tab only: a reload or a new tab opens every channel as before. No migration, no API change (PCORE-923).
+
+### Fixed
+
+- An organization owner no longer sees "Delete channel" in a DM's or group DM's details; a DM has Close conversation, as in Slack. The API agrees: deleting, archiving or unarchiving a DM (self-DMs included) through the channel endpoints now answers 403 for everyone, owners and the DM's starter too. No migration (PCORE-854).
+
+## [0.1.44] - 2026-12-31
+
+On a computer the composer's attach button opens Slack's "+" menu (upload, voice and video clips, poll, reminder, document), a "Jump to present ↓" pill takes you back to the newest messages from history, very long messages fold with Show more / Show less, mentions of you get Slack's highlighted yellow chip, mentioning someone who isn't in the channel and can't be added tells you they won't be notified, and a draft's pencil sits at the right end of its sidebar row, all as in Slack. Upgrading from v0.1.43 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: post, reply and edit responses gain an `unresolved_mentions` field, which bots that ignore unknown fields can skip. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0143--v0144).
+
+### Added
+
 - The composer's attach button opens a menu on a computer too, as Slack's "+": "Upload from your computer" (the file dialog, as before), "Record voice clip" and "Record video clip", then a "Create" group with "Poll", "Remind me" (the dialog `/remind` opens) and "Document" (a new document in the channel's Docs tab; not in DMs). The phone's attach menu gets the same Create group. Items are hidden where they aren't available (no recorders in a browser that can't record, no Create group in an archived channel). The menu is reachable with Tab and moved through with the arrow keys; Escape goes back to the editor. Drag-and-drop and paste are unchanged. No migration, no API change. (PCORE-913)
 - "Jump to present ↓", as in Slack: away from the newest messages of a channel or DM (after a message link, a search result or "Jump to date", or more than two screens up), a pill at the bottom of the list takes you back to them, and goes once you are there. It replaces the "Jump to latest messages" button and sits where "New messages ↓" does, which takes its place while new messages are waiting. A channel opened as usual shows no pill. No migration, no API change. (PCORE-914)
 - A very long message folds to its first lines in the message list, as in Slack, so one pasted wall of text no longer pushes the conversation off the screen. A message taller than about 20 lines (480 px at the default text size; code blocks and images count) shows about 12, fading out, with "Show more" below. A click or a tap shows all of it and "Show less" folds it back. It works the same in channels, DMs and the thread panel, follows the Text size setting, and isn't remembered after a reload. A message link always opens its message in full, and editing still shows the whole text. No migration, no API change. (PCORE-915)
@@ -1197,7 +1210,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...HEAD
+[0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.40...v0.1.41
