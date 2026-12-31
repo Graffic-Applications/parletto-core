@@ -23,6 +23,7 @@ const fakeEditor = () => {
   return {
     active,
     getDocument: () => ({ toString: () => "\n" }),
+    getSelectedRange: () => [0, 0],
     attributeIsActive: (name: string) => active.has(name),
     activateAttribute: jest.fn((name: string) => active.add(name)),
     deactivateAttribute: jest.fn((name: string) => active.delete(name)),

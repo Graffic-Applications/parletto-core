@@ -44,6 +44,20 @@ class ComposerFormatShortcutsTest < ApplicationSystemTestCase
     end
   end
 
+  # PCORE-946: with no selection, what is typed next stays code until the
+  # keys are pressed again, as in Slack
+  test "Ctrl+Shift+C at a caret codes what is typed until it is pressed again" do
+    visit organization_organization_channel_path(@organization, @channel)
+    composer = find("#{COMPOSER}:focus")
+
+    composer.send_keys("run ", [ :control, :shift, "c" ], "fmt test", [ :control, :shift, "c" ], " now")
+    assert_equal "run fmt test now\n", document_text(composer)
+    composer.send_keys(:enter)
+
+    within("[data-message-id]", text: "fmt test") { assert_selector "code", exact_text: "fmt test" }
+    assert_includes Message.last.content.body.to_html, "run <code>fmt test</code> now"
+  end
+
   private
 
   def document_text(composer)
