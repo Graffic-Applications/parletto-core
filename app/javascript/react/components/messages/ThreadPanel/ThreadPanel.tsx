@@ -29,6 +29,7 @@ import { useThreadPanelResize } from "../../../lib/hooks/useThreadPanelResize";
 import { useThreadPanelUrl } from "../../../lib/hooks/useThreadPanelUrl";
 import { useCloseOnBack } from "../../../lib/hooks/useCloseOnBack";
 import { useThreadPanelEscape } from "../../../lib/hooks/useThreadPanelEscape";
+import { usePaneShortcuts } from "../../../lib/hooks/useNavigationShortcuts";
 import { useKeepAtBottom } from "../../../lib/hooks/useKeepAtBottom";
 import {
   isNearBottom,
@@ -486,6 +487,8 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
   useCloseOnBack(true, handleBack);
   // Escape and the close button put focus back on what opened the thread
   const closePanel = useThreadPanelEscape(panelRef, onClose);
+  // Mod+. closes it the same way, unless a dialog (the details) is open
+  usePaneShortcuts({ closePane: closePanel });
 
   // Mark thread as read when panel opens
   useEffect(() => {

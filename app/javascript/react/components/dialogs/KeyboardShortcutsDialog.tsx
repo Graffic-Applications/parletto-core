@@ -68,6 +68,14 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         macCombos: [["Mod", "]"]],
         description: "Go forward",
       },
+      {
+        combos: [["Mod", "Shift", "I"]],
+        description: "Open or close the channel's or direct message's details",
+      },
+      {
+        combos: [["Mod", "."]],
+        description: "Close the thread or details",
+      },
       { combos: [["Esc"]], description: "Mark the channel as read" },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
       {

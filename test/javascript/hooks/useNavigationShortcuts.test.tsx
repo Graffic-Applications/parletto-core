@@ -13,7 +13,9 @@ import {
   canGoInHistory,
   navigationShortcut,
   NavigationPaths,
+  paneShortcut,
   useNavigationShortcuts,
+  usePaneShortcuts,
 } from "../../../app/javascript/react/lib/hooks/useNavigationShortcuts";
 import { QUICK_SWITCHER_INPUT_ID } from "../../../app/javascript/react/lib/hooks/useQuickSwitcherShortcut";
 import {
@@ -411,5 +413,150 @@ describe("useNavigationShortcuts", () => {
 
     expect(event.defaultPrevented).toBe(true);
     expect(mockNavigateCalls).not.toHaveBeenCalled();
+  });
+});
+
+describe("paneShortcut (PCORE-944)", () => {
+  it("is Mod+Shift+I for the details and Mod+. for closing the pane", () => {
+    expect(paneShortcut(keydown({ key: "I", metaKey: true, shiftKey: true }), true)).toBe("toggleDetails");
+    expect(paneShortcut(keydown({ key: "I", ctrlKey: true, shiftKey: true }), false)).toBe("toggleDetails");
+    expect(paneShortcut(keydown({ key: "Ш", code: "KeyI", ctrlKey: true, shiftKey: true }), false)).toBe("toggleDetails");
+    expect(paneShortcut(keydown({ key: ".", metaKey: true }), true)).toBe("closePane");
+    expect(paneShortcut(keydown({ key: ".", ctrlKey: true }), false)).toBe("closePane");
+    expect(paneShortcut(keydown({ key: "ю", code: "Period", ctrlKey: true }), false)).toBe("closePane");
+  });
+
+  it("needs the modifiers exactly", () => {
+    const none = [
+      { key: "I", ctrlKey: true, shiftKey: true }, // Ctrl on macOS
+      { key: "i", metaKey: true }, // the composer's italic
+      { key: "I", metaKey: true, shiftKey: true, altKey: true }, // Option: Chrome's DevTools
+      { key: ".", metaKey: true, shiftKey: true },
+      { key: ".", metaKey: true, altKey: true },
+      { key: "." },
+      { key: "I", metaKey: true, shiftKey: true, isComposing: true },
+    ];
+    none.forEach((init) => expect([init, paneShortcut(keydown(init), true)]).toEqual([init, null]));
+    expect(paneShortcut(keydown({ key: ".", metaKey: true }), false)).toBeNull();
+  });
+});
+
+describe("usePaneShortcuts", () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const originalPlatform = window.navigator.platform;
+  const DETAILS = '[data-testid="channel-details"]';
+
+  const render = (
+    handlers: Parameters<typeof usePaneShortcuts>[0],
+    allowedDialog?: string
+  ) => {
+    const Harness = () => {
+      usePaneShortcuts(handlers, allowedDialog);
+      return null;
+    };
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    act(() => root.render(<Harness />));
+  };
+
+  beforeEach(() => setPlatform("Win32"));
+  afterEach(() => {
+    act(() => root.unmount());
+    document.body.innerHTML = "";
+    setPlatform(originalPlatform);
+  });
+
+  const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
+    const event = keydown(init);
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event;
+  };
+
+  it("runs the handler and swallows the key, from the composer before Trix", () => {
+    const toggleDetails = jest.fn();
+    const closePane = jest.fn();
+    render({ toggleDetails, closePane });
+    const composer = document.createElement("trix-editor");
+    composer.setAttribute("contenteditable", "");
+    document.body.appendChild(composer);
+    const trixSaw = jest.fn((event: Event) => event.defaultPrevented);
+    composer.addEventListener("keydown", trixSaw);
+
+    press({ key: "I", ctrlKey: true, shiftKey: true }, composer);
+    press({ key: ".", ctrlKey: true }, composer);
+
+    expect(toggleDetails).toHaveBeenCalledTimes(1);
+    expect(closePane).toHaveBeenCalledTimes(1);
+    expect(trixSaw.mock.results.map((r) => r.value)).toEqual([true, true]);
+  });
+
+  it("passes on a key it has no handler for", () => {
+    render({ toggleDetails: jest.fn() });
+    expect(press({ key: ".", ctrlKey: true }).defaultPrevented).toBe(false);
+  });
+
+  it("leaves other text fields, other dialogs and the quick switcher alone", () => {
+    const toggleDetails = jest.fn();
+    render({ toggleDetails }, DETAILS);
+
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    expect(press({ key: "I", ctrlKey: true, shiftKey: true }, input).defaultPrevented).toBe(false);
+    input.remove();
+
+    const other = document.createElement("div");
+    other.setAttribute("role", "dialog");
+    document.body.appendChild(other);
+    expect(press({ key: "I", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    other.remove();
+
+    const switcher = document.createElement("input");
+    switcher.id = QUICK_SWITCHER_INPUT_ID;
+    document.body.appendChild(switcher);
+    expect(press({ key: "I", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    switcher.remove();
+
+    expect(toggleDetails).not.toHaveBeenCalled();
+  });
+
+  it("still works with the allowed dialog open, the one it closes", () => {
+    const toggleDetails = jest.fn();
+    render({ toggleDetails }, DETAILS);
+    const details = document.createElement("div");
+    details.setAttribute("role", "dialog");
+    details.dataset.testid = "channel-details";
+    const button = document.createElement("button");
+    details.appendChild(button);
+    document.body.appendChild(details);
+
+    expect(press({ key: "I", ctrlKey: true, shiftKey: true }, button).defaultPrevented).toBe(true);
+    expect(toggleDetails).toHaveBeenCalledTimes(1);
+
+    // Another dialog over it, as a confirm, keeps the keys
+    const confirm = document.createElement("div");
+    confirm.setAttribute("role", "alertdialog");
+    document.body.appendChild(confirm);
+    expect(press({ key: "I", ctrlKey: true, shiftKey: true }).defaultPrevented).toBe(false);
+    expect(toggleDetails).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the handlers of the latest render", () => {
+    const first = jest.fn();
+    const second = jest.fn();
+    render({ closePane: first });
+    act(() => {
+      const Harness = () => {
+        usePaneShortcuts({ closePane: second });
+        return null;
+      };
+      root.render(<Harness />);
+    });
+    press({ key: ".", ctrlKey: true });
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
   });
 });
