@@ -23,7 +23,11 @@ class CustomEmoji < ApplicationRecord
   # A standard emoji an alias can name: one character and its modifiers,
   # like 👍, 👍🏽, 🇫🇷, 1️⃣ or 👨‍👩‍👧
   MAX_ALIAS_EMOJI_LENGTH = 16
-  STANDARD_EMOJI = /\A(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3])(?:[0-9#*]|[^\s\p{L}\p{ASCII}])+\z/
+  # Checked a character at a time, not with one regex, so long input can't
+  # make it backtrack
+  KEYCAP_BASE = /\A[0-9#*]\z/
+  EMOJI_PART = /\A[^\s\p{L}\p{ASCII}]\z/
+  EMOJI_BASE = /\A[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3]\z/
 
   belongs_to :organization
   belongs_to :created_by, class_name: "User"
@@ -41,8 +45,8 @@ class CustomEmoji < ApplicationRecord
     format: { with: NAME_FORMAT, message: "can only contain lowercase letters, numbers, underscores and hyphens" },
     uniqueness: { scope: :organization_id, message: "is already used by another emoji" }
 
-  validates :alias_emoji, length: { maximum: MAX_ALIAS_EMOJI_LENGTH },
-    format: { with: STANDARD_EMOJI, message: "isn't an emoji" }, allow_nil: true
+  validates :alias_emoji, length: { maximum: MAX_ALIAS_EMOJI_LENGTH }, allow_nil: true
+  validate { errors.add(:alias_emoji, "isn't an emoji") unless alias_emoji.nil? || self.class.standard_emoji?(alias_emoji) }
   validate :alias_has_one_target
 
   # ":shipit:" and "shipit" both name it
@@ -68,6 +72,17 @@ class CustomEmoji < ApplicationRecord
     name = name_in_reaction(emoji)
     found = name && organization.custom_emojis.includes(:alias_target).find_by(name: name)
     found ? found.reaction_emoji : emoji
+  end
+
+  # Whether +text+ is a standard emoji an alias can name: at most
+  # MAX_ALIAS_EMOJI_LENGTH characters, each a keycap base (0-9, # or *) or a
+  # non-ASCII character that isn't a letter or space, one of them an emoji
+  def self.standard_emoji?(text)
+    return false if text.empty? || text.length > MAX_ALIAS_EMOJI_LENGTH
+
+    chars = text.each_char
+    chars.all? { |char| KEYCAP_BASE.match?(char) || EMOJI_PART.match?(char) } &&
+      chars.any? { |char| EMOJI_BASE.match?(char) }
   end
 
   # Sets the alias's target from "👍" or ":shipit:" (a custom emoji of the

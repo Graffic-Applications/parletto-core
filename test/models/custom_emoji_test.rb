@@ -70,6 +70,18 @@ class CustomEmojiTest < ActiveSupport::TestCase
     assert alias_of("x5", "🇫🇷").valid?
   end
 
+  test "standard_emoji? takes emoji, keycaps and flags, and long input at once" do
+    %w[👍 👍🏽 🇫🇷 1️⃣ #️⃣ 👨‍👩‍👧 ❤️ ©️].each { |emoji| assert CustomEmoji.standard_emoji?(emoji), emoji }
+    [ "", "a", "1", "#", "lgtm", ":)", ":+1:", "👍 x", "👍a", "👍<>", "👍&", "#{'👍' * 17}" ].each do |text|
+      assert_not CustomEmoji.standard_emoji?(text), text
+    end
+
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    assert_not CustomEmoji.standard_emoji?("#" * 10_000)
+    assert_not alias_of("hashes", "#" * 10_000).valid?
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 0.5
+  end
+
   test "an alias names a custom emoji, and goes when the emoji is deleted" do
     shipit = build("shipit")
     shipit.save!
