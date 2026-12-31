@@ -114,6 +114,20 @@ describe("ChannelMembersDialog Find members", () => {
     expect(document.body.textContent).toContain("2 of 4 members");
   });
 
+  it("shows a display name in place of the name and matches either", async () => {
+    (channelsService.members as jest.Mock).mockResolvedValue([
+      { id: 2, name: "Bo", display_name: "Bobby", email: "bo@example.com" },
+      { id: 3, name: "Cy", display_name: null },
+    ]);
+    await render();
+    expect(rowNames()).toEqual(["Ada (you)", "Bobby", "Cy"]);
+
+    await type("bobby");
+    expect(rowNames()).toEqual(["Bobby"]);
+    await type("bo");
+    expect(rowNames()).toEqual(["Bobby"]);
+  });
+
   it("matches on email, your own row included", async () => {
     await render();
 

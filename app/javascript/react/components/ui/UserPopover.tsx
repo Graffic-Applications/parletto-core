@@ -26,7 +26,15 @@ const PHONE_LAYOUT_QUERY = "(max-width: 639.98px)";
 // directory
 type PopoverUser = Pick<
   User,
-  "id" | "name" | "title" | "pronouns" | "time_zone" | "guest" | "bot"
+  | "id"
+  | "name"
+  | "full_name"
+  | "display_name"
+  | "title"
+  | "pronouns"
+  | "time_zone"
+  | "guest"
+  | "bot"
 > & {
   photo_url?: string | null;
   description?: string | null;
@@ -91,6 +99,15 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
   // Your own popover: the same card, with "Edit profile" in place of
   // the direct message, Block and Report
   const isCurrentUser = currentUser?.id === user.id;
+
+  // The full name heads it, the display name under it (PCORE-981). A
+  // message's user has name = the shown one and full_name; a People row
+  // has name = the full name.
+  const fullName = user.full_name || user.name;
+  const displayName =
+    user.display_name && user.display_name !== fullName
+      ? user.display_name
+      : null;
 
   useCloseOnBack(isVisible, () => setIsVisible(false));
 
@@ -381,12 +398,20 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
           </div>
           <div className="mt-3 flex items-center gap-2 flex-wrap">
             <h3 className="text-xl font-bold text-gray-900 break-words">
-              {user.name}
+              {fullName}
             </h3>
             <StatusEmoji status={status} />
             {user.guest && <GuestBadge />}
             {user.bot && <BotBadge />}
           </div>
+          {displayName && (
+            <div
+              className="text-gray-500 text-sm break-words"
+              data-testid="user-popover-display-name"
+            >
+              Display name: {displayName}
+            </div>
+          )}
           {(user.title || user.pronouns) && (
             <div className="text-gray-600 text-sm mt-0.5 break-words">
               {[user.title, user.pronouns].filter(Boolean).join(" · ")}
@@ -510,7 +535,7 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
               </div>
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5 font-semibold text-gray-900 text-sm">
-                  <span className="truncate">{user.name}</span>
+                  <span className="truncate">{fullName}</span>
                   {user.pronouns && (
                     <span
                       className="shrink-0 font-normal text-gray-500 text-xs"
@@ -523,6 +548,14 @@ export const UserPopover: React.FC<UserPopoverProps> = ({
                   {user.guest && <GuestBadge />}
                   {user.bot && <BotBadge />}
                 </div>
+                {displayName && (
+                  <div
+                    className="text-gray-500 text-xs break-words"
+                    data-testid="user-popover-display-name"
+                  >
+                    Display name: {displayName}
+                  </div>
+                )}
                 {/* Title and pronouns, nothing when blank */}
                 {user.title && (
                   <div

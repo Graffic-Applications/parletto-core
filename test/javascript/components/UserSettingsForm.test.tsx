@@ -19,6 +19,7 @@ const mockServerUser = {
   time_zone: "Europe/Berlin" as string | null,
   title: null as string | null,
   pronouns: null as string | null,
+  display_name: null as string | null,
   photo_url: null as string | null,
   created_at: "2026-10-22T10:00:00Z",
   updated_at: "2026-10-22T10:00:00Z",
@@ -96,6 +97,7 @@ describe("UserSettingsForm", () => {
     mockServerUser.time_zone = "Europe/Berlin";
     mockServerUser.title = null;
     mockServerUser.pronouns = null;
+    mockServerUser.display_name = null;
   });
 
   afterEach(() => {
@@ -198,6 +200,7 @@ describe("UserSettingsForm", () => {
 
     expect(usersService.update).toHaveBeenCalledWith({
       name: "Ana",
+      display_name: "",
       email: "ana@example.com",
       description: "I write the docs",
       title: "",
@@ -244,6 +247,77 @@ describe("UserSettingsForm", () => {
     expect(usersService.update).toHaveBeenCalledWith(
       expect.objectContaining({ title: "Backend engineer", pronouns: "" }),
     );
+  });
+
+  it("shows the saved display name under the full name and saves it trimmed, empty to clear", async () => {
+    mockServerUser.display_name = "Annie";
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+
+    const label = (id: string) => container.querySelector(`label[for=${id}]`)!.textContent;
+    expect(label("user_name")).toBe("Full name");
+    expect(label("user_display_name")).toBe("Display name");
+    const displayName = container.querySelector<HTMLInputElement>("#user_display_name")!;
+    expect(displayName.value).toBe("Annie");
+    expect(displayName.maxLength).toBe(50);
+    expect(displayName.placeholder).toBe("Ana");
+    expect(container.querySelector("#user_display_name_hint")!.textContent).toContain(
+      "Shown next to your messages",
+    );
+
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    const submit = async () => {
+      await act(async () => {
+        container.querySelector("form")!.dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true }),
+        );
+      });
+    };
+    await act(async () => {
+      setter.call(displayName, "  Ana B ");
+      displayName.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await submit();
+    expect(usersService.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: "Ana", display_name: "Ana B" }),
+    );
+
+    await act(async () => {
+      setter.call(displayName, " ");
+      displayName.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await submit();
+    expect(usersService.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ display_name: "" }),
+    );
+  });
+
+  it("shows a too-long display name error under its field, not the full name's", async () => {
+    (usersService.update as jest.Mock).mockRejectedValue({
+      data: { errors: ["Display name is too long (maximum is 50 characters)"] },
+    });
+    await act(async () => {
+      root.render(
+        <MemoryRouter>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+    await act(async () => {
+      container.querySelector("form")!.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    });
+
+    const field = container.querySelector("#user_display_name")!.parentElement!;
+    expect(field.textContent).toContain("Display name is too long (maximum is 50 characters)");
+    const nameField = container.querySelector("#user_name")!.parentElement!;
+    expect(nameField.textContent).not.toContain("too long");
   });
 
   it("shows a too-long title error under the title field", async () => {

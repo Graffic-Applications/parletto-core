@@ -5,7 +5,10 @@ import api from "../api";
 // bots are listed too, with only their name and photo.
 export interface Person {
   id: number;
+  // The full name
   name: string;
+  // Slack's display name, null unless set; the search matches it too
+  display_name?: string | null;
   title?: string | null;
   pronouns?: string | null;
   description?: string | null;

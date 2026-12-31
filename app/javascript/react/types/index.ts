@@ -17,7 +17,15 @@ export interface CustomStatus {
 
 export interface User {
   id: number;
+  // The full name, except on a message's user, where it is the one shown
+  // next to the message: the display name when set
   name: string;
+  // Slack's display name, null unless set (PCORE-981)
+  display_name?: string | null;
+  // On the current user: the display name, or else the full name
+  shown_name?: string;
+  // On a message's user: the full name, for the popover
+  full_name?: string;
   // Only on the current user and for organization owners
   email?: string;
   description?: string;

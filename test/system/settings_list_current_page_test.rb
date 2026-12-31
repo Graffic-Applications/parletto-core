@@ -35,7 +35,7 @@ class SettingsListCurrentPageTest < ApplicationSystemTestCase
 
     # Open About Me and come back: the list still highlights nothing
     within(NAV) { click_link "About Me" }
-    assert_field "Display Name"
+    assert_field "Full name"
     assert_selector "main", style: { transform: "none" }, wait: 10
     page.go_back
     assert_current_path user_settings_path
@@ -48,7 +48,7 @@ class SettingsListCurrentPageTest < ApplicationSystemTestCase
   test "on a desktop About Me is highlighted while it is open" do
     cdp("Emulation.setDeviceMetricsOverride", width: 1280, height: 800, deviceScaleFactor: 1, mobile: false)
     visit user_settings_path
-    assert_field "Display Name"
+    assert_field "Full name"
     within NAV do
       assert_selector "a[aria-current='page']", count: 1, text: "About Me"
     end

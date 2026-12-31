@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { useAuth } from "../../contexts/AuthContext";
+import { shownName } from "../../lib/utils/shownName";
 import {
   discardPendingMessage,
   retryPendingMessage,
@@ -22,7 +23,7 @@ export const PendingMessageRow: React.FC<PendingMessageRowProps> = ({
   const { user } = useAuth();
   const [photoFailed, setPhotoFailed] = useState(false);
   const failed = pending.status === "failed";
-  const name = user?.name || "You";
+  const name = (user && shownName(user)) || "You";
   const photoUrl = !photoFailed ? user?.photo_url : undefined;
 
   return (

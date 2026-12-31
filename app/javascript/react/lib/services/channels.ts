@@ -151,7 +151,9 @@ export const channelsService = {
     api.get<
       Array<{
         id: number;
+        // The full name; display_name, null unless set, is shown in its place
         name: string;
+        display_name?: string | null;
         email?: string;
         guest?: boolean;
         bot?: boolean;
@@ -204,7 +206,15 @@ export const channelsService = {
   // `includeBots` (the New DM picker) adds the bots in a channel
   // with the user
   dmMembers: (options?: { includeBots?: boolean }) =>
-    api.get<Array<{ id: number; name: string; email?: string; bot?: boolean }>>(
+    api.get<
+      Array<{
+        id: number;
+        name: string;
+        display_name?: string | null;
+        email?: string;
+        bot?: boolean;
+      }>
+    >(
       "/api/v1/channels/dm_members",
       options?.includeBots ? { include_bots: "true" } : undefined
     ),

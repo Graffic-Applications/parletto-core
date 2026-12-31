@@ -23,6 +23,9 @@ export const UserSettingsForm: React.FC = () => {
   // Shown in the user popover and the members list
   const [title, setTitle] = useState(user?.title || "");
   const [pronouns, setPronouns] = useState(user?.pronouns || "");
+  // Slack's display name: shown next to messages in place of the full name,
+  // which the popover and search keep. Empty shows the full name.
+  const [displayName, setDisplayName] = useState(user?.display_name || "");
   // Only asked for (and sent) when the email is being changed.
   const [currentPassword, setCurrentPassword] = useState("");
   const [showLinkPreviews, setShowLinkPreviews] = useState(
@@ -56,6 +59,7 @@ export const UserSettingsForm: React.FC = () => {
     setDescription(user.description || "");
     setTitle(user.title || "");
     setPronouns(user.pronouns || "");
+    setDisplayName(user.display_name || "");
     setShowLinkPreviews(user.show_link_previews !== false);
     setTimeZone(user.time_zone || browserTimeZone() || "");
   }, [user]);
@@ -143,6 +147,7 @@ export const UserSettingsForm: React.FC = () => {
     !!user &&
     (emailChanged ||
       name.trim() !== (user.name || "") ||
+      displayName.trim() !== (user.display_name || "") ||
       description.trim() !== (user.description || "") ||
       title.trim() !== (user.title || "") ||
       pronouns.trim() !== (user.pronouns || "") ||
@@ -157,6 +162,8 @@ export const UserSettingsForm: React.FC = () => {
     try {
       await usersService.update({
         name: name.trim(),
+        // Empty clears it
+        display_name: displayName.trim(),
         email: email.trim(),
         // Always send the description, even when empty, so clearing it saves.
         description: description.trim(),
@@ -182,6 +189,8 @@ export const UserSettingsForm: React.FC = () => {
               errorObj.current_password = error;
             else if (error.startsWith("Title")) errorObj.title = error;
             else if (error.startsWith("Pronouns")) errorObj.pronouns = error;
+            else if (error.startsWith("Display name"))
+              errorObj.display_name = error;
             else if (error.includes("name")) errorObj.name = error;
             else if (error.includes("email")) errorObj.email = error;
             else if (error.startsWith("Time zone"))
@@ -291,13 +300,13 @@ export const UserSettingsForm: React.FC = () => {
               </div>
             </div>
 
-            {/* Display Name */}
+            {/* Full name */}
             <div>
               <label
                 htmlFor="user_name"
                 className="block text-sm font-medium text-gray-700 mb-2"
               >
-                Display Name
+                Full name
               </label>
               <input
                 type="text"
@@ -311,6 +320,40 @@ export const UserSettingsForm: React.FC = () => {
               {errors.name && (
                 <p className="mt-2 text-sm text-error">{errors.name}</p>
               )}
+            </div>
+
+            {/* Display name, optional (Slack's) */}
+            <div>
+              <label
+                htmlFor="user_display_name"
+                className="block text-sm font-medium text-gray-700 mb-2"
+              >
+                Display name
+              </label>
+              <input
+                type="text"
+                id="user_display_name"
+                name="user[display_name]"
+                value={displayName}
+                maxLength={50}
+                onChange={(e) => setDisplayName(e.target.value)}
+                aria-describedby="user_display_name_hint"
+                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-parletto-plum focus:border-transparent"
+                placeholder={name.trim() || "Optional"}
+              />
+              {errors.display_name && (
+                <p className="mt-2 text-sm text-error">
+                  {errors.display_name}
+                </p>
+              )}
+              <p
+                id="user_display_name_hint"
+                className="mt-2 text-xs text-gray-500"
+              >
+                Shown next to your messages and in direct messages instead of
+                your full name. Your profile and search show both. Leave it
+                empty to use your full name.
+              </p>
             </div>
 
             {/* Title and pronouns */}

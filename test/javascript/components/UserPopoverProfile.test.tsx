@@ -1,6 +1,7 @@
 /**
  * The user popover shows the person's pronouns beside their name
- * and their title under it, and nothing for a blank one. Your own
+ * and their title under it, and nothing for a blank one. The name is the
+ * full one, with the display name under it (PCORE-981). Your own
  * opens too, with "Edit profile" instead of DM, Block and Report.
  */
 import { act } from "react";
@@ -110,6 +111,31 @@ describe("title and pronouns in the user popover", () => {
     expect(container.textContent).toContain("Send direct message");
     expect(byTestId("user-popover-title")).toBeNull();
     expect(byTestId("user-popover-pronouns")).toBeNull();
+  });
+
+  // A message's user: name is the shown one, full_name the full name
+  it("heads it with the full name and shows the display name under it", () => {
+    openPopover(ana({ name: "Annie", full_name: "Ana Lopez", display_name: "Annie" }));
+
+    const displayName = byTestId("user-popover-display-name")!;
+    expect(displayName.textContent).toBe("Display name: Annie");
+    // The name row above it
+    expect(displayName.previousElementSibling!.textContent).toContain("Ana Lopez");
+    expect(displayName.previousElementSibling!.textContent).not.toContain("Annie");
+  });
+
+  // A People row: name is the full name
+  it("takes name as the full name when there is no full_name", () => {
+    openPopover(ana({ name: "Ana Lopez", display_name: "Annie" }));
+    const displayName = byTestId("user-popover-display-name")!;
+    expect(displayName.textContent).toBe("Display name: Annie");
+    expect(displayName.previousElementSibling!.textContent).toContain("Ana Lopez");
+  });
+
+  it("shows no display name line without one", () => {
+    openPopover(ana({ display_name: null }));
+    expect(container.textContent).toContain("Send direct message");
+    expect(byTestId("user-popover-display-name")).toBeNull();
   });
 });
 

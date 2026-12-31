@@ -33,7 +33,7 @@ class SettingsStickySaveTest < ApplicationSystemTestCase
     assert_selector "main", style: { transform: "none" }, wait: 10
     assert_button "Save Changes", disabled: true
 
-    fill_in "Display Name", with: "Sticky Renamed"
+    fill_in "Full name", with: "Sticky Renamed"
     save = find_button("Save Changes", disabled: false)
     assert_on_screen save
     save.click
