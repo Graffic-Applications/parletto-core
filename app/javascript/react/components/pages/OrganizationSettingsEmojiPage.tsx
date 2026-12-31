@@ -394,7 +394,8 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
                       <div className="text-sm font-medium text-gray-900 truncate">
                         :{emoji.name}:
                         {emoji.alias_for && (
-                          <span className="ml-2 font-normal text-gray-500">
+                          <span className="font-normal text-gray-500">
+                            {" "}
                             alias of {aliasLabel(emoji.alias_for, standard)}
                           </span>
                         )}

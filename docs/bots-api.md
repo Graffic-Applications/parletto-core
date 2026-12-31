@@ -1092,14 +1092,24 @@ curl -H "Authorization: Bearer $PARLETTO_TOKEN" -H "Accept: application/json" \
       "id": 3,
       "name": "shipit",
       "url": "/uploads/organizations/1/icons/emoji-…",
+      "alias_for": null,
       "created_by": { "id": 2, "name": "Ana" },
       "created_at": "2026-11-05T09:12:00Z"
+    },
+    {
+      "id": 4,
+      "name": "lgtm",
+      "url": null,
+      "alias_for": "👍",
+      "created_by": { "id": 2, "name": "Ana" },
+      "created_at": "2026-12-31T10:00:00Z"
     }
   ]
 }
 ```
 
 - React with `":" + name + ":"`, for example `{"emoji": ":shipit:", "action": "add"}`.
+- An alias is another name for an emoji: `alias_for` is the standard emoji (`"👍"`) or the custom one (`":shipit:"`) it names, and null for an emoji with an image. An alias of a custom emoji has that emoji's `url`. Reacting with an alias reacts with what it names, so `":lgtm:"` is stored, broadcast and returned as `"👍"`, and a message's `:lgtm:` text shows as 👍 to people.
 - `url` is for people's browsers to show the image: it is served to signed-in members, not to a bot token, so a bot uses the `name`.
 - The list counts as a [read](#rate-limits).
 - Adding and deleting custom emoji stay with organization owners: `POST` and `DELETE /api/v1/custom_emojis` are a `403` for a bot.
