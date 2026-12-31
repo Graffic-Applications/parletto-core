@@ -36,3 +36,48 @@ export function focusMessageRow(container: HTMLElement, row: HTMLElement): void 
   row.focus({ preventScroll: true });
   row.scrollIntoView?.({ block: "nearest" });
 }
+
+/** What a single key does to the keyboard-focused message, as Slack */
+export type MessageRowAction =
+  | "edit"
+  | "react"
+  | "thread"
+  | "pin"
+  | "save"
+  | "unread"
+  | "delete";
+
+const ROW_ACTION_KEYS: Record<string, MessageRowAction> = {
+  e: "edit",
+  r: "react",
+  t: "thread",
+  p: "pin",
+  a: "save",
+  m: "unread",
+  delete: "delete",
+  backspace: "delete",
+};
+
+// Focus is in one of these, or about to leave the row for it
+const OPEN_DIALOG_SELECTOR =
+  '[role="dialog"], [role="alertdialog"], [role="menu"], dialog[open]';
+
+/**
+ * The action for a key on a message row: only when the row itself has
+ * focus (not a link or button in it, never a text field), the key is plain
+ * and not held down, and no dialog or menu is open.
+ */
+export function messageRowActionForKey(
+  event: KeyboardEvent
+): MessageRowAction | null {
+  const row = event.target;
+  if (!(row instanceof HTMLElement) || !row.matches(MESSAGE_ROW_SELECTOR)) {
+    return null;
+  }
+  if (event.defaultPrevented || event.isComposing || event.repeat) return null;
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) {
+    return null;
+  }
+  if (document.querySelector(OPEN_DIALOG_SELECTOR)) return null;
+  return ROW_ACTION_KEYS[event.key.toLowerCase()] ?? null;
+}

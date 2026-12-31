@@ -149,6 +149,16 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         description: "Move to the first or last loaded message",
       },
       { combos: [["Esc"], ["Tab"]], description: "Back to the composer" },
+      { combos: [["E"]], description: "Edit the focused message, if it's yours" },
+      { combos: [["R"]], description: "React to the focused message" },
+      { combos: [["T"]], description: "Open the focused message's thread" },
+      { combos: [["P"]], description: "Pin or unpin the focused message" },
+      { combos: [["A"]], description: "Save the focused message, or unsave it" },
+      { combos: [["M"]], description: "Mark unread from the focused message" },
+      {
+        combos: [["Delete"], ["Backspace"]],
+        description: "Delete the focused message, if it's yours",
+      },
     ],
   },
   {

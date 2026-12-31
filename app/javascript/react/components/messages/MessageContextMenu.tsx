@@ -74,6 +74,11 @@ import {
   REACTION_TRIGGER_ATTR,
   type OpenReactionPickerDetail,
 } from "../../lib/utils/reactToLatestMessage";
+import {
+  MESSAGE_ROW_SELECTOR,
+  messageRowActionForKey,
+  type MessageRowAction,
+} from "../../lib/utils/messageFocus";
 
 const PICKER_SIZE = { width: 350, height: 400, minHeight: 250 };
 
@@ -320,6 +325,75 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     }
   }, [pickerOpen]);
 
+  // Single keys on the keyboard-focused row, as Slack (PCORE-948): the
+  // same handlers and checks as the bar and the More menu. Says whether
+  // the key did anything.
+  const keyboardRowRef = useRef<HTMLElement | null>(null);
+  const runRowAction = (action: MessageRowAction, row: HTMLElement): boolean => {
+    switch (action) {
+      case "edit":
+        if (!canEdit || message.deleted || !onEdit) return false;
+        onEdit(message.id);
+        return true;
+      case "react":
+        if (!currentUserId || message.deleted) return false;
+        // Picking an emoji or Esc puts focus back on the row
+        returnFocusRef.current = row;
+        setOpenedByKeyboard(true);
+        setPickerOpen(true);
+        return true;
+      case "thread":
+        if (inThreadPanel || !onViewThread) return false;
+        handleOpenThread();
+        return true;
+      case "pin":
+        if (!channelPins || message.deleted) return false;
+        channelPins.togglePin(message);
+        return true;
+      case "save":
+        if (!savedMessages || message.deleted) return false;
+        savedMessages.toggleSave(message);
+        return true;
+      case "unread":
+        if (!onMarkUnread || !isRootMessage || inThreadPanel || message.deleted) {
+          return false;
+        }
+        onMarkUnread(message.id);
+        return true;
+      case "delete":
+        if (!isOwnMessage || message.deleted) return false;
+        keyboardRowRef.current = row;
+        setShowDeleteDialog(true);
+        return true;
+    }
+  };
+  const runRowActionRef = useRef(runRowAction);
+  runRowActionRef.current = runRowAction;
+
+  useEffect(() => {
+    const row = addReactionRef.current?.closest<HTMLElement>(
+      MESSAGE_ROW_SELECTOR
+    );
+    if (!row) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.target !== row) return;
+      const action = messageRowActionForKey(event);
+      if (action && runRowActionRef.current(action, row)) {
+        event.preventDefault();
+      }
+    };
+    row.addEventListener("keydown", onKeyDown);
+    return () => row.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  // The delete dialog opened from the row gives focus back to it
+  const closeDeleteDialog = () => {
+    setShowDeleteDialog(false);
+    const row = keyboardRowRef.current;
+    keyboardRowRef.current = null;
+    if (row?.isConnected) requestAnimationFrame(() => row.focus({ preventScroll: true }));
+  };
+
   // Handle edit history
   const handleEditHistory = () => {
     setShowEditHistoryDialog(true);
@@ -333,7 +407,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     try {
       // Handle both sync and async callbacks
       await onDelete(message.id);
-      setShowDeleteDialog(false);
+      closeDeleteDialog();
     } catch (error) {
       console.error("Failed to delete message:", error);
       // Keep dialog open on error so user can try again
@@ -468,7 +542,10 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     moreItems.push({
       label: "Delete message",
       icon: Trash2,
-      onSelect: () => setShowDeleteDialog(true),
+      onSelect: () => {
+        keyboardRowRef.current = null;
+        setShowDeleteDialog(true);
+      },
       danger: true,
     });
   }
@@ -657,7 +734,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       {isOwnMessage && !message.deleted && (
         <DeleteMessageDialog
           isOpen={showDeleteDialog}
-          onClose={() => setShowDeleteDialog(false)}
+          onClose={closeDeleteDialog}
           onConfirm={handleDeleteConfirm}
           isDeleting={isDeleting}
         />
