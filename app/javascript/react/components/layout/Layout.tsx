@@ -25,6 +25,7 @@ import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useMarkChannelReadShortcut } from "../../lib/hooks/useMarkChannelReadShortcut";
 import { useManualAway } from "../../lib/hooks/useManualAway";
 import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
+import { useNavigationShortcuts } from "../../lib/hooks/useNavigationShortcuts";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import {
   useCloseConversation,
@@ -253,6 +254,16 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
   // Alt+Up/Down opens the sidebar row above or below the open one
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
+  // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, and Cmd+[ ] or
+  // Alt+Left/Right go back and forward, as in Slack
+  useNavigationShortcuts({
+    unreads: unreadsPath,
+    threads: threadsPath,
+    mentions: mentionsPath,
+    saved: savedPath,
+    drafts: draftsPath,
+    directMessage: dmsNewPath,
+  });
   // Shift+Esc or the organization menu clears every badge here
   // Set yourself as away / active, the same as /away and /active
   const manualAway = useManualAway();
