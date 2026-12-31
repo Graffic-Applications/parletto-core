@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- "N Pinned" starts a channel's bookmarks bar while anything is pinned, as in Slack: a pin icon and the count ("1 Pinned"), which opens the pinned messages newest first (a bottom sheet on a phone, where the bar shows only this). Choosing one jumps to it in the channel, highlighted. The count and the open list follow pins and unpins live, and the bar now shows for a channel with pins but no bookmarks. No migration, no API change (PCORE-931).
+
 ## [0.1.45] - 2026-12-31
 
 Esc marks the channel you are reading as read, switching back to a channel or DM returns you to where you left off, a thread's reply row shows the faces of who replied, and the date of the messages you are reading floats as a pill at the top while you scroll, all as in Slack; and DM details no longer offer an organization owner "Delete channel". Upgrading from v0.1.44 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. Two API changes: messages in people's reads gain an additive `repliers` field (bot reads leave it out), and deleting, archiving or unarchiving a DM or group DM through the channel endpoints now answers 403, where it used to succeed for organization owners. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0144--v0145).
@@ -18,7 +22,6 @@ Esc marks the channel you are reading as read, switching back to a channel or DM
 - Switching back to a channel or DM you left mid-history puts you where you were, as in Slack: the same older message in view at the same height, with "Jump to present ↓". A channel with new unread messages still opens at the unread line, one you left at the bottom opens at the bottom, and a message link opens its message. Remembered in this tab only: a reload or a new tab opens every channel as before. No migration, no API change (PCORE-923).
 - A thread's reply row shows the faces of the people talking in it, as in Slack: up to three small avatars of who replied, whoever replied last first, before "N replies · Last reply …". They update live as replies arrive or are deleted, on phone and desktop. Messages in people's reads have an additive `repliers` list (`id`, `name`, `photo_url`, `bot`) for this; bot reads leave it out. No migration (PCORE-925).
 - The date of the messages you are reading floats as a pill at the top of a channel or DM while you scroll, as in Slack: the date divider of the day at the top sticks there without its side lines until the next day's pushes it away, and clicking it still opens Jump to date. The "New messages" line you open on sits just below it. No migration, no API change (PCORE-926).
-- "N Pinned" starts a channel's bookmarks bar while anything is pinned, as in Slack: a pin icon and the count ("1 Pinned"), which opens the pinned messages newest first (a bottom sheet on a phone, where the bar shows only this). Choosing one jumps to it in the channel, highlighted. The count and the open list follow pins and unpins live, and the bar now shows for a channel with pins but no bookmarks. No migration, no API change (PCORE-931).
 
 ### Fixed
 
