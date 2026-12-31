@@ -137,7 +137,8 @@ class BroadcastConfirmTest < ApplicationSystemTestCase
       click_on "Send"
     end
 
-    within("[aria-label='Thread']") { assert_text "shipped" }
+    # The pending row shows the text before the POST is saved; the saved one has an id
+    within("[aria-label='Thread']") { assert_selector "[data-message-id]", text: "shipped" }
     assert_equal 1, Message.where(thread_root_id: root.id, user: @user).count
   end
 
