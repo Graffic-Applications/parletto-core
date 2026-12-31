@@ -48,6 +48,8 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     find("[data-message-id='#{@root.id}'] button[data-thread-replies]").click
     reply_composer = find("trix-editor[aria-label='Reply in thread']")
     assert_selector "[data-thread-panel] [data-message-id='#{@last_reply.id}']", text: "Or tomorrow morning"
+    # The panel has finished opening before the keys
+    assert_current_path %r{/threads/#{@root.id}\z}
     reply_composer.click
 
     reply_composer.send_keys([ :shift, :tab ])
