@@ -146,6 +146,8 @@ export const useSlashCommands = ({
   const paused = pausedUntil !== null;
   // /remind's dialog, filled in (SlashRemindDialog)
   const [reminder, setReminder] = useState<SlashReminder | null>(null);
+  // /remind list's dialog (RemindersListDialog)
+  const [remindersListOpen, setRemindersListOpen] = useState(false);
 
   const { data: botCommands } = useQuery({
     queryKey: channelCommandsQueryKey(channelId),
@@ -314,6 +316,11 @@ export const useSlashCommands = ({
 
           case "remind": {
             const remind = parseRemindArgs(args);
+            // Shown to this user only, as /who; nothing is sent
+            if (remind.for === "list") {
+              setRemindersListOpen(true);
+              return { handled: true };
+            }
             if (remind.for === "other") {
               return refuse(
                 "Reminders are just for you, e.g. /remind me in 20 minutes to call Bo"
@@ -667,5 +674,7 @@ export const useSlashCommands = ({
     closeReminder: useCallback(() => setReminder(null), []),
     // The same dialog, empty: the attach menu's Remind me (PCORE-913)
     openReminder: useCallback(() => setReminder({ text: "", at: null }), []),
+    remindersListOpen,
+    closeRemindersList: useCallback(() => setRemindersListOpen(false), []),
   };
 };

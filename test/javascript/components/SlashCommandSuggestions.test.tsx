@@ -132,7 +132,7 @@ describe("slash command suggestions", () => {
       "/status [emoji] [text]Set your status; /status clear removes it",
       "/awayAppear away: others don't see you online",
       "/activeShow others when you're online",
-      "/remind me [when] to [text]Set a reminder, e.g. /remind me in 20 minutes to call Bo",
+      "/remind me [when] to [text]Set a reminder, e.g. /remind me in 20 minutes to call Bo; /remind list shows yours",
       "/dnd [duration]Pause notifications, e.g. /dnd 1 hour; /dnd off resumes",
       "/muteMute this conversation",
       "/unmuteUnmute this conversation",

@@ -369,6 +369,27 @@ describe("parseRemindArgs", () => {
       for: "other",
     });
   });
+
+  it("reads list in any case, with spaces around it", () => {
+    expect(parseRemindArgs("list", NOW)).toEqual({ for: "list" });
+    expect(parseRemindArgs("LIST", NOW)).toEqual({ for: "list" });
+    expect(parseRemindArgs("list ", NOW)).toEqual({ for: "list" });
+    expect(parseSlashCommand("/remind list ")).toMatchObject({
+      name: "remind",
+      args: "list",
+    });
+  });
+
+  it("keeps list as a reminder's text when more follows", () => {
+    expect(parseRemindArgs("me to list the bugs", NOW)).toMatchObject({
+      for: "me",
+      text: "list the bugs",
+    });
+    expect(parseRemindArgs("list the bugs tomorrow", NOW)).toMatchObject({
+      for: "me",
+      text: "list the bugs",
+    });
+  });
 });
 
 describe("parseDndArgs", () => {
