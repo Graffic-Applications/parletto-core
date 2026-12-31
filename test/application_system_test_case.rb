@@ -102,6 +102,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     clear_app_storage
     clear_other_sessions_storage
     remove_cable_connects_script
+    remove_user_reads_script
     remove_notifications_prompt_script
   end
 
@@ -277,6 +278,36 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     assert_no_current_path login_path
   end
 
+  # The page draws from the cached user and replaces it with its first
+  # GET /api/v1/users/current. A setting changed before that lands goes back
+  # to the old value on screen (PCORE-983), so runs the block (a visit) and
+  # waits for that read. Counted in the page's fetch, not from the resource
+  # timing entries: those don't say the method, and a user with no time zone
+  # also sends a PATCH to the same URL, which can come back first (PCORE-978).
+  def await_user_loaded(&block)
+    @user_reads_script ||= page.driver.browser.execute_cdp("Page.addScriptToEvaluateOnNewDocument", source: <<~JS)["identifier"]
+      window.__userReads = 0;
+      const pageFetch = window.fetch;
+      window.fetch = function (input, init) {
+        const response = pageFetch.apply(this, arguments);
+        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        const method = (init?.method ?? (input instanceof Request ? input.method : "GET")).toUpperCase();
+        if (method === "GET" && url.pathname === "/api/v1/users/current") {
+          // Counted two frames after the body, once the app has drawn the user
+          response
+            .then((r) => r.clone().text())
+            .then(() => requestAnimationFrame(() => requestAnimationFrame(() => { window.__userReads += 1; })))
+            .catch(() => {});
+        }
+        return response;
+      };
+    JS
+    block.call
+    Timeout.timeout(Capybara.default_max_wait_time) do
+      sleep 0.05 until evaluate_script("window.__userReads") > 0
+    end
+  end
+
   # Live updates, and the catch-up after a reconnect, need the page to be
   # subscribed to NotificationsChannel. ActionCable.server.connections.any?
   # doesn't prove that: the server still lists the connection of the page
@@ -342,5 +373,12 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
       page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @cable_connects_script)
       @cable_connects_script = nil
+    end
+
+    def remove_user_reads_script
+      return unless @user_reads_script
+
+      page.driver.browser.execute_cdp("Page.removeScriptToEvaluateOnNewDocument", identifier: @user_reads_script)
+      @user_reads_script = nil
     end
 end

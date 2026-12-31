@@ -274,17 +274,6 @@ class SlashCommandsTest < ApplicationSystemTestCase
     end
   end
 
-  def wait_for_user_loaded
-    Timeout.timeout(Capybara.default_max_wait_time) do
-      sleep 0.05 until page.evaluate_script(<<~JS)
-        performance.getEntriesByType("resource")
-          .some((e) => e.name.endsWith("/api/v1/users/current") && e.responseEnd > 0)
-      JS
-    end
-    # The response is applied just after it arrives
-    sleep 0.2
-  end
-
   def add_member(email, name, role: "member")
     person = create_user(email, name)
     @created_objects << OrganizationMembership.create!(user: person, organization: @organization, role: role)
@@ -421,12 +410,11 @@ class SlashCommandsTest < ApplicationSystemTestCase
   test "/darkmode turns dark mode on and off, and /saved in a thread opens Saved, sending nothing" do
     emulate_color_scheme("light")
     root = Message.create!(user: @user, channel: @channel, content: "<div>Thread starter</div>")
-    refresh
-    assert_selector "main", style: { transform: "none" }
-    assert_selector "html:not(.dark)"
     # The page's first read of the user, still Match system, would undo a
     # theme set before it lands
-    wait_for_user_loaded
+    await_user_loaded { refresh }
+    assert_selector "main", style: { transform: "none" }
+    assert_selector "html:not(.dark)"
 
     editor = type_command("/darkmode")
     assert_selector "html.dark[data-theme='dark']"

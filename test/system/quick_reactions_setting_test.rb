@@ -19,7 +19,9 @@ class QuickReactionsSettingTest < ApplicationSystemTestCase
   end
 
   test "choosing 👀 and 🎉 puts them first on the hover bar, and reacting doesn't move them" do
-    visit user_settings_appearance_path
+    # The page's first read of the user, still Most recent, would put the
+    # radio back after the choice (PCORE-978)
+    await_user_loaded { visit user_settings_appearance_path }
     assert_checked_field "Most recent"
     assert_no_selector "[data-quick-reaction-slot]"
 
@@ -54,7 +56,7 @@ class QuickReactionsSettingTest < ApplicationSystemTestCase
     assert_equal [ "React with 👀", "React with 🎉", "React with 😂" ], bar_reactions
 
     # Most recent again: the rocket, reacted with, leads
-    visit user_settings_appearance_path
+    await_user_loaded { visit user_settings_appearance_path }
     choose "Most recent"
     wait_for_quick_reactions(nil)
     visit organization_organization_channel_path(@organization, @channel)
@@ -80,7 +82,8 @@ class QuickReactionsSettingTest < ApplicationSystemTestCase
   end
 
   def bar_reactions
-    message = find("#messages [data-message-id='#{@theirs.id}']")
+    # The channel's first page of messages took over 5 s at load 100
+    message = find("#messages [data-message-id='#{@theirs.id}']", wait: 15)
     message.hover
     within(message) do
       # The quick reactions are the bar's buttons before Add reaction
