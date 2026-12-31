@@ -35,12 +35,12 @@ module ChannelSummaries
   end
 
   def summary_dm_name(channel, viewer)
-    return "#{viewer.name} (you)" if channel.self_dm?
+    return "#{viewer.shown_name} (you)" if channel.self_dm?
 
     others = channel.users.reject { |user| user.id == viewer.id }
-    return viewer.name if others.empty?
+    return viewer.shown_name if others.empty?
 
-    names = others.first(3).map(&:name).join(", ")
+    names = others.first(3).map(&:shown_name).join(", ")
     others.size > 3 ? "#{names}, …" : names
   end
 end

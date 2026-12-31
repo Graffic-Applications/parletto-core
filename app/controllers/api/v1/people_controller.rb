@@ -58,7 +58,7 @@ module Api
         return scope if query.empty?
 
         pattern = "%#{User.sanitize_sql_like(query)}%"
-        scope.where("LOWER(users.name) LIKE :q OR LOWER(COALESCE(users.title, '')) LIKE :q", q: pattern)
+        scope.where("LOWER(users.name) LIKE :q OR LOWER(COALESCE(users.display_name, '')) LIKE :q OR LOWER(COALESCE(users.title, '')) LIKE :q", q: pattern)
       end
 
       # The bots the current user may DM: those in a channel with them
@@ -72,6 +72,7 @@ module Api
         json = {
           id: user.id,
           name: user.name,
+          display_name: user.display_name,
           title: user.title,
           pronouns: user.pronouns,
           description: user.description,

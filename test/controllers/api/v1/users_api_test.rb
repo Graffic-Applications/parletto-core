@@ -605,6 +605,79 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_nil @user.pronouns
   end
 
+  test "the display name round-trips, names messages, DMs and pushes, keeps the full name for members and people search, and clears" do
+    get "/api/v1/users/current", as: :json
+    assert_nil response.parsed_body.dig("user", "display_name")
+    assert_equal "Test User", response.parsed_body.dig("user", "shown_name")
+
+    patch "/api/v1/users/current", params: { display_name: " Ana " }, as: :json
+
+    assert_response :success
+    assert_equal "Ana", response.parsed_body.dig("user", "display_name")
+    assert_equal "Ana", response.parsed_body.dig("user", "shown_name")
+    assert_equal "Test User", response.parsed_body.dig("user", "name")
+    assert_equal "Ana", @user.reload.display_name
+
+    @organization = create_organization("Display Name Org")
+    other = create_user("display-name-other@example.com", "Bob Other")
+    OrganizationMembership.create!(user: other, organization: @organization, role: "member")
+    channel = create_channel("display-names")
+    [ @user, other ].each { |user| ChannelMembership.create!(channel: channel, user: user) }
+    message = Message.create!(user: @user, channel: channel, content: "<div>Hi</div>")
+    @created_objects << message
+    log_in_as(@user)
+
+    # Messages show it as the author; the popover gets both names
+    get "/api/v1/channels/#{channel.id}/messages", as: :json
+    author = response.parsed_body["messages"].find { |m| m["id"] == message.id }["user"]
+    assert_equal "Ana", author["name"]
+    assert_equal "Test User", author["full_name"]
+    assert_equal "Ana", author["display_name"]
+
+    # The member list keeps name (its order and cursor) and adds display_name
+    log_in_as(other)
+    [ {}, { limit: 10 } ].each do |params|
+      get "/api/v1/channels/#{channel.id}/members", params: params, as: :json
+      rows = params.empty? ? response.parsed_body : response.parsed_body["members"]
+      me = rows.find { |m| m["id"] == @user.id }
+      assert_equal "Test User", me["name"]
+      assert_equal "Ana", me["display_name"]
+    end
+    log_in_as(@user)
+
+    # People search finds it by either name and returns both
+    [ "ana", "test user" ].each do |query|
+      get "/api/v1/people", params: { q: query }, as: :json
+      person = response.parsed_body["people"].find { |p| p["id"] == @user.id }
+      assert person, "#{query.inspect} should find the user"
+      assert_equal "Test User", person["name"]
+      assert_equal "Ana", person["display_name"]
+    end
+
+    # The other member's DM is named after it
+    dm = Channel.find_or_create_dm([ other.id, @user.id ], @organization)
+    @created_objects << dm
+    log_in_as(other)
+    get "/api/v1/channels/direct_messages", as: :json
+    listed = response.parsed_body["channels"].find { |c| c["id"] == dm.id }
+    assert_equal "Ana", listed["name"]
+    assert_equal [ "Ana" ], listed["members"].map { |m| m["name"] }
+
+    log_in_as(@user)
+    patch "/api/v1/users/current", params: { display_name: "  " }, as: :json
+    assert_response :success
+    assert_nil @user.reload.display_name
+    assert_equal "Test User", response.parsed_body.dig("user", "shown_name")
+  end
+
+  test "a display name over 50 characters is refused" do
+    patch "/api/v1/users/current", params: { display_name: "x" * 51 }, as: :json
+
+    assert_response :unprocessable_entity
+    assert_includes response.parsed_body["errors"], "Display name is too long (maximum is 50 characters)"
+    assert_nil @user.reload.display_name
+  end
+
   test "a title over 80 characters is refused" do
     patch "/api/v1/users/current", params: { title: "x" * 81 }, as: :json
 

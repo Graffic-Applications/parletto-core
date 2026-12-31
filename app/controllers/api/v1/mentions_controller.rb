@@ -76,7 +76,7 @@ module Api
             },
             user: {
               id: mention.message.user.id,
-              name: mention.message.user.name
+              name: mention.message.user.shown_name
             }
           }
         }

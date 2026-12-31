@@ -34,7 +34,7 @@ class MessagesController < ApplicationController
             id: @message.id,
             content: content_html,
             user: {
-              name: @message.user.name
+              name: @message.user.shown_name
             },
             created_at: @message.created_at.iso8601
           }

@@ -151,6 +151,13 @@ class User < ApplicationRecord
   validates :title, length: { maximum: TITLE_MAX }
   validates :pronouns, length: { maximum: PRONOUNS_MAX }
 
+  # Slack's display name (PCORE-981): shown next to the user's messages, in
+  # DM names and the member list instead of the full name, which the
+  # popover and search still show. Blank is stored as nil: the full name.
+  DISPLAY_NAME_MAX = 50
+  normalizes :display_name, with: ->(value) { value.squish.presence }
+  validates :display_name, length: { maximum: DISPLAY_NAME_MAX }
+
   # Notification schedule, as in Slack: pushes and the away email
   # only inside a weekly window, in the user's time zone (UTC until one is
   # saved; organizations have none). The days are a bitmask, Monday bit 0 to
@@ -199,6 +206,11 @@ class User < ApplicationRecord
 
   def deleted?
     deleted_at.present?
+  end
+
+  # The name next to their messages: the display name, or the full name
+  def shown_name
+    display_name.presence || name
   end
 
   # { emoji:, text:, expires_at: }, or nil when there is none or it expired
@@ -381,6 +393,7 @@ class User < ApplicationRecord
       random_password = SecureRandom.base58(48)
       update!(
         name: DELETED_NAME,
+        display_name: nil,
         email: "deleted-#{id}@parletto.invalid",
         description: nil,
         password: random_password,

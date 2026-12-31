@@ -159,7 +159,7 @@ class ThreadReplyService
       channel_id: @channel.id,
       root_message_id: @root_message.id,
       message_preview: @message.plain_text.truncate(50),
-      sender_name: @message.user.name,
+      sender_name: @message.user.shown_name,
       timestamp: @message.created_at.iso8601,
       message_html: render_message(@message),
       replies_count: replies_count,

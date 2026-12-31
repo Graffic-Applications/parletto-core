@@ -307,7 +307,7 @@ class Message < ApplicationRecord
   def self.replier_json(user)
     {
       id: user.id,
-      name: user.name,
+      name: user.shown_name,
       photo_url: user.photo.attached? ? PresignedUrlService.generate_for_user_photo(user: user)&.dig(:url) : nil,
       bot: user.bot?
     }
@@ -421,13 +421,15 @@ class Message < ApplicationRecord
   end
 
   # The DMs `in:@<name>` picks: the user's DMs, group DMs too, with
-  # someone else whose name starts with the prefix, case-insensitive. A DM
+  # someone else whose full or display name starts with the prefix,
+  # case-insensitive. A DM
   # with yourself counts when your own name matches.
   def self.search_dms(name_prefix, user:, organization:, archived: true)
     pattern = "#{sanitize_sql_like(name_prefix.to_s.squish)}%"
     solo_dms = ChannelMembership.group(:channel_id).having("COUNT(*) = 1").select(:channel_id)
     matching = ChannelMembership.joins(:user)
-      .where("LOWER(users.name) LIKE LOWER(?) ESCAPE '\\'", pattern)
+      .where("LOWER(users.name) LIKE LOWER(:pattern) ESCAPE '\\' OR LOWER(users.display_name) LIKE LOWER(:pattern) ESCAPE '\\'",
+        pattern: pattern)
       .where("channel_memberships.user_id <> :me OR channel_memberships.channel_id IN (:solo)",
         me: user.id, solo: solo_dms)
       .select(:channel_id)
@@ -499,7 +501,8 @@ class Message < ApplicationRecord
     if author_prefix.present?
       # An app message's author is its app name, not the webhook's creator
       results = results.joins(:user).where(
-        "(messages.app_name IS NULL AND LOWER(users.name) LIKE LOWER(:prefix) ESCAPE '\\') OR " \
+        "(messages.app_name IS NULL AND (LOWER(users.name) LIKE LOWER(:prefix) ESCAPE '\\' OR " \
+        "LOWER(users.display_name) LIKE LOWER(:prefix) ESCAPE '\\')) OR " \
         "LOWER(messages.app_name) LIKE LOWER(:prefix) ESCAPE '\\'",
         prefix: "#{sanitize_sql_like(author_prefix)}%"
       )
@@ -633,8 +636,9 @@ class Message < ApplicationRecord
     app_message? ? nil : user
   end
 
+  # The display name when they set one (PCORE-981)
   def author_name
-    app_message? ? app_name : user.name
+    app_message? ? app_name : user.shown_name
   end
 
   # The members of its DM who blocked its author: it is not delivered to them

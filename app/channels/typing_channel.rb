@@ -90,7 +90,7 @@ class TypingChannel < ApplicationCable::Channel
     ActionCable.server.broadcast(@stream, {
       type: type,
       user_id: current_user.id,
-      user_name: current_user.name
+      user_name: current_user.shown_name
     })
   end
 end

@@ -5,7 +5,7 @@ module Api
 
       # JSON bodies are flat. The default wrapper only picks up columns, so
       # name the virtual password attributes too.
-      wrap_parameters :user, include: %i[name email description show_link_previews presence_visible away_digest_enabled theme time_format skin_tone notification_sound notification_previews message_display convert_emoticons quick_reactions time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
+      wrap_parameters :user, include: %i[name display_name email description show_link_previews presence_visible away_digest_enabled theme time_format skin_tone notification_sound notification_previews message_display convert_emoticons quick_reactions time_zone title pronouns status_emoji status_text status_expires_at notifications_paused_until notification_schedule_days notification_schedule_start_minute notification_schedule_end_minute notification_schedule_hours password password_confirmation]
 
       before_action :require_login, only: [ :current, :update, :upload_photo, :destroy, :record_recent_emoji ]
       # The account itself, read by every page and edited in Settings → About Me
@@ -90,7 +90,7 @@ module Api
       private
 
       def user_params
-        attributes = params.require(:user).permit(:name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :skin_tone, :notification_sound, :notification_previews, :message_display, :convert_emoticons, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
+        attributes = params.require(:user).permit(:name, :display_name, :email, :description, :show_link_previews, :presence_visible, :away_digest_enabled, :theme, :time_format, :skin_tone, :notification_sound, :notification_previews, :message_display, :convert_emoticons, :time_zone, :title, :pronouns, :status_emoji, :status_text, :status_expires_at, :notifications_paused_until, :notification_schedule_days, :notification_schedule_start_minute, :notification_schedule_end_minute, :password, :password_confirmation, notification_schedule_hours: %i[day start_minute end_minute])
         # Taken as sent, so the model can refuse a string or a hash instead
         # of permit dropping it: an array of emoji, or null for "Most recent"
         if params[:user].key?(:quick_reactions)
@@ -114,6 +114,10 @@ module Api
         {
           id: user.id,
           name: user.name,
+          # Slack's display name (PCORE-981), null unless set; shown_name is the
+          # one next to their messages: it, or else the full name
+          display_name: user.display_name,
+          shown_name: user.shown_name,
           email: user.email,
           description: user.description,
           show_link_previews: user.show_link_previews,
