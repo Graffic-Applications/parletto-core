@@ -97,6 +97,28 @@ describe("navigationShortcut", () => {
     expect(navigationShortcut(keydown({ key: "A", metaKey: true, shiftKey: true }), false)).toBeNull();
   });
 
+  // PCORE-949
+  it("is Mod+N or Mod+Alt+N for New message", () => {
+    const newMessage = { kind: "page", page: "newMessage" };
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", metaKey: true }), true)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", ctrlKey: true }), false)).toEqual(newMessage);
+    // Option turns N into a dead key on a Mac
+    expect(navigationShortcut(keydown({ key: "Dead", code: "KeyN", metaKey: true, altKey: true }), true)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "n", code: "KeyN", ctrlKey: true, altKey: true }), false)).toEqual(newMessage);
+    expect(navigationShortcut(keydown({ key: "т", code: "KeyN", ctrlKey: true }), false)).toEqual(newMessage);
+
+    const none: [KeyboardEventInit, boolean][] = [
+      [{ key: "n", code: "KeyN", ctrlKey: true }, true], // Ctrl on macOS
+      [{ key: "n", code: "KeyN", metaKey: true }, false],
+      [{ key: "N", code: "KeyN", metaKey: true, shiftKey: true }, true],
+      [{ key: "n", code: "KeyN", metaKey: true, ctrlKey: true }, true],
+      [{ key: "n", code: "KeyN" }, false],
+      // AltGr+N types ń on a Polish keyboard
+      [{ key: "ń", code: "KeyN", ctrlKey: true, altKey: true }, false],
+    ];
+    none.forEach(([init, mac]) => expect([init, navigationShortcut(keydown(init), mac)]).toEqual([init, null]));
+  });
+
   it("is Cmd+[ and Cmd+] on macOS, not Option+arrows", () => {
     expect(navigationShortcut(keydown({ key: "[", metaKey: true }), true)).toEqual({ kind: "history", delta: -1 });
     expect(navigationShortcut(keydown({ key: "]", metaKey: true }), true)).toEqual({ kind: "history", delta: 1 });
@@ -246,6 +268,38 @@ describe("useNavigationShortcuts", () => {
 
     press({ key: "L", ctrlKey: true, shiftKey: true }, composer);
     expect(pathname).toBe(PATHS.browseChannels);
+  });
+
+  // PCORE-949
+  it("opens New message with Mod+N from any field, but not in a dialog", () => {
+    setPlatform("Win32");
+    render();
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    const holder = document.createElement("div");
+    holder.innerHTML = '<div role="dialog"></div>';
+    document.body.appendChild(holder);
+
+    expect(press({ key: "n", code: "KeyN", ctrlKey: true }, input).defaultPrevented).toBe(false);
+    expect(pathname).toBe("/organizations/7/channels/3");
+    holder.remove();
+
+    const event = press({ key: "n", code: "KeyN", ctrlKey: true }, input);
+    expect(event.defaultPrevented).toBe(true);
+    expect(mockNavigateCalls).toHaveBeenCalledWith(PATHS.directMessage, {
+      state: { newMessage: true },
+    });
+    expect(pathname).toBe(PATHS.directMessage);
+  });
+
+  it("opens New message with Cmd+Option+N on macOS", () => {
+    setPlatform("MacIntel");
+    render();
+
+    const event = press({ key: "Dead", code: "KeyN", metaKey: true, altKey: true });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(pathname).toBe(PATHS.directMessage);
   });
 
   it("uses Cmd on macOS and leaves Ctrl alone there", () => {

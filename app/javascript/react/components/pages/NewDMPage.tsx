@@ -22,6 +22,7 @@ import { useOrganization } from "../../contexts/OrganizationContext";
 import { LoadingSpinner } from "../ui";
 import { BotBadge } from "../ui/BotBadge";
 import { usePickerKeys } from "../../lib/hooks/usePickerKeys";
+import { NewMessageState } from "../../lib/hooks/useNavigationShortcuts";
 import {
   buildTrimmedSubmission,
   PENDING_UPLOAD_MESSAGE,
@@ -59,6 +60,7 @@ export const NewDMPage: React.FC = () => {
   );
   const [initialMessages, setInitialMessages] = useState<Message[]>([]);
   const messageListRef = useRef<MessageListHandle | null>(null);
+  const toFieldRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const fetchMembers = async () => {
@@ -88,6 +90,15 @@ export const NewDMPage: React.FC = () => {
       }
     }
   }, [location.state, members, selectedMembers]);
+
+  // Mod+N on this page starts a blank message again, "To:" focused. On the
+  // way in the field isn't there yet, and autoFocus focuses it.
+  useEffect(() => {
+    if (!(location.state as NewMessageState | null)?.newMessage) return;
+    setSelectedMembers([]);
+    setSearchQuery("");
+    toFieldRef.current?.focus();
+  }, [location.key, location.state]);
 
   // Check for existing DM when members are selected
   useEffect(() => {
@@ -251,6 +262,7 @@ export const NewDMPage: React.FC = () => {
                 </span>
               ))}
               <input
+                ref={toFieldRef}
                 type="text"
                 placeholder="Type a name…"
                 autoFocus

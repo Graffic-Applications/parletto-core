@@ -21,6 +21,14 @@ export type NavigationPage =
 /** Mod+Shift+Y opens "Set a status" with its text focused */
 export type StatusShortcutPage = "status";
 
+/** Mod+N opens New message, a blank one with "To:" focused */
+export type NewMessageShortcutPage = "newMessage";
+
+/** Router state asking New message to start blank with "To:" focused */
+export interface NewMessageState {
+  newMessage?: boolean;
+}
+
 /** Router state asking "Set a status" to focus its text */
 export interface FocusStatusState {
   focusStatus?: boolean;
@@ -29,7 +37,10 @@ export interface FocusStatusState {
 export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
-  | { kind: "page"; page: NavigationPage | StatusShortcutPage }
+  | {
+      kind: "page";
+      page: NavigationPage | StatusShortcutPage | NewMessageShortcutPage;
+    }
   | { kind: "history"; delta: -1 | 1 };
 
 const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
@@ -72,6 +83,18 @@ export const navigationShortcut = (
     return page ? { kind: "page", page } : null;
   }
 
+  // Mod+N, as Slack's. Browsers keep it for a new window in a tab, so
+  // Mod+Alt+N too; off macOS the key must type "n", as Ctrl+Alt is AltGr
+  // there and AltGr+N types a letter on some layouts (ń in Polish).
+  if (
+    mod &&
+    !event.shiftKey &&
+    letterOf(event) === "n" &&
+    (!event.altKey || isMac || event.key.toLowerCase() === "n")
+  ) {
+    return { kind: "page", page: "newMessage" };
+  }
+
   if (isMac) {
     if (!mod || event.shiftKey || event.altKey) return null;
     if (event.key === "[") return { kind: "history", delta: -1 };
@@ -102,17 +125,25 @@ const isOtherTextField = (target: EventTarget | null): boolean =>
   isTypingTarget(target) &&
   !(target instanceof Element && target.closest("trix-editor"));
 
-const shouldIgnore = (event: KeyboardEvent): boolean =>
-  isOtherTextField(event.target) ||
+const isDialogOpen = (): boolean =>
   !!document.getElementById(QUICK_SWITCHER_INPUT_ID) ||
   !!document.querySelector(
     '[role="dialog"], [role="alertdialog"], dialog[open]'
   );
 
+// Mod+N works from any field, as in Slack: no field has a use for it
+const shouldIgnore = (
+  event: KeyboardEvent,
+  shortcut: NavigationShortcut
+): boolean =>
+  (!(shortcut.kind === "page" && shortcut.page === "newMessage") &&
+    isOtherTextField(event.target)) ||
+  isDialogOpen();
+
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
  * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
- * and back and forward through the pages visited. Captured, so they work
+ * Mod+N (or Mod+Alt+N) New message, and back and forward through the pages visited. Captured, so they work
  * from the composer before Trix.
  */
 export const useNavigationShortcuts = (paths: NavigationPaths) => {
@@ -143,7 +174,7 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const shortcut = navigationShortcut(event, isMac);
-      if (!shortcut || shouldIgnore(event)) return;
+      if (!shortcut || shouldIgnore(event, shortcut)) return;
 
       // Swallowed even at a history edge, so the browser's own back doesn't
       // leave the app
@@ -156,6 +187,9 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
       if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
+      } else if (page === "newMessage") {
+        const state: NewMessageState = { newMessage: true };
+        navigate(pagePaths.directMessage, { state });
       } else if (page === "browseChannels") {
         // The quick switcher's page, so Escape goes back here as from Mod+K
         const state: QuickSwitcherState = { quickSwitcherFrom: here };
