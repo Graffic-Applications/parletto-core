@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.48] - 2026-12-31
+
+More of Slack's keyboard: Ctrl/⌘+U in the composer uploads a file; ⌘/Ctrl+G opens the message search and ⌘/Ctrl+F searches the open channel or DM; ⌘/Ctrl+Shift+I toggles the conversation's details and ⌘/Ctrl+. closes the thread or details; Shift+Tab from the composer moves focus onto the messages, where ↑/↓, Home/End move and Esc or Tab goes back; and Ctrl/⌘+N (or Ctrl/⌘+Alt+N) opens New message. Upgrading from v0.1.47 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0147--v0148).
+
 ### Added
 
 - Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
@@ -1247,7 +1251,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...HEAD
+[0.1.48]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
