@@ -35,7 +35,8 @@ export type SlashCommandName =
   | "kick"
   | "rename"
   | "shortcuts"
-  | "prefs";
+  | "prefs"
+  | "invite_people";
 
 export interface SlashCommand {
   /** A built-in's SlashCommandName, or a bot's command */
@@ -109,6 +110,10 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   { name: "rename", args: "[new name]", hint: "Rename this channel" },
   { name: "shortcuts", hint: "Show the keyboard shortcuts" },
   { name: "prefs", hint: "Open Preferences, your settings" },
+  {
+    name: "invite_people",
+    hint: "Invite people to the organization by email",
+  },
 ];
 
 const COMMAND_NAMES = new Set<string>(SLASH_COMMANDS.map((c) => c.name));
@@ -140,7 +145,7 @@ export function parseSlashCommand(
 ): ParsedComposerText {
   if (text.startsWith("//")) return { type: "escaped" };
 
-  const match = text.match(/^\/([a-zA-Z0-9-]+)(?:[ \u00a0]+|(?=\s)|$)/);
+  const match = text.match(/^\/([a-zA-Z0-9_-]+)(?:[ \u00a0]+|(?=\s)|$)/);
   if (!match) return { type: "message" };
 
   const name = match[1].toLowerCase();

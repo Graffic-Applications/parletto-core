@@ -25,7 +25,7 @@ export interface UseSlashCommandAutocompleteReturn {
 
 /** The text before the caret while it is still a command name: "/sh" */
 export const slashQuery = (beforeCursor: string): string | null => {
-  const match = beforeCursor.match(/^\/([a-zA-Z0-9-]*)$/);
+  const match = beforeCursor.match(/^\/([a-zA-Z0-9_-]*)$/);
   return match ? match[1] : null;
 };
 

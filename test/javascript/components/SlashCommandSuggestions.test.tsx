@@ -152,6 +152,7 @@ describe("slash command suggestions", () => {
       "/rename [new name]Rename this channel",
       "/shortcutsShow the keyboard shortcuts",
       "/prefsOpen Preferences, your settings",
+      "/invite_peopleInvite people to the organization by email",
     ]);
     expect(selected()?.textContent).toMatch(/^\/shrug/);
     expect(editor().getAttribute("aria-expanded")).toBe("true");

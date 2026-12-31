@@ -78,6 +78,11 @@ export interface SlashChannelActions {
    * not to be allowed (the server refuses the rest)
    */
   removeMember?: (person: { id: number; name: string }) => void;
+  /**
+   * Opens the organization's invite form (Settings → Members); only for its
+   * admins, who may invite
+   */
+  openInvitePeople?: () => void;
 }
 
 /** Offered only with their channel action */
@@ -92,6 +97,7 @@ const NEEDS_ACTION: Partial<
   rename: (actions) => !!actions.openRename,
   remove: (actions) => !!actions.removeMember,
   kick: (actions) => !!actions.removeMember,
+  invite_people: (actions) => !!actions.openInvitePeople,
 };
 
 interface UseSlashCommandsOptions {
@@ -615,6 +621,14 @@ export const useSlashCommands = ({
           // The same page as Ctrl/⌘+,
           case "prefs":
             navigate(PREFERENCES_PATH);
+            return { handled: true };
+
+          // The invite form admins reach from Settings → Members
+          case "invite_people":
+            if (!channelActions?.openInvitePeople) {
+              return refuse("Only admins can invite people to the organization");
+            }
+            channelActions.openInvitePeople();
             return { handled: true };
         }
       } catch (error) {
