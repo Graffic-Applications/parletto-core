@@ -204,6 +204,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
       {editing && <ComposerEditBar onCancel={cancelEdit} />}
       <form
         ref={formRef}
+        data-composer
         onSubmit={handleSubmit}
         className="transition-transform duration-150 ease-out"
       >

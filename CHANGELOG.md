@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - S on the message that has keyboard focus opens Forward for it, as Slack's "share message"; focus comes back to the message when the dialog closes. It does nothing on a deleted message, while typing in the composer or another text field, or while a dialog or menu is open, and Ctrl/⌘+Shift+S still opens Saved. The keyboard shortcuts dialog lists it under Messages. No migration, no API change (PCORE-962).
 - `/shortcuts` in the composer opens the keyboard shortcuts dialog (the same as Ctrl/⌘+/) and `/prefs` opens Preferences, your settings (the same as Ctrl/⌘+,), as in Slack. Neither sends anything, and the composer is cleared. Both are in the list of commands and the dialog's Slash commands section. A thread's reply composer now offers these two, and only these two: anything else starting with "/" is still sent as typed there. No migration, no API change (PCORE-958).
+- F6 moves keyboard focus to the next section of the window and Shift+F6 to the previous one, as in Slack: the sidebar (the open channel's row), the messages (the newest one, where ↑/↓ and Esc work as after Shift+Tab), the composer, and the thread's reply box when a thread is open, then round again. A section that isn't there is skipped. It works from the composer, but not in other text fields or while a dialog is open (the channel details included), and does nothing on a phone. The keyboard shortcuts dialog lists it under General. No migration, no API change (PCORE-959).
 
 ## [0.1.49] - 2026-12-31
 
