@@ -51,6 +51,8 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Mod", "Shift", "K"]],
         description: "Open or start a direct message",
       },
+      { combos: [["Mod", "Shift", "L"]], description: "Browse channels" },
+      { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
       {
         combos: [["Alt", "←"]],
         macCombos: [["Mod", "["]],
@@ -123,6 +125,7 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "8"]], description: "Bulleted list" },
       { combos: [["Mod", "Shift", "7"]], description: "Numbered list" },
       { combos: [["Mod", "Shift", "9"]], description: "Quote" },
+      { combos: [["Mod", "U"]], description: "Upload a file" },
     ],
   },
   {

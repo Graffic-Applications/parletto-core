@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import EmojiPicker, { EmojiClickData, Theme } from "emoji-picker-react";
+import { useLocation } from "react-router-dom";
+import type { FocusStatusState } from "../../lib/hooks/useNavigationShortcuts";
 import { useSkinTonePicker } from "../../lib/hooks/useSkinTone";
 import { useResolvedTheme } from "../../lib/hooks/useResolvedTheme";
 import { toast } from "sonner";
@@ -103,13 +105,18 @@ export const CustomStatusSection: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
+  const textRef = useRef<HTMLInputElement>(null);
+  const location = useLocation();
+  const focusStatus = !!(location.state as FocusStatusState | null)?.focusStatus;
 
-  // Opened from the phone's You sheet (/user/settings/about#status)
+  // Opened from the phone's You sheet (/user/settings/about#status), or
+  // with Mod+Shift+Y, which puts the caret in the text as Slack does
   useEffect(() => {
     if (window.location.hash === "#status") {
       sectionRef.current?.scrollIntoView?.({ block: "start" });
     }
-  }, []);
+    if (focusStatus) textRef.current?.focus({ preventScroll: true });
+  }, [location.key, focusStatus]);
 
   const current =
     user &&
@@ -298,6 +305,7 @@ export const CustomStatusSection: React.FC = () => {
             </div>
             <div className="flex-1">
               <input
+                ref={textRef}
                 id="status_text"
                 type="text"
                 value={text}

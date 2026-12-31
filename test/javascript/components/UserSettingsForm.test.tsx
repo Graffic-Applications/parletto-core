@@ -294,4 +294,29 @@ describe("UserSettingsForm", () => {
     );
     expect(currentPassword.parentElement!.textContent).toContain("Current password is incorrect");
   });
+
+  // PCORE-940: Mod+Shift+Y opens "Set a status" with the caret in its text
+  it("focuses the status text when opened with focusStatus, and not otherwise", async () => {
+    await act(async () => {
+      root.render(
+        <MemoryRouter initialEntries={["/user/settings/about#status"]}>
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+    expect(document.activeElement).not.toBe(container.querySelector("#status_text"));
+    act(() => root.unmount());
+
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <MemoryRouter
+          initialEntries={[{ pathname: "/user/settings/about", hash: "#status", state: { focusStatus: true } }]}
+        >
+          <UserSettingsForm />
+        </MemoryRouter>,
+      );
+    });
+    expect(document.activeElement).toBe(container.querySelector("#status_text"));
+  });
 });
