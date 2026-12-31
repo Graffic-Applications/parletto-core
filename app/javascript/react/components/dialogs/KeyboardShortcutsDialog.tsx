@@ -42,6 +42,11 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Alt", "Shift", "↑"], ["Alt", "Shift", "↓"]],
         description: "Open the previous or next unread channel or direct message",
       },
+      {
+        combos: [["F6"], ["Shift", "F6"]],
+        description:
+          "Move focus to the next or previous section: sidebar, messages, composer, thread",
+      },
       { combos: [["Mod", "Shift", "A"]], description: "Open Unreads" },
       { combos: [["Mod", "Shift", "T"]], description: "Open Threads" },
       { combos: [["Mod", "Shift", "M"]], description: "Open Your Mentions" },

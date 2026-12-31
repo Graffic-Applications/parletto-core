@@ -159,8 +159,14 @@ const isDialogOpen = (allowedDialog?: string): boolean =>
     (dialog) => !(allowedDialog && dialog.closest(allowedDialog))
   );
 
-const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
-  isOtherTextField(event.target) || isDialogOpen(allowedDialog);
+/**
+ * The global keys' guard: they work from the composer, but not in other text
+ * fields or with a dialog open, other than one matching allowedDialog.
+ */
+export const shouldIgnore = (
+  event: KeyboardEvent,
+  allowedDialog?: string
+): boolean => isOtherTextField(event.target) || isDialogOpen(allowedDialog);
 
 // Mod+N works from any field, as in Slack: no field has a use for it
 const ignoresShortcut = (
