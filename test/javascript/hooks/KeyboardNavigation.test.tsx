@@ -8,8 +8,13 @@ import { createRoot, Root } from "react-dom/client";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import {
   nextSidebarRow,
+  nextUnreadSidebarRow,
   sidebarStep,
+  sidebarUnreadStep,
+  stopsOnUnread,
   useSidebarStepShortcut,
+  useSidebarUnreadStepShortcut,
+  type SidebarUnreadRow,
 } from "../../../app/javascript/react/lib/hooks/useSidebarStepShortcut";
 import { useThreadPanelEscape } from "../../../app/javascript/react/lib/hooks/useThreadPanelEscape";
 import { syncToolbarButtonStates } from "../../../app/javascript/react/lib/utils/trixToolbarIcons";
@@ -152,6 +157,133 @@ describe("Alt+Up/Down", () => {
     document.body.appendChild(editor);
 
     key({ key: "ArrowDown", altKey: true }, editor);
+    expect(path()).toBe("/c/1");
+  });
+});
+
+// PCORE-938: Slack's Alt+Shift+Up/Down through the unread rows
+describe("sidebarUnreadStep", () => {
+  it("is Alt+Shift+Up or Alt+Shift+Down with nothing else held", () => {
+    const ev = (init: KeyboardEventInit) => new KeyboardEvent("keydown", init);
+    expect(sidebarUnreadStep(ev({ key: "ArrowUp", altKey: true, shiftKey: true }))).toBe(-1);
+    expect(sidebarUnreadStep(ev({ key: "ArrowDown", altKey: true, shiftKey: true }))).toBe(1);
+    expect(sidebarUnreadStep(ev({ key: "ArrowDown", altKey: true }))).toBeNull();
+    expect(sidebarUnreadStep(ev({ key: "ArrowDown", shiftKey: true }))).toBeNull();
+    expect(
+      sidebarUnreadStep(ev({ key: "ArrowDown", altKey: true, shiftKey: true, ctrlKey: true }))
+    ).toBeNull();
+  });
+});
+
+describe("stopsOnUnread", () => {
+  it("stops on unread rows, muted ones only with a mention", () => {
+    expect(stopsOnUnread(false, 3, 0)).toBe(true);
+    expect(stopsOnUnread(undefined, 1, 0)).toBe(true);
+    expect(stopsOnUnread(false, 0, 0)).toBe(false);
+    expect(stopsOnUnread(true, 5, 0)).toBe(false);
+    expect(stopsOnUnread(true, 5, 1)).toBe(true);
+  });
+});
+
+describe("nextUnreadSidebarRow", () => {
+  // Rows 1 to 5 in sidebar order, the given ones unread
+  const rows = (...unread: number[]): SidebarUnreadRow[] =>
+    [1, 2, 3, 4, 5].map((id) => ({ id, path: `/c/${id}`, unread: unread.includes(id) }));
+
+  it("goes to the next or previous unread row in sidebar order", () => {
+    expect(nextUnreadSidebarRow(rows(2, 4), "3", 1)?.id).toBe(4);
+    expect(nextUnreadSidebarRow(rows(2, 4), "3", -1)?.id).toBe(2);
+    expect(nextUnreadSidebarRow(rows(2, 4, 5), "2", 1)?.id).toBe(4);
+  });
+
+  it("wraps around the ends", () => {
+    expect(nextUnreadSidebarRow(rows(2, 4), "5", 1)?.id).toBe(2);
+    expect(nextUnreadSidebarRow(rows(2, 4), "1", -1)?.id).toBe(4);
+    expect(nextUnreadSidebarRow(rows(2, 4), "4", 1)?.id).toBe(2);
+  });
+
+  it("never stays on the open row", () => {
+    expect(nextUnreadSidebarRow(rows(3), "3", 1)).toBeUndefined();
+    expect(nextUnreadSidebarRow(rows(3, 4), "3", -1)?.id).toBe(4);
+  });
+
+  it("starts at the first unread going down, the last going up, with none open", () => {
+    expect(nextUnreadSidebarRow(rows(2, 4), undefined, 1)?.id).toBe(2);
+    expect(nextUnreadSidebarRow(rows(2, 4), undefined, -1)?.id).toBe(4);
+  });
+
+  it("finds nothing with nothing unread", () => {
+    expect(nextUnreadSidebarRow(rows(), "3", 1)).toBeUndefined();
+    expect(nextUnreadSidebarRow(rows(), undefined, -1)).toBeUndefined();
+    expect(nextUnreadSidebarRow([], undefined, 1)).toBeUndefined();
+  });
+});
+
+describe("Alt+Shift+Up/Down", () => {
+  const Sidebar = ({ rows }: { rows: SidebarUnreadRow[] }) => {
+    const { pathname } = useLocation();
+    useSidebarUnreadStepShortcut(rows, pathname.match(/\/c\/(\d+)/)?.[1]);
+    return <output>{pathname}</output>;
+  };
+  const render = (path: string, rows: SidebarUnreadRow[]) =>
+    act(() => {
+      root.render(
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="*" element={<Sidebar rows={rows} />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    });
+  const path = () => container.querySelector("output")!.textContent;
+  const unreadAt = (...ids: number[]): SidebarUnreadRow[] =>
+    [1, 2, 3].map((id) => ({ id, path: `/c/${id}`, unread: ids.includes(id) }));
+  const down = (target?: EventTarget) =>
+    key({ key: "ArrowDown", altKey: true, shiftKey: true }, target);
+
+  it("opens the unread rows in order, wrapping around", () => {
+    render("/c/1", unreadAt(2, 3));
+    expect(down().defaultPrevented).toBe(true);
+    expect(path()).toBe("/c/2");
+    down();
+    expect(path()).toBe("/c/3");
+    down();
+    expect(path()).toBe("/c/2");
+    key({ key: "ArrowUp", altKey: true, shiftKey: true });
+    expect(path()).toBe("/c/3");
+  });
+
+  it("does nothing with nothing unread", () => {
+    render("/c/1", unreadAt());
+    down();
+    expect(path()).toBe("/c/1");
+  });
+
+  it("uses the rows of the latest render", () => {
+    render("/c/1", unreadAt(2));
+    render("/c/1", unreadAt(3));
+    down();
+    expect(path()).toBe("/c/3");
+  });
+
+  it("leaves the keys to an open dialog or mention list", () => {
+    render("/c/1", unreadAt(2));
+    const editor = document.createElement("trix-editor");
+    editor.setAttribute("data-autocomplete-active", "");
+    document.body.appendChild(editor);
+    expect(down(editor).defaultPrevented).toBe(false);
+    expect(path()).toBe("/c/1");
+
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    document.body.appendChild(dialog);
+    expect(down().defaultPrevented).toBe(false);
+    expect(path()).toBe("/c/1");
+  });
+
+  it("leaves plain Alt+Down to the row below", () => {
+    render("/c/1", unreadAt(3));
+    key({ key: "ArrowDown", altKey: true });
     expect(path()).toBe("/c/1");
   });
 });
