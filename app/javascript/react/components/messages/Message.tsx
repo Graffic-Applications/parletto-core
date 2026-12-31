@@ -31,6 +31,7 @@ import {
 } from "../../lib/utils/dateFormatting";
 import { useTimeFormat } from "../../lib/utils/timeFormat";
 import { MessageTimeLink } from "./MessageTimeLink";
+import { EditedMarker } from "./EditedMarker";
 import { PollCard } from "./PollCard";
 import { MessageButtons } from "./MessageButtons";
 import { ForwardedMessageCard } from "./ForwardedMessageCard";
@@ -41,6 +42,7 @@ import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
+import { isEmojiOnly, JUMBO_EMOJI_CLASS } from "../../lib/utils/emojiOnly";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import {
   hasGroupMention,
@@ -235,6 +237,11 @@ export const Message: React.FC<MessageProps> = ({
         )
       ),
     [message.content, customEmojis, keywords, ownName, ownGroups]
+  );
+  // Only emoji, up to 23 of them, show large, as Slack's jumbomoji
+  const emojiOnly = useMemo(
+    () => !message.forwarded && isEmojiOnly(renderedHtml),
+    [renderedHtml, message.forwarded]
   );
   const organizationContext = useOptionalOrganization();
   // The reader can hide its images, video and link preview, on this device
@@ -693,9 +700,7 @@ export const Message: React.FC<MessageProps> = ({
                 >
                   <MessageTimeLink message={message}>{time}</MessageTimeLink>
                   {message.edited && (
-                    <span className="ml-1 text-gray-400" title="Edited">
-                      (edited)
-                    </span>
+                    <EditedMarker message={message} className="ml-1" />
                   )}
                   {/* Only the user who saved it sees this */}
                   {savedMarker}
@@ -729,7 +734,9 @@ export const Message: React.FC<MessageProps> = ({
               ) : (
                 <div
                   ref={messageContentRef}
-                  className="prose prose-sm max-w-none"
+                  className={`prose prose-sm max-w-none${
+                    emojiOnly ? ` ${JUMBO_EMOJI_CLASS}` : ""
+                  }`}
                   data-long-text={longText.state}
                   dangerouslySetInnerHTML={{ __html: contentHtml }}
                 />
@@ -753,11 +760,7 @@ export const Message: React.FC<MessageProps> = ({
           </div>
           {continuation && (message.edited || isSaved) && (
             <div className="text-xs">
-              {message.edited && (
-                <span className="text-gray-400" title="Edited">
-                  (edited)
-                </span>
-              )}
+              {message.edited && <EditedMarker message={message} />}
               {savedMarker}
             </div>
           )}

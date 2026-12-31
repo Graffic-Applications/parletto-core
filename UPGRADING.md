@@ -1292,3 +1292,28 @@ Two API changes for bot and script authors:
 - **Behaviour change:** `DELETE /api/v1/channels/:id` and `PATCH /api/v1/channels/:id/archive` and `/unarchive` on a DM, a group DM or a self-DM now answer **403** for everyone. They used to succeed for organization owners (and for a DM's starter). A script that deleted or archived DMs that way has to stop; a DM's member can still leave it with Close conversation in the app. Channels are unaffected.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.45 → v0.1.46
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.45 needs no restore: run v0.1.45 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.45. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.46 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.46
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: the composer's formatting keys, the navigation keys, the "N Pinned" pill, the "(edited)" time and the large emoji-only messages are all browser-side or computed when a page is read, from data v0.1.45 already has (pins and edit times included), so v0.1.45 simply shows what it showed before. Browser caches from the new version are harmless to an older server too.
+
+One API change for bot and script authors, and it is additive: edited messages in people's message reads (a channel's messages and a thread) gain `edited_at`, the time of the last edit, next to the existing `edited` flag. Unedited messages leave it out, and bot reads leave it out entirely, so bots see no change.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
