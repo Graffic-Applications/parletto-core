@@ -32,6 +32,17 @@ const inlineCodeBefore = (editor: TrixEditor, position: number): boolean =>
 const isFormatCombo = (event: KeyboardEvent): boolean =>
   (event.metaKey || event.ctrlKey) && event.shiftKey && !event.altKey;
 
+/**
+ * Slack's code block key, Cmd+Option+Shift+C or Ctrl+Alt+Shift+C. Ctrl+Alt
+ * is AltGr off macOS, where AltGr+Shift+C types a letter on some layouts
+ * (Ć in Polish), so with Ctrl the key must still type "c".
+ */
+const isCodeBlockCombo = (event: KeyboardEvent): boolean =>
+  event.code === "KeyC" &&
+  event.shiftKey &&
+  event.altKey &&
+  (event.metaKey || (event.ctrlKey && event.key.toLowerCase() === "c"));
+
 export interface UseTrixShortcutsOptions {
   editorRef: RefObject<TrixEditorElement | null>;
   onSubmit?: () => void;
@@ -75,6 +86,17 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (disabled) return;
+
+      if (isCodeBlockCombo(event) && editorElement.editor) {
+        const trixEditor = editorElement.editor;
+        event.preventDefault();
+        if (trixEditor.attributeIsActive?.("code")) {
+          trixEditor.deactivateAttribute?.("code");
+        } else {
+          trixEditor.activateAttribute?.("code");
+        }
+        return;
+      }
 
       if (isFormatCombo(event)) {
         const trixEditor = editorElement.editor;
