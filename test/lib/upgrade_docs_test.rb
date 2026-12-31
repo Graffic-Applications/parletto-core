@@ -385,6 +385,18 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes changelog, "the Android and iOS apps need no new build"
   end
 
+  test "the v0.1.44 -> v0.1.45 notes in UPGRADING.md and CHANGELOG.md say it has no migrations and DM deletes answer 403" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.44 → v0\.1\.45\n\n.*?(?=^### |\z)/m]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.44 → v0.1.45 note"
+    assert_includes upgrading, "It has no migrations"
+    assert_includes upgrading, "rolling back to v0.1.44 needs no restore"
+    assert_includes upgrading, "`repliers`"
+    assert_includes upgrading, "**403**"
+    changelog = Rails.root.join("CHANGELOG.md").read
+    assert_includes changelog, "Upgrading from v0.1.44 runs no migrations and changes no data"
+    assert_includes changelog, "the Android and iOS apps need no new build"
+  end
+
   private
 
   def migration_versions

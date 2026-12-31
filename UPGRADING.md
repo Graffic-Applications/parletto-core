@@ -1264,3 +1264,31 @@ On a rollback, nothing needs doing: the sidebar's draft pencil, folded long mess
 The only API change is additive, so bots and scripts need no change: the responses to posting a message, replying in a thread and editing a message gain `unresolved_mentions`, the people a mention chip names who aren't in the channel and weren't added to it, so they aren't notified (`[{"id", "username", "display_name"}]`, usually `[]`; see [docs/bots-api.md](docs/bots-api.md)). A bot that ignores unknown fields needs nothing.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.44 → v0.1.45
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.44 needs no restore: run v0.1.44 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.44. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.45 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.45
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: Esc marking the channel read, the remembered scroll position when you switch back to a channel, the repliers' faces on a thread's reply row and the floating date pill are all browser-side or computed when a page is read, from data v0.1.44 already has, so v0.1.44 simply shows what it showed before. The remembered scroll position lives in the tab's memory only. Browser caches from the new version are harmless to an older server too. On v0.1.44 an organization owner can delete a DM again.
+
+Two API changes for bot and script authors:
+
+- **Additive:** messages in people's reads (channel pages, a single message, a thread's root) gain `repliers`, up to three people who replied in the message's thread, whoever replied last first (`[{"id", "name", "photo_url", "bot"}]`, the shape of `message.user`; see [docs/bots-api.md](docs/bots-api.md)). Bot reads leave it out, so bots see no change.
+- **Behaviour change:** `DELETE /api/v1/channels/:id` and `PATCH /api/v1/channels/:id/archive` and `/unarchive` on a DM, a group DM or a self-DM now answer **403** for everyone. They used to succeed for organization owners (and for a DM's starter). A script that deleted or archived DMs that way has to stop; a DM's member can still leave it with Close conversation in the app. Channels are unaffected.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
