@@ -179,6 +179,7 @@ class ThreadReplyService
       NotificationBroadcaster.deliver(user: user, payload: {
         type: "thread_reply",
         **fields,
+        **NotificationPreview.fields_for(user),
         channel_name: @channel.name,
         channel_kind: @channel.kind,
         # A reply that mentions them gets a desktop notification of its

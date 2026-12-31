@@ -229,4 +229,28 @@ class DocumentCommentsApiTest < ActionDispatch::IntegrationTest
     end
     assert_empty pushes
   end
+
+  # "Include a preview of the message in each notification" off (PCORE-976)
+  test "someone with previews off gets the comment's notification and push without its text" do
+    @writer.update!(notification_previews: false)
+    subscribe_device(@writer)
+    subscribe_device(@third)
+    ChannelMembership.find_by!(user: @third, channel: @channel).update!(notification_level: "all")
+    log_in_as @reader
+
+    broadcasts = nil
+    pushes = capture_pushes do
+      broadcasts = capture_broadcasts { comment_on("the beta", body: "@Tess Third the budget is 40k") }
+      perform_enqueued_jobs(only: DocumentCommentPushJob)
+    end
+
+    notifications = notified(broadcasts).to_h { |b| [ b[:user], b[:payload] ] }
+    assert_nil notifications.fetch(@writer)[:preview]
+    assert notifications.fetch(@writer)[:preview_hidden]
+    assert_equal "@Tess Third the budget is 40k", notifications.fetch(@third)[:preview]
+    assert_nil notifications.fetch(@third)[:preview_hidden]
+
+    bodies = pushes.map { |push| push_payload(push)["body"] }.sort
+    assert_equal [ "@Tess Third the budget is 40k", "New comment from Ray Reader on Launch plan" ], bodies
+  end
 end

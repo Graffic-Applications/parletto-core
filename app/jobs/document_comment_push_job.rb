@@ -37,20 +37,26 @@ class DocumentCommentPushJob < ApplicationJob
 
     NativePush.session do |native|
       users.each do |user|
-        deliver_to_user(native, user, platforms, payload_for(comment, document, mentioned: mentioned_ids.include?(user.id)))
+        deliver_to_user(native, user, platforms, payload_for(comment, document, mentioned: mentioned_ids.include?(user.id), preview: user.notification_previews))
       end
     end
   end
 
   private
 
-  # { title, body, tag, url }; one notification per thread on the device
-  def payload_for(comment, document, mentioned:)
+  # { title, body, tag, url }; one notification per thread on the device.
+  # Without +preview+ (User#notification_previews off) the body leaves out
+  # the comment's text.
+  def payload_for(comment, document, mentioned:, preview: true)
     author = comment.author&.name || "Someone"
     channel = document.channel
     {
       title: mentioned ? "#{author} mentioned you in #{document.title}" : "#{author} commented on #{document.title}",
-      body: comment.body.squish.truncate(BODY_LENGTH),
+      body: if preview
+              comment.body.squish.truncate(BODY_LENGTH)
+            else
+              NotificationPreview.hidden_comment_body(sender: author, document_title: document.title)
+            end,
       tag: "document-comment-#{comment.document_comment_thread_id}",
       url: "/organizations/#{channel.organization_id}/channels/#{channel.id}?tab=docs&doc=#{document.id}" \
         "&comment=#{comment.document_comment_thread_id}"

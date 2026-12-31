@@ -52,7 +52,9 @@ export interface NotificationData {
   channel_name?: string;
   channel_description?: string | null;
   channel_kind?: string;
-  message_preview?: string;
+  // Null with preview_hidden: the user turned message previews off
+  message_preview?: string | null;
+  preview_hidden?: boolean;
   sender_name?: string;
   timestamp?: string;
   counts?: UnreadCounts;
