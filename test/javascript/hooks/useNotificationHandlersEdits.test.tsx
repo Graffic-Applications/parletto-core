@@ -68,6 +68,22 @@ describe("useNotificationHandlers edits and deletes", () => {
     expect(messages[1].deleted).toBe(true);
   });
 
+  it("a reply and a deleted reply update the root's faces (PCORE-925)", async () => {
+    const cal = { id: 4, name: "Cal", photo_url: null, bot: false };
+    const dee = { id: 6, name: "Dee", photo_url: null, bot: false };
+    act(() =>
+      notify({ type: "thread_reply", channel_id: 5, root_message_id: 10, replies_count: 2, repliers: [dee, cal] })
+    );
+    expect(messages[0].reply_count).toBe(2);
+    expect(messages[0].repliers).toEqual([dee, cal]);
+
+    after.mockResolvedValue({ success: true, messages: [message(12)] });
+    act(() => notify({ type: "message_delete", channel_id: 5, message_id: 99, root_message_id: 10, repliers: [cal] }));
+    await flush();
+    expect(messages[0].repliers).toEqual([cal]);
+    expect(messages[1].repliers).toBeUndefined();
+  });
+
   it("leaves the list alone when the read returns another message", async () => {
     // A thread reply not in the channel: the next message in the channel comes back
     after.mockResolvedValue({ success: true, messages: [message(12, { content: "Other" })] });

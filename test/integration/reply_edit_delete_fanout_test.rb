@@ -118,6 +118,27 @@ class ReplyEditDeleteFanoutTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a reply and its deletion push the root's repliers" do
+    add_people(2)
+    other = @people.first
+    Message.create!(user: other, channel: @channel, thread_root: @root, content: "Earlier")
+
+    deliveries = record_deliveries { reply("mine") }
+    mine = Message.find(response.parsed_body.dig("message", "id"))
+    pushed = deliveries.select { |_, payload| payload[:type].in?(%w[own_thread_reply thread_reply]) }
+    assert pushed.any?
+    pushed.each { |_, payload| assert_equal [ @user.id, other.id ], payload[:repliers].map { |r| r[:id] } }
+
+    deliveries = record_deliveries { delete "/api/v1/channels/#{@channel.id}/messages/#{mine.id}", as: :json }
+    assert_response :success
+    deletes = deliveries.select { |_, payload| payload[:type] == "message_delete" }
+    assert deletes.any?
+    deletes.each do |_, payload|
+      assert_equal @root.id, payload[:root_message_id]
+      assert_equal [ other.id ], payload[:repliers].map { |r| r[:id] }
+    end
+  end
+
   test "the first reply gives every channel member a participation that counts it" do
     add_people(6)
     members = @people.select { |person| @channel.channel_memberships.exists?(user: person) }
