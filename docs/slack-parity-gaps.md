@@ -125,6 +125,171 @@ the search or file that shows it is missing.
   (`app/services/slack_import.rb:531`), which today picks one of Slack's
   `real_name` and `display_name`, filling both.
 
+Status: all five above have shipped or are in review: previews (PCORE-976),
+photo crop (PCORE-977), emoji aliases (PCORE-979), channel managers
+(PCORE-980), display name (PCORE-981, with mentions by display name in
+PCORE-982).
+
+## Round 2
+
+The next five, as of v0.1.51 (PCORE-986), ranked the same way. Same scope
+as above, and SSO (PCORE-540), guests (PCORE-541) and the mobile store work
+are left out too. None of them needs a new keyboard shortcut. Each outline is
+sized for one session.
+
+### 1. Search finds the words, not one exact string
+
+- **Slack:** "Search in Slack": words match anywhere in a message, and
+  "Add quotation marks to search for a specific phrase", "Add a dash in front
+  of a specific word to omit results that contain it", plus `with:@person`
+  and `is:saved`.
+  <https://slack.com/help/articles/202528808-Search-in-Slack>
+- **Outcome:** `deploy notes` finds "notes from the deploy", `"deploy notes"`
+  finds only that phrase, and `deploy -staging` leaves out messages that
+  mention staging.
+- **Value:** search is used every day, and today a two-word search misses
+  every message where the words aren't next to each other in that order.
+- **Size:** medium. The query parser and the text scope; no schema change.
+- **Proof:** `Message.matching_text` (`app/models/message.rb:362`) matches
+  the whole remaining text as one `LIKE '%…%'` substring (and one FTS
+  phrase), and `Message.search` passes it the text as a single string
+  (`app/models/message.rb:497`). `Message::SearchQuery::TOKEN`
+  (`app/models/message/search_query.rb:19`) knows only
+  `in|from|before|after|on|during|is|has`; `is:` takes only `thread`
+  (line 104), so there is no `with:`, no `is:saved` and no `-word`.
+- **Where:** `Message::SearchQuery` splits the text into words, quoted
+  phrases and `-` exclusions; `matching_text` ANDs one condition per word or
+  phrase and adds `NOT LIKE` per exclusion (each word still goes through the
+  trigram/FTS narrowing, which needs 3+ characters). Echo the parts in
+  `filters_json` (`app/controllers/api/v1/message_search_controller.rb`)
+  and highlight every word in
+  `app/javascript/react/components/search/MessageSearch.tsx`.
+- **Ticket outline:** parser and scope change with model tests for words in
+  any order, phrases, exclusions and `%`/`_` escaping; run the search bench
+  on SQLite and PostgreSQL. `with:` and `is:saved` can follow as a small
+  second ticket.
+
+### 2. Others see that you've paused notifications, and can notify anyway
+
+- **Slack:** "Other people will see a snooze icon next to your name" and,
+  "When sending a direct message (DM), they can override this setting to
+  notify you about an urgent message once per day."
+  <https://slack.com/help/articles/214908388-Pause-your-Slack-notifications>
+- **Outcome:** a moon next to Ana's name in the DM header, her profile card
+  and the @ list while her notifications are paused, and in a DM with her a
+  "Notify anyway" link after you send, which pushes that one message once a
+  day.
+- **Value:** senders stop wondering why nobody answers, and urgent DMs still
+  get through without everyone turning pause off.
+- **Size:** medium. A paused flag in user payloads and one override path in
+  the push job.
+- **Proof:** `notifications_paused_until` is only ever sent about yourself:
+  it appears in `user_json` in `app/controllers/api/v1/users_controller.rb:151`
+  (the current user only), and on the client only in your own settings and
+  sidebar (`useNotificationsPause.ts`, `OrganizationsSidebar.tsx`,
+  `NotificationScheduleSection.tsx`). `grep -rEi "notify_anyway|notifyAnyway|override_dnd|urgent" app`
+  finds nothing.
+- **Where:** `User#notifications_paused_by_schedule?` and
+  `#notifications_paused_until_active` (`app/models/user.rb:267`) feed a
+  `notifications_paused` boolean in the user records of the presenters (not
+  the time or the schedule); a `POST …/messages/:id/notify_anyway` on
+  `Api::V1::MessagesController`, allowed in DMs for the message's author
+  once per sender and recipient per day, enqueues `WebPushJob` skipping the
+  pause check. The moon goes next to the presence dot in `UserPopover.tsx`
+  and the DM header.
+- **Ticket outline:** payload flag, endpoint with the daily limit, push job
+  path, UI; tests for the limit, for non-DMs being refused, and that the
+  schedule's own hours are not leaked.
+
+### 3. Owners choose who can use @channel/@here and who can create channels
+
+- **Slack:** "Owners can choose who can use @channel and @here."
+  <https://slack.com/help/articles/115004855143-Manage-who-can-notify-a-channel-or-workspace>
+  and "Create private channels" / "Create public channels" by role
+  <https://slack.com/help/articles/115004988303-Adjust-channel-management-permissions>.
+- **Outcome:** in Organization settings an owner sets "@channel and @here"
+  and "Create channels" to Everyone or Owners only; a member who may not gets
+  told so when they send or open New channel.
+- **Value:** in a large organization one @channel wakes everyone, and
+  channel sprawl is the first thing admins rein in.
+- **Size:** small. Two organization columns, two checks, two settings rows.
+- **Proof:** `organizations` has no permission columns
+  (`db/schema.rb`: retention, welcome message, 2FA, join messages, link
+  previews). `Api::V1::ChannelsController#create`
+  (`app/controllers/api/v1/channels_controller.rb:251`) builds the channel
+  for any member, and `MentionParserService::KEYWORD_PATTERN`
+  (`app/services/mention_parser_service.rb:33`) honours @channel/@here from
+  anyone who can post. `grep -rEil "who_can_create|channel_creation|at_channel|mention_everyone|can_broadcast" app`
+  finds nothing.
+- **Where:** two `organizations` columns, checks in `ChannelsController#create`
+  and in `MessageCreationService` (refuse the message, as the posting
+  restriction does at `app/services/message_creation_service.rb:27`), a
+  `can_create_channels`/`can_broadcast` flag on the organization payload so
+  `ChannelNewForm.tsx` and the @channel confirmation
+  (`app/javascript/react/lib/utils/broadcastKeywords.ts`) can say so before
+  sending, and the rows on `OrganizationSettingsDetailsPage.tsx`.
+- **Ticket outline:** migration, the two checks with controller tests (bots
+  follow the same rule), UI, and an `UPGRADING.md` note that both default to
+  Everyone.
+
+### 4. Owners set how long messages can be edited and who deletes their own
+
+- **Slack:** "Workspace Owners and Admins can choose when to allow message
+  editing: any time, never, or up to a certain timeframe", and owners choose
+  which roles can delete their own messages.
+  <https://slack.com/help/articles/115004868646-Manage-permissions-for-message-editing-and-deletion>
+- **Outcome:** an owner picks Any time / Never / up to 1 minute … 1 week for
+  editing, and whether members may delete their own messages; Edit and
+  Delete disappear from the menu once they no longer apply.
+- **Value:** teams that use channels as a record (decisions, support,
+  on-call) need posted messages to stay as they were.
+- **Size:** small. Two organization columns and the two services.
+- **Proof:** `MessageEditService` (`app/services/message_edit_service.rb:16`)
+  checks only authorship, and `MessageDeletionService`
+  (`app/services/message_deletion_service.rb:15`) authorship or ownership;
+  neither reads an organization setting, and
+  `grep -rEi "edit_window|edit_time_limit|allow_message_deletion" app db/schema.rb`
+  finds nothing.
+- **Where:** the two services, a `can_edit`/`can_delete` per message in
+  `app/presenters/message_presenter.rb` so the message menu, the E and
+  Delete keys and Up-to-edit hide or refuse consistently, and the settings on
+  `OrganizationSettingsDetailsPage.tsx`.
+- **Ticket outline:** migration, services and presenter flags with tests at
+  the boundary of the window, UI, bots included; owners keep deleting
+  anything.
+
+### 5. Custom profile fields
+
+- **Slack:** "Workspace Owners and Admins can add custom profile fields for
+  all members of their organization."
+  <https://slack.com/help/articles/212281478-Customize-member-profiles>
+- **Outcome:** an owner adds fields such as "Team", "Phone" or "Office";
+  members fill them in under Profile, and they show on the profile card and
+  the People page.
+- **Value:** "who is on which team and how do I reach them" is answered in
+  the app instead of a wiki; Slack imports have the fields.
+- **Size:** medium. Two tables, an owner page, the profile form and card.
+- **Proof:** `grep -rEil "profile_field|custom_field" app db/schema.rb`
+  finds nothing; profiles have the fixed `title`, `pronouns`, `description`
+  and status columns on `users` (`db/schema.rb`).
+- **Where:** `profile_fields` (organization, label, position) and
+  `profile_field_values` (field, user, value) models; an owner page next to
+  `OrganizationSettingsEmojiPage.tsx`; the inputs in `UserSettingsForm.tsx`;
+  the values on `UserPopover.tsx` and the People page; `SlackImport` can map
+  Slack's `profile.fields` later.
+- **Ticket outline:** models with an organization-scoped API, owner page,
+  profile form and card, data export (`app/services/user_data_export.rb`);
+  the Slack import mapping as a follow-up.
+
+### Also missing, not ranked
+
+Checked and missing, for a later round: alt text on images
+(<https://slack.com/help/articles/4403914924435-Add-alt-text-to-images>;
+`app/views/active_storage/blobs/_blob.html.erb` renders images with
+`image_tag` and no `alt`, and the composer hides Trix's caption) and snippets
+(<https://slack.com/help/articles/204145658-Create-or-paste-code-snippets-in-Slack>;
+`grep -rli snippet app` only finds the away email's message excerpt).
+
 ## Checked and already in Parletto
 
 So nobody files these again: Unreads only, sidebar sections and
@@ -139,4 +304,11 @@ removal, channel topic, change to private, group DM to private channel,
 posting restrictions, channel files, image gallery swipe, code block copy,
 search operators (`from:`, `in:`, `before:`, `after:`, `on:`, `during:`,
 `is:thread`, `has:pin`, `has:reaction`), recent searches, push skipped while
-active on another device, and guests.
+active on another device, and guests. Since round 2: `has:link`, `has:file`
+and `has:image`, email about missed mentions and DMs while away (the away
+digest), notification schedule, 12/24-hour clock, compact message display,
+emoticon conversion, quick reactions, default skin tone, link previews off
+per person and per organization, message link unfurls, typing indicator,
+mark all as read, Catch up, invite links, default channels, message
+retention, required two-factor, join/leave messages off, and the welcome
+message.
