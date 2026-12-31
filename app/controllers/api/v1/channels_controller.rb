@@ -10,8 +10,8 @@ module Api
       before_action :require_login
       before_action :require_organization
       before_action :require_organization_membership
-      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :close, :convert_to_channel, :members, :remove_member, :visit, :mark_read ]
-      before_action :require_channel_membership, only: [ :update, :close, :convert_to_channel, :members, :visit, :mark_read ]
+      before_action :set_channel, only: [ :show, :update, :destroy, :archive, :unarchive, :join, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :close, :convert_to_channel, :members, :remove_member, :update_member, :visit, :mark_read ]
+      before_action :require_channel_membership, only: [ :update, :close, :convert_to_channel, :members, :update_member, :visit, :mark_read ]
       # show is the preview too: a public channel opens read-only
       # for members of the organization who haven't joined it
       before_action :require_channel_visibility, only: [ :show, :destroy, :archive, :unarchive, :leave, :toggle_mute, :notification_level, :star, :sidebar_section, :remove_member ]
@@ -226,6 +226,10 @@ module Api
                  can_edit_description: member && @channel.can_be_edited_by?(current_user),
                  can_remove_members: member && @channel.members_removable_by?(current_user),
                  can_set_join_leave_messages: member && @channel.join_leave_messages_editable_by?(current_user),
+                 # "Only owners can post": owners and the channel's managers
+                 can_set_posting_restriction: member && @channel.posting_restriction_editable_by?(current_user),
+                 # "Make channel manager" and "Remove as channel manager"
+                 can_edit_managers: member && @channel.managers_editable_by?(current_user),
                  # "Change to a private channel"
                  can_make_private: member && @channel.make_private_error.nil? && @channel.privacy_editable_by?(current_user),
                  # A group DM's "Convert to a private channel"
@@ -233,6 +237,8 @@ module Api
                    @channel.convert_to_channel_error.nil?,
                  # For the channel intro shown at the start of its history
                  created_by: @channel.created_by&.slice(:id, :name),
+                 # The About tab's "Managed by" (PCORE-980)
+                 managers: @channel.dm? ? [] : channel_managers_json(@channel),
                  general: @channel.general?,
                  # For the channel details' About tab
                  member_count: @channel.channel_memberships.count)
@@ -301,7 +307,7 @@ module Api
           return render json: { error: "Permission denied" }, status: :forbidden
         end
 
-        # Announcement channels: organization owners only
+        # Announcement channels: organization owners and the channel's managers
         unless restriction.nil?
           unless @channel.posting_restriction_editable_by?(current_user)
             return render json: { error: "Permission denied" }, status: :forbidden
@@ -310,7 +316,7 @@ module Api
           attributes[:only_owners_can_post] = ActiveModel::Type::Boolean.new.cast(restriction) || false
         end
 
-        # "Show when people join or leave": owners and the channel's creator
+        # "Show when people join or leave": owners and the channel's managers
         unless join_leave.nil?
           unless @channel.join_leave_messages_editable_by?(current_user)
             return render json: { error: "Permission denied" }, status: :forbidden
@@ -319,7 +325,7 @@ module Api
           attributes[:join_leave_messages_enabled] = ActiveModel::Type::Boolean.new.cast(join_leave) || false
         end
 
-        # "Change to a private channel": owners only, and one way
+        # "Change to a private channel": owners and managers, and one way
         unless make_private.nil?
           unless @channel.privacy_editable_by?(current_user)
             return render json: { error: "Permission denied" }, status: :forbidden
@@ -472,6 +478,39 @@ module Api
         ChannelEventMessages.removed(user: current_user, channel: @channel, removed_user: removed_user)
         broadcast_channel_removed_to(@channel, removed_user) unless removed_user.bot?
         render json: { success: true, message: "#{removed_user.name} was removed from ##{@channel.name}" }
+      end
+
+      # "Make channel manager" and "Remove as channel manager" (PCORE-980),
+      # as Slack's Channel Managers: organization owners and the managers
+      # make a member a manager, with the creator's rights in the channel,
+      # or take it back, their own included. Never a guest or a bot.
+      def update_member
+        error = if @channel.dm?
+          "A direct message has no channel managers"
+        elsif @channel.archived?
+          "Channel is archived"
+        end
+        return render json: { error: error }, status: :unprocessable_entity if error
+
+        unless @channel.managers_editable_by?(current_user)
+          return render json: { error: "Permission denied" }, status: :forbidden
+        end
+
+        unless params.key?(:manager) && !params[:manager].nil?
+          return render json: { error: "manager must be true or false" }, status: :unprocessable_entity
+        end
+
+        membership = @channel.channel_memberships.includes(:user).find_by(user_id: params[:user_id])
+        return render json: { error: "Not a member" }, status: :unprocessable_entity unless membership
+
+        manager = ActiveModel::Type::Boolean.new.cast(params[:manager]) || false
+        if manager && (membership.user.bot? || membership.user.guest_of?(current_organization))
+          return render json: { error: "Guests and bots can't be channel managers" }, status: :unprocessable_entity
+        end
+
+        membership.update!(manager: manager)
+        render json: { success: true, user_id: membership.user_id, manager: membership.manager,
+                       managers: channel_managers_json(@channel) }
       end
 
       def toggle_mute
@@ -631,7 +670,11 @@ module Api
         guest_ids = current_organization.guest_user_ids
         return render_member_page(members, guest_ids) if params[:limit].present?
 
-        json = member_rows(members).each { |member| member[:guest] = guest_ids.include?(member[:id]) }
+        json = member_rows(members).each do |member|
+          member[:guest] = guest_ids.include?(member[:id])
+          # A channel manager (PCORE-980), for people's member lists
+          member[:manager] = @channel.manager_user_ids.include?(member[:id]) unless current_bot
+        end
         json += addable_members_json(guest_ids) if params[:include_addable] == "true"
         render json: json
       end
@@ -759,8 +802,16 @@ module Api
         end
         page = member_rows(members.limit(limit + 1))
         last = page[limit - 1] if page.size > limit
-        page = page.first(limit).each { |member| member[:guest] = guest_ids.include?(member[:id]) }
+        page = page.first(limit).each do |member|
+          member[:guest] = guest_ids.include?(member[:id])
+          member[:manager] = @channel.manager_user_ids.include?(member[:id]) unless current_bot
+        end
         render json: { members: page, next_cursor: last && member_cursor(last) }
+      end
+
+      # The channel's managers by name, for "Managed by"
+      def channel_managers_json(channel)
+        channel.users.where(channel_memberships: { manager: true }).order(:name, :id).map { |user| user.slice(:id, :name) }
       end
 
       # The last member's name and id, opaque to clients
