@@ -111,6 +111,8 @@ class User < ApplicationRecord
   # "dark" class on <html> before first paint.
   THEMES = %w[light dark system].freeze
   validates :theme, inclusion: { in: THEMES }
+  # "Include a preview of the message in each notification" (PCORE-976)
+  validates :notification_previews, inclusion: { in: [ true, false ], message: "must be on or off" }
 
   # Times in the app: "12h" (3:45 PM) or "24h" (15:45). Nil is Auto,
   # whatever the device's locale uses.

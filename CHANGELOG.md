@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Settings → Notifications has "Include a preview of the message in each notification", as in Slack, on by default. Turned off, your web and app pushes and your browser notifications say only who wrote and where ("New message from Ana in #design", "New message from Ana" in a DM, "New reply from Ana in #design" in a thread, "New comment from Ana on Roadmap" on a document) and never carry the text. Other people's notifications and the message list don't change. 1 migration: `20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null). The users API (`GET`/`PATCH /api/v1/users/current`) reads and sets `notification_previews`; in-app notification events for someone with previews off have no `message_preview` (or `preview` for a document comment) and carry `preview_hidden: true` (PCORE-976).
+
 ## [0.1.50] - 2026-12-31
 
 More of Slack's keyboard and slash commands: S on a message that has keyboard focus opens Forward; `/shortcuts` opens the keyboard shortcuts dialog and `/prefs` opens Preferences, from a channel or a thread; `/invite_people` opens the organization's invite form for admins; F6 and Shift+F6 move focus between the sidebar, the messages, the composer and an open thread; and `/remind list` shows your pending reminders, each with Delete. Upgrading from v0.1.49 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, `/remind list` reads the existing reminders list, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0149--v0150).

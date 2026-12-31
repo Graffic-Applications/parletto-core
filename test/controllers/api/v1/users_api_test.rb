@@ -397,6 +397,26 @@ class Api::V1::UsersApiTest < ActionDispatch::IntegrationTest
     assert_equal true, response.parsed_body.dig("user", "notification_sound")
   end
 
+  test "message previews in notifications default to on, turn off and back on" do
+    get "/api/v1/users/current", as: :json
+    assert_equal true, response.parsed_body.dig("user", "notification_previews")
+
+    patch "/api/v1/users/current", params: { notification_previews: false }, as: :json
+
+    assert_response :success
+    assert_equal false, @user.reload.notification_previews
+    assert_equal false, response.parsed_body.dig("user", "notification_previews")
+
+    patch "/api/v1/users/current", params: { user: { notification_previews: true } }, as: :json
+    assert_response :success
+    assert_equal true, @user.reload.notification_previews
+
+    # Never null: no setting is not a third state
+    patch "/api/v1/users/current", params: { notification_previews: nil }, as: :json
+    assert_response :unprocessable_entity
+    assert_equal true, @user.reload.notification_previews
+  end
+
   test "emoticon conversion defaults to on, saves off and on, and clears back to on" do
     assert_nil @user.convert_emoticons
     get "/api/v1/users/current", as: :json

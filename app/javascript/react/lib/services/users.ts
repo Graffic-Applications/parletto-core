@@ -44,6 +44,7 @@ export interface User {
   skin_tone?: SkinTone;
   // A desktop/web tab plays a sound for a message that notifies; on unless false
   notification_sound?: boolean;
+  notification_previews?: boolean;
   // Clean (avatars) or Compact (no avatars, the name inline); "clean" when unset
   message_display?: MessageDisplay;
   // The composer turns typed emoticons into emoji; on unless false
@@ -76,6 +77,7 @@ export const usersService = {
   time_format?: TimeFormatPreference | null;
   skin_tone?: SkinTone;
   notification_sound?: boolean;
+  notification_previews?: boolean;
   message_display?: MessageDisplay;
   convert_emoticons?: boolean;
     // Up to 8 emoji ("👍" or ":name:"); null is "Most recent"

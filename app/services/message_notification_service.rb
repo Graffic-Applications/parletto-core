@@ -90,6 +90,7 @@ class MessageNotificationService
     NotificationBroadcaster.deliver(user: user, payload: {
       type: notification_type,
       **message_fields,
+      **NotificationPreview.fields_for(user),
       message_id: message.id,
       is_mention: is_mentioned,
       # The recipient's level for the channel: with "mentions"
