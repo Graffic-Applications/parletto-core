@@ -11,6 +11,7 @@ import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
 import { useReactToLatestShortcut } from "../../lib/hooks/useReactToLatestShortcut";
+import { useFocusMessagesShortcut } from "../../lib/hooks/useFocusMessagesShortcut";
 import { useFocusComposerOnOpen } from "../../lib/hooks/useFocusComposerOnOpen";
 import { useSharedItemsInComposer } from "../../lib/hooks/useSharedItemsInComposer";
 import {
@@ -45,6 +46,8 @@ interface MessageFormProps {
   onEditLast?: () => boolean;
   /** Cmd/Ctrl+Shift+\: react to the newest message, true if the picker opened */
   onReactLatest?: (editor: HTMLElement) => boolean;
+  /** Shift+Tab: focus the newest message, true if there was one */
+  onFocusMessages?: (editor: HTMLElement) => boolean;
   /** Slash commands: /topic is refused in DMs */
   isDirectMessage?: boolean;
   /** /topic is offered and allowed */
@@ -65,6 +68,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   onMessageSent,
   onEditLast,
   onReactLatest,
+  onFocusMessages,
   isDirectMessage = false,
   canEditTopic = false,
   onTopicChanged,
@@ -95,6 +99,8 @@ export const MessageForm: React.FC<MessageFormProps> = ({
     formRef,
     channelArchived ? undefined : onReactLatest
   );
+  // Reading an archived channel's messages is still fine
+  useFocusMessagesShortcut(formRef, onFocusMessages);
 
   // What another app shared, picked for this conversation (PCORE-688)
   useSharedItemsInComposer(formRef, channelId, !channelArchived);
