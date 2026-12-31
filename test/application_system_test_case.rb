@@ -79,7 +79,9 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
 
   # A second person's browser (another Chrome, kept for later tests) answers
   # the pop-up too. Its script stays: no test asks for the pop-up there.
+  # Its storage is cleared in teardown like the default session's.
   def using_session(name, &block)
+    (@used_sessions ||= Set.new) << name.to_sym unless name.to_sym == :default
     super(name) do
       browser = page.driver.browser
       unless name.to_sym == :default || ANSWERED_BROWSERS.include?(browser)
@@ -98,6 +100,7 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
   ensure
     reset_browser_emulation
     clear_app_storage
+    clear_other_sessions_storage
     remove_cable_connects_script
     remove_notifications_prompt_script
   end
@@ -133,6 +136,13 @@ class ApplicationSystemTestCase < ActionDispatch::SystemTestCase
     execute_script("localStorage.clear(); sessionStorage.clear()")
     page.driver.browser.execute_cdp("Storage.clearDataForOrigin",
       origin: Capybara.current_session.server.base_url, storageTypes: "service_workers,cache_storage")
+  end
+
+  # A second person's Chrome keeps its storage too: Bo's "/invite_people",
+  # left in the composer of a channel whose id the next test reused, came
+  # back as a draft in that test's Bo session (PCORE-974).
+  def clear_other_sessions_storage
+    @used_sessions.to_a.each { |name| using_session(name) { clear_app_storage } }
   end
 
   # Console errors and failed requests (e.g. a 401) the page logged since the

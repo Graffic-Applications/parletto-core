@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-31
+
+More of Slack's keyboard and slash commands: S on a message that has keyboard focus opens Forward; `/shortcuts` opens the keyboard shortcuts dialog and `/prefs` opens Preferences, from a channel or a thread; `/invite_people` opens the organization's invite form for admins; F6 and Shift+F6 move focus between the sidebar, the messages, the composer and an open thread; and `/remind list` shows your pending reminders, each with Delete. Upgrading from v0.1.49 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, `/remind list` reads the existing reminders list, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0149--v0150).
+
 ### Added
 
 - S on the message that has keyboard focus opens Forward for it, as Slack's "share message"; focus comes back to the message when the dialog closes. It does nothing on a deleted message, while typing in the composer or another text field, or while a dialog or menu is open, and Ctrl/⌘+Shift+S still opens Saved. The keyboard shortcuts dialog lists it under Messages. No migration, no API change (PCORE-962).
@@ -1272,7 +1276,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.49...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.50...HEAD
+[0.1.50]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.49...v0.1.50
 [0.1.49]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...v0.1.49
 [0.1.48]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
