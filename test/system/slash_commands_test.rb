@@ -88,8 +88,8 @@ class SlashCommandsTest < ApplicationSystemTestCase
       events.map { |event| [ event["event"], event["name"], event["text"], event["channel_id"], event.dig("user", "id") ] }
   end
 
-  def type_command(command)
-    editor = find("trix-editor")
+  def type_command(command, editor: nil)
+    editor ||= find("trix-editor")
     editor.click
     # A space after the command closes the list of commands; on a cold page
     # it can still be open, and Enter would pick from it instead of sending
@@ -294,5 +294,33 @@ class SlashCommandsTest < ApplicationSystemTestCase
     end
     assert_text "Removed Bo Diaz from #release-planning"
     assert_not ChannelMembership.exists?(user: bo, channel: @channel)
+  end
+
+  # PCORE-958
+  test "/shortcuts opens the keyboard shortcuts dialog and /prefs in a thread opens Preferences, sending nothing" do
+    root = Message.create!(user: @user, channel: @channel, content: "<div>Thread starter</div>")
+    refresh
+    assert_selector "main", style: { transform: "none" }
+
+    editor = type_command("/shortcuts")
+    within("[role=dialog]", text: "Keyboard shortcuts") do
+      within("section[aria-label='Slash commands']") do
+        assert_text "/shortcuts"
+        assert_text "/prefs"
+      end
+    end
+    assert_equal "", editor.text
+    find("body").send_keys(:escape)
+    assert_no_selector "[role=dialog]", text: "Keyboard shortcuts"
+
+    message = find("#messages [data-message-id='#{root.id}']")
+    message.hover
+    within(message) { find("button[aria-label='Reply in thread']").click }
+    reply_composer = find("trix-editor[input='thread_message_content_#{root.id}']")
+    type_command("/prefs", editor: reply_composer)
+    assert_current_path "/user/settings"
+    assert_field "Display Name"
+
+    assert_equal [ root.id ], @channel.messages.pluck(:id)
   end
 end

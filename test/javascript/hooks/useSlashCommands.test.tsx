@@ -23,6 +23,10 @@ import {
 import { OPEN_MESSAGE_SEARCH_EVENT } from "../../../app/javascript/react/lib/utils/messageSearchFilters";
 
 const mockNavigate = jest.fn();
+const mockOpenKeyboardShortcuts = jest.fn();
+jest.mock("../../../app/javascript/react/contexts/KeyboardShortcutsContext", () => ({
+  useOpenKeyboardShortcuts: () => mockOpenKeyboardShortcuts,
+}));
 jest.mock("react-router-dom", () => ({
   useNavigate: () => mockNavigate,
 }));
@@ -629,6 +633,44 @@ describe("useSlashCommands", () => {
       render({ channelActions });
       await run("/search budget");
       expect(channelActions.search).toHaveBeenCalledWith("budget");
+    });
+
+    it("/shortcuts opens the keyboard shortcuts dialog, sending nothing", async () => {
+      expect(await run("/shortcuts")).toEqual({ handled: true });
+      expect(mockOpenKeyboardShortcuts).toHaveBeenCalledTimes(1);
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("/prefs opens Preferences, sending nothing", async () => {
+      expect(await run("/prefs")).toEqual({ handled: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/user/settings");
+      expect(mockOpenKeyboardShortcuts).not.toHaveBeenCalled();
+    });
+
+    it("in a thread offers and runs only its commands; the rest are sent as typed", async () => {
+      (channelCommandsService.list as jest.Mock).mockResolvedValue({
+        success: true,
+        commands: [DEPLOY],
+      });
+      (channelCommandsService.list as jest.Mock).mockClear();
+      render({ only: ["shortcuts", "prefs"] });
+      await settle();
+      expect(hook.commands.map((c) => c.name)).toEqual(["shortcuts", "prefs"]);
+      expect(channelCommandsService.list).not.toHaveBeenCalled();
+
+      expect(await run("/prefs")).toEqual({ handled: true });
+      expect(mockNavigate).toHaveBeenCalledWith("/user/settings");
+      expect(await run("/shortcuts")).toEqual({ handled: true });
+      expect(mockOpenKeyboardShortcuts).toHaveBeenCalledTimes(1);
+
+      expect(await run("/shrug ok")).toEqual({ send: "<div>/shrug ok</div>" });
+      expect(await run("/topic Q4")).toEqual({ send: "<div>/topic Q4</div>" });
+      expect(await run("//prefs")).toEqual({ send: "<div>//prefs</div>" });
+      expect(await run("/deploy prod")).toEqual({
+        send: "<div>/deploy prod</div>",
+      });
+      expect(channelsService.update).not.toHaveBeenCalled();
+      expect(channelCommandsService.run).not.toHaveBeenCalled();
     });
   });
 

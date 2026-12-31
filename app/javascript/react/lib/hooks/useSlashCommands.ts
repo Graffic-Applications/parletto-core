@@ -4,12 +4,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addHours } from "date-fns";
 import { toast } from "sonner";
 import { useAuth } from "../../contexts/AuthContext";
+import { useOpenKeyboardShortcuts } from "../../contexts/KeyboardShortcutsContext";
 import { ApiError } from "../api";
 import { channelsService } from "../services/channels";
 import { channelCommandsService } from "../services/channelCommands";
 import { usersService } from "../services/users";
 import { setConversationMediaCollapsed } from "./useCollapsedMedia";
 import { useManualAway } from "./useManualAway";
+import { PREFERENCES_PATH } from "./useNavigationShortcuts";
 import { useNotificationsPause } from "./useNotificationsPause";
 import { reportChannelNotFound } from "../utils/channelAccess";
 import { handleApiError } from "../utils/errorHandling";
@@ -103,6 +105,11 @@ interface UseSlashCommandsOptions {
   /** Off in an archived channel: no bot commands are fetched */
   enabled?: boolean;
   channelActions?: SlashChannelActions;
+  /**
+   * Only these built-ins, as in a thread's composer: the rest, bots'
+   * commands and "//" are sent as typed
+   */
+  only?: SlashCommandName[];
 }
 
 /**
@@ -121,10 +128,12 @@ export const useSlashCommands = ({
   onTopicChanged,
   enabled = true,
   channelActions,
+  only,
 }: UseSlashCommandsOptions) => {
   const { user, refreshUser } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const openKeyboardShortcuts = useOpenKeyboardShortcuts();
   const { setAway } = useManualAway();
   const { pausedUntil, pausedBySchedule, pause, resume } =
     useNotificationsPause();
@@ -136,25 +145,26 @@ export const useSlashCommands = ({
     queryKey: channelCommandsQueryKey(channelId),
     queryFn: async () =>
       (await channelCommandsService.list(channelId)).commands,
-    enabled,
+    enabled: enabled && !only,
     staleTime: 5 * 60 * 1000,
   });
 
   const commands = useMemo<SlashCommand[]>(
     () => [
       ...SLASH_COMMANDS.filter((command) => {
+        if (only) return only.includes(command.name);
         if (command.name === "topic") return canEditTopic;
         const needs = NEEDS_ACTION[command.name];
         return !needs || needs(channelActions ?? {});
       }),
-      ...(botCommands ?? []).map((command) => ({
+      ...(only ? [] : (botCommands ?? [])).map((command) => ({
         name: command.name,
         args: command.args ?? undefined,
         hint: command.hint ?? "",
         botName: command.bot.name,
       })),
     ],
-    [canEditTopic, botCommands, channelActions]
+    [canEditTopic, botCommands, channelActions, only]
   );
 
   const updateUser = useCallback(
@@ -181,7 +191,12 @@ export const useSlashCommands = ({
         text,
         (botCommands ?? []).map((command) => command.name)
       );
-      if (parsed.type === "message") return { send: html };
+      if (
+        parsed.type === "message" ||
+        (only && (parsed.type !== "command" || !only.includes(parsed.name)))
+      ) {
+        return { send: html };
+      }
       if (parsed.type === "escaped") return { send: stripLeadingText(html, 1) };
 
       if (parsed.type === "bot") {
@@ -591,6 +606,16 @@ export const useSlashCommands = ({
             channelActions?.onRenamed?.(channel);
             return { handled: true };
           }
+
+          // The same dialog as Ctrl/⌘+/
+          case "shortcuts":
+            openKeyboardShortcuts();
+            return { handled: true };
+
+          // The same page as Ctrl/⌘+,
+          case "prefs":
+            navigate(PREFERENCES_PATH);
+            return { handled: true };
         }
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {
@@ -611,11 +636,13 @@ export const useSlashCommands = ({
       user,
       organizationId,
       navigate,
+      openKeyboardShortcuts,
       paused,
       pausedBySchedule,
       pause,
       resume,
       channelActions,
+      only,
     ]
   );
 

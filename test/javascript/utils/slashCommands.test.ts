@@ -124,6 +124,8 @@ describe("matchingSlashCommands", () => {
       "remove",
       "kick",
       "rename",
+      "shortcuts",
+      "prefs",
     ]);
   });
 
@@ -132,6 +134,7 @@ describe("matchingSlashCommands", () => {
       "shrug",
       "status",
       "search",
+      "shortcuts",
     ]);
     expect(matchingSlashCommands("x")).toEqual([]);
   });
@@ -246,6 +249,8 @@ describe("Slack's everyday commands", () => {
       "remove",
       "kick",
       "rename",
+      "shortcuts",
+      "prefs",
     ]) {
       expect(parseSlashCommand(`/${name}\n`)).toMatchObject({
         type: "command",

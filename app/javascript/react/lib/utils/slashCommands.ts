@@ -33,7 +33,9 @@ export type SlashCommandName =
   | "who"
   | "remove"
   | "kick"
-  | "rename";
+  | "rename"
+  | "shortcuts"
+  | "prefs";
 
 export interface SlashCommand {
   /** A built-in's SlashCommandName, or a bot's command */
@@ -105,6 +107,8 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   { name: "remove", args: "@person", hint: "Remove someone from this channel" },
   { name: "kick", args: "@person", hint: "The same as /remove" },
   { name: "rename", args: "[new name]", hint: "Rename this channel" },
+  { name: "shortcuts", hint: "Show the keyboard shortcuts" },
+  { name: "prefs", hint: "Open Preferences, your settings" },
 ];
 
 const COMMAND_NAMES = new Set<string>(SLASH_COMMANDS.map((c) => c.name));
