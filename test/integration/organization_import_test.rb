@@ -595,6 +595,26 @@ class OrganizationImportTest < ActionDispatch::IntegrationTest
     assert_match %r{/organizations/#{@target.id}/icons/emoji-}, listed["url"]
   end
 
+  test "custom emoji aliases come across after the emoji they name" do
+    lgtm = @source.custom_emojis.build(name: "lgtm", created_by: @ana)
+    lgtm.alias_for = "👍"
+    lgtm.save!
+    ship = @source.custom_emojis.build(name: "aaa_ship", created_by: @ana)
+    ship.alias_for = ":shipit:"
+    ship.save!
+    write_export do |export|
+      export["custom_emojis"] << { "name" => "orphan", "image" => nil, "alias_for" => ":nothere:" }
+      export
+    end
+
+    result = import
+
+    assert_equal 3, result.emojis_created
+    assert_equal 1, result.skipped["custom emoji alias of an emoji that isn't there"]
+    assert_equal "👍", @target.custom_emojis.find_by!(name: "lgtm").alias_for
+    assert_equal @target.custom_emojis.find_by!(name: "shipit"), @target.custom_emojis.find_by!(name: "aaa_ship").alias_target
+  end
+
   test "an emoji whose name is taken is left alone, and one with a bad image is skipped without failing the import" do
     taken = @target.custom_emojis.create!(name: "shipit", created_by: users(:two))
     write_export do |export|

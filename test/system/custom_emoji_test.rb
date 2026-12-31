@@ -58,4 +58,49 @@ class CustomEmojiSystemTest < ApplicationSystemTestCase
     sent = @channel.messages.order(:id).last
     assert_equal [ ":shipit:" ], sent.reactions.map(&:emoji)
   end
+
+  # Slack's "Add Alias" (PCORE-979): :lgtm: is another name for 👍
+  test "an admin adds :lgtm: for :+1:, a member types it and reacts with it" do
+    log_in_as(@user)
+    visit organization_organization_settings_emoji_path(@organization)
+    within("form[aria-label='Add alias']") do
+      fill_in "Alias", with: "lgtm"
+      fill_in "Emoji it names", with: ":+1:"
+      click_button "Add alias"
+    end
+    within("ul[aria-label='Custom emoji']") { assert_text ":lgtm: alias of :+1:" }
+    assert_equal "👍", @organization.custom_emojis.find_by!(name: "lgtm").alias_emoji
+
+    Capybara.reset_session!
+    log_in_as(@member)
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+
+    editor = find("trix-editor")
+    editor.click
+    editor.send_keys("Ship it :lgt")
+    within("[role='listbox'][aria-label='Emoji suggestions']") do
+      assert_selector "[role='option']", text: ":lgtm:"
+    end
+    # Enter picks; the next Enter sends
+    editor.send_keys(:enter)
+    editor.send_keys(:enter)
+
+    message = nil
+    within("#messages") do
+      message = find("[data-message-id]", text: "Ship it 👍")
+    end
+    sent = @channel.messages.order(:id).last
+    assert_includes sent.content.to_s, "Ship it 👍"
+
+    message.hover
+    within(message) { find("button[aria-label='Add reaction']").click }
+    within(".EmojiPickerReact") do
+      find(".epr-search-container input").set("lgtm")
+      find("button[data-unified='👍']").click
+    end
+
+    within(message) { assert_selector "button[title='Emoji Member']", text: "👍" }
+    assert_equal [ "👍" ], sent.reload.reactions.map(&:emoji)
+  end
 end

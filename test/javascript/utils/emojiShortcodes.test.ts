@@ -3,10 +3,12 @@
  * and custom emoji it matches (PCORE-717).
  */
 import {
+  aliasTarget,
   emojiQuery,
   loadStandardEmoji,
   matchEmoji,
   standardEmojiFrom,
+  standardEmojiName,
 } from "../../../app/javascript/react/lib/utils/emojiShortcodes";
 
 describe("emojiQuery", () => {
@@ -91,5 +93,48 @@ describe("loadStandardEmoji", () => {
     expect(matchEmoji("thu", emoji)[0]).toMatchObject({ name: "thumbsup", char: "👍" });
     expect(matchEmoji("+1", emoji)[0]).toMatchObject({ name: "+1", char: "👍" });
     expect(matchEmoji("tada", emoji)[0]).toMatchObject({ char: "🎉" });
+  });
+});
+
+// Custom emoji aliases (PCORE-979): ":lgtm" suggests what :lgtm: names, and
+// the settings page turns ":+1:" into 👍
+describe("emoji aliases", () => {
+  const standard = standardEmojiFrom({
+    smileys_people: [{ n: ["+1", "thumbsup", "thumbs up sign"], u: "1f44d" }],
+  });
+  const custom = [
+    { name: "shipit", url: "/e/shipit" },
+    { name: "lgtm", url: null, alias_for: "👍" },
+    { name: "ship", url: "/e/shipit", alias_for: ":shipit:" },
+    { name: "broken", url: null, alias_for: ":gone:" },
+  ];
+
+  it("suggests an alias of a standard emoji as the emoji", () => {
+    expect(matchEmoji("lgtm", standard, custom)).toEqual([
+      { id: 0, name: "lgtm", insert: "👍", char: "👍" },
+    ]);
+  });
+
+  it("suggests an alias of a custom emoji as that emoji's :name:", () => {
+    expect(matchEmoji("ship", standard, custom).map((e) => [e.name, e.insert, e.imageUrl])).toEqual([
+      ["ship", ":shipit:", "/e/shipit"],
+      ["shipit", ":shipit:", "/e/shipit"],
+    ]);
+    expect(matchEmoji("broken", standard, custom)).toEqual([]);
+  });
+
+  it("reads the emoji an alias names from what an admin types", () => {
+    const names = new Set(["shipit"]);
+    expect(aliasTarget(":+1:", names, standard)).toBe("👍");
+    expect(aliasTarget("thumbsup", names, standard)).toBe("👍");
+    expect(aliasTarget("👍", names, standard)).toBe("👍");
+    expect(aliasTarget(" :ShipIt: ", names, standard)).toBe(":shipit:");
+    expect(aliasTarget(":nope:", names, standard)).toBeNull();
+    expect(aliasTarget("", names, standard)).toBeNull();
+  });
+
+  it("names a standard emoji by its first shortcode", () => {
+    expect(standardEmojiName("👍", standard)).toBe("+1");
+    expect(standardEmojiName("🦖", standard)).toBeNull();
   });
 });

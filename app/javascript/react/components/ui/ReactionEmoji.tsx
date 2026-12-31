@@ -5,13 +5,16 @@ import {
   customEmojiName,
 } from "../../lib/utils/customEmoji";
 
-// A reaction's emoji: the image of a custom emoji, or the text as
-// stored, which is how a deleted custom emoji shows as ":name:"
+// A reaction's emoji: the image of a custom emoji, the emoji an alias
+// names, or the text as stored, which is how a deleted custom emoji shows
+// as ":name:"
 export const ReactionEmoji: React.FC<{ emoji: string }> = ({ emoji }) => {
-  const { byName } = useCustomEmoji();
+  const { byName, standardAliases } = useCustomEmoji();
   const name = customEmojiName(emoji);
   const url = name ? byName.get(name) : undefined;
+  const aliased = name ? standardAliases.get(name) : undefined;
 
+  if (aliased) return <>{aliased}</>;
   if (!url) return <>{emoji}</>;
   return (
     <img

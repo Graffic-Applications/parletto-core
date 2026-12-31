@@ -217,7 +217,7 @@ export const Message: React.FC<MessageProps> = ({
   const channelPins = useChannelPins();
   const pin = message.deleted ? undefined : channelPins?.pinFor(message.id);
   // :name: of the organization's custom emoji shows the image
-  const { byName: customEmojis } = useCustomEmoji();
+  const { byName: customEmojis, standardAliases } = useCustomEmoji();
   // The viewer's notification keywords are marked, links to this server
   // open in place, and several photos show as a grid
   const keywords = contextUser?.notification_keywords;
@@ -232,15 +232,22 @@ export const Message: React.FC<MessageProps> = ({
       layoutImageGalleries(
         openOwnLinksInPlace(
           highlightKeywords(
-            markOwnMentions(renderCustomEmoji(message.content, customEmojis), {
-              name: ownName,
-              groups: ownGroups,
-            }),
+            markOwnMentions(
+              renderCustomEmoji(message.content, customEmojis, standardAliases),
+              { name: ownName, groups: ownGroups }
+            ),
             keywords
           )
         )
       ),
-    [message.content, customEmojis, keywords, ownName, ownGroups]
+    [
+      message.content,
+      customEmojis,
+      standardAliases,
+      keywords,
+      ownName,
+      ownGroups,
+    ]
   );
   // Only emoji, up to 23 of them, show large, as Slack's jumbomoji
   const emojiOnly = useMemo(

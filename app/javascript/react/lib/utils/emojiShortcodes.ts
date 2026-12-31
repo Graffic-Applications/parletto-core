@@ -26,6 +26,8 @@ export interface EmojiSuggestion {
 export interface CustomEmojiLike {
   name: string;
   url?: string | null;
+  // An alias's emoji: "👍", or ":shipit:" for a custom one (with its url)
+  alias_for?: string | null;
 }
 
 // Two characters after the colon at the start or after a space or "(", so
@@ -105,7 +107,8 @@ const bestName = (names: string[], query: string) => {
 
 /**
  * The emoji whose names match the query, best match first: the organization's
- * custom emoji before standard ones as good, then in the picker's order.
+ * custom emoji and aliases before standard ones as good, then in the
+ * picker's order. Picking an alias inserts what it names (":lgtm:" → 👍).
  */
 export const matchEmoji = (
   query: string,
@@ -117,18 +120,23 @@ export const matchEmoji = (
   const found: { suggestion: Omit<EmojiSuggestion, "id">; rank: number }[] =
     [];
   custom.forEach((emoji) => {
-    if (!emoji.url) return;
+    const target = emoji.alias_for;
+    // An alias of a standard emoji inserts the emoji, one of a custom
+    // emoji its ":name:"
+    const char = target && !target.startsWith(":") ? target : undefined;
+    if (!emoji.url && !char) return;
     const best = bestName([emoji.name], q);
-    if (best) {
-      found.push({
-        suggestion: {
-          name: emoji.name,
-          insert: `:${emoji.name}:`,
-          imageUrl: emoji.url,
-        },
-        rank: best.rank,
-      });
-    }
+    if (!best) return;
+    found.push({
+      suggestion: char
+        ? { name: emoji.name, insert: char, char }
+        : {
+            name: emoji.name,
+            insert: target ?? `:${emoji.name}:`,
+            imageUrl: emoji.url as string,
+          },
+      rank: best.rank,
+    });
   });
   standard.forEach((emoji) => {
     const best = bestName(emoji.names, q);
@@ -145,3 +153,31 @@ export const matchEmoji = (
     .slice(0, limit)
     .map(({ suggestion }, id) => ({ ...suggestion, id }));
 };
+
+/**
+ * What an alias typed as ":+1:", "+1", "👍" or ":shipit:" names: the
+ * standard emoji, or ":name:" of one of the organization's (customNames).
+ * Null when nothing is called that.
+ */
+export const aliasTarget = (
+  input: string,
+  customNames: ReadonlySet<string>,
+  standard: StandardEmoji[]
+): string | null => {
+  const text = input.trim();
+  const name = text.replace(/^:/, "").replace(/:$/, "").toLowerCase();
+  if (!name) return null;
+  if (customNames.has(name)) return `:${name}:`;
+  const found = standard.find((emoji) => emoji.names.includes(name));
+  if (found) return found.char;
+  // An emoji itself; the server checks it is one
+  return /[a-z_:]/i.test(text) ? null : text;
+};
+
+/** A standard emoji's shortcode, "👍" → "+1", or null when it has none */
+export const standardEmojiName = (
+  char: string,
+  standard: StandardEmoji[]
+): string | null =>
+  standard.find((emoji) => emoji.char === char)?.names[0] ?? null;
+
