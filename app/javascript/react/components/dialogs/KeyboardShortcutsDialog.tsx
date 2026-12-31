@@ -36,6 +36,7 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Alt", "↑"], ["Alt", "↓"]],
         description: "Open the channel above or below in the sidebar",
       },
+      { combos: [["Esc"]], description: "Mark the channel as read" },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
       {
         combos: [["?"], ["Mod", "/"]],

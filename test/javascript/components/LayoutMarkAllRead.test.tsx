@@ -102,12 +102,12 @@ describe("Mark all as read", () => {
     container.remove();
   });
 
-  const render = async () => {
+  const render = async (path = "/organizations/7/home") => {
     await act(async () => {
       root.render(
         <QueryClientProvider client={new QueryClient()}>
           <NotificationsProvider>
-            <MemoryRouter initialEntries={["/organizations/7/home"]}>
+            <MemoryRouter initialEntries={[path]}>
               <Routes>
                 <Route
                   path="/organizations/:organizationId/*"
@@ -225,6 +225,31 @@ describe("Mark all as read", () => {
     expect(badges()).toEqual(["3 mentions"]);
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  // Esc on a channel marks just that one read, as its row's "Mark as read"
+  // (PCORE-922)
+  it("Esc on a channel marks it read", async () => {
+    await render("/organizations/7/channels/11");
+    act(() => {
+      const call = create.mock.calls.find(([params]) => params.channel === "NotificationsChannel");
+      call[1].connected();
+    });
+    receiveUnread({ 11: 3, 12: 2, 21: 0 }, { 7: 5 });
+    const { perform } = create.mock.results.find(
+      (_, i) => create.mock.calls[i][0].channel === "NotificationsChannel"
+    )!.value;
+    perform.mockClear();
+
+    await act(async () => {
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+      );
+    });
+
+    expect(perform).toHaveBeenCalledWith("mark_as_read", { channel_id: 11 });
+    expect(perform).toHaveBeenCalledTimes(1);
+    expect(markAllRead).not.toHaveBeenCalled();
   });
 
   it("leaves Shift+Esc to an open dialog", async () => {
