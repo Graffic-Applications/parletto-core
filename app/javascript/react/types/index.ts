@@ -667,7 +667,11 @@ export interface DefaultChannel {
 export interface CustomEmoji {
   id: number;
   name: string;
+  // An alias of a custom emoji has that emoji's image
   url: string | null;
+  // What an alias names: a standard emoji ("👍") or ":name:" of a custom
+  // one; null for an emoji with an image
+  alias_for?: string | null;
   // Null for a guest who shares no channel with the uploader
   created_by: { id: number; name: string } | null;
   created_at: string;

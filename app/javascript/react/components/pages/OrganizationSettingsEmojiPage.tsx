@@ -6,7 +6,16 @@ import { CustomEmoji } from "../../types";
 import { customEmojisService } from "../../lib/services/customEmojis";
 import { customEmojisQueryKey } from "../../contexts/CustomEmojiContext";
 import { extractErrorMessage } from "../../lib/utils/errorHandling";
-import { CUSTOM_EMOJI_CLASS } from "../../lib/utils/customEmoji";
+import {
+  CUSTOM_EMOJI_CLASS,
+  customEmojiName,
+} from "../../lib/utils/customEmoji";
+import {
+  aliasTarget,
+  loadStandardEmoji,
+  standardEmojiName,
+  type StandardEmoji,
+} from "../../lib/utils/emojiShortcodes";
 import { PageHeader } from "../layout/PageHeader";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 
@@ -25,8 +34,16 @@ const nameFromFile = (filename: string) =>
     .replace(/[^a-z0-9_-]/g, "")
     .slice(0, 50);
 
+// "alias of :+1:", or of the emoji itself when it has no shortcode
+const aliasLabel = (target: string, standard: StandardEmoji[]) => {
+  if (customEmojiName(target)) return target;
+  const name = standardEmojiName(target, standard);
+  return name ? `:${name}:` : target;
+};
+
 // Organization settings → Emoji, for admins: add an emoji (a name
-// and a small image) every member can use as :name:, or delete one
+// and a small image) every member can use as :name:, add an alias (another
+// name for a standard or custom emoji, as Slack's "Add Alias"), or delete one
 export const OrganizationSettingsEmojiPage: React.FC = () => {
   const { organizationId } = useParams<{ organizationId: string }>();
   const navigate = useNavigate();
@@ -41,6 +58,18 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<CustomEmoji | null>(null);
   const [deletePending, setDeletePending] = useState(false);
+  const [aliasName, setAliasName] = useState("");
+  const [aliasFor, setAliasFor] = useState("");
+  const [aliasSaving, setAliasSaving] = useState(false);
+  const [aliasError, setAliasError] = useState<string | null>(null);
+  // For ":+1:" → 👍 and the shortcodes of aliased emoji
+  const [standard, setStandard] = useState<StandardEmoji[]>([]);
+
+  useEffect(() => {
+    loadStandardEmoji()
+      .then(setStandard)
+      .catch((error) => console.error("Failed to load emoji:", error));
+  }, []);
 
   const fetchEmojis = async () => {
     const response = await customEmojisService.list();
@@ -97,6 +126,40 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
     }
   };
 
+  const handleAliasSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const target = aliasTarget(
+      aliasFor,
+      new Set(emojis.map((emoji) => emoji.name)),
+      standard
+    );
+    if (!target) {
+      setAliasError(`There is no emoji called ${aliasFor.trim()}`);
+      return;
+    }
+    setAliasSaving(true);
+    setAliasError(null);
+    try {
+      const response = await customEmojisService.createAlias(
+        aliasName.trim(),
+        target
+      );
+      toast.success(`Added :${response.custom_emoji.name}:`);
+      setAliasName("");
+      setAliasFor("");
+      await fetchEmojis();
+    } catch (err) {
+      setAliasError(extractErrorMessage(err, "Failed to add the alias."));
+    } finally {
+      setAliasSaving(false);
+    }
+  };
+
+  // Deleting an emoji deletes its aliases
+  const deletingAliases = deleting
+    ? emojis.filter((emoji) => emoji.alias_for === `:${deleting.name}:`)
+    : [];
+
   const handleDelete = async () => {
     if (!deleting) return;
     setDeletePending(true);
@@ -125,7 +188,7 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
       <div className="max-w-6xl">
         <PageHeader
           title="Custom emoji"
-          description="Your organization's own emoji. Anyone in it can type :name: in a message or react with it."
+          description="Your organization's own emoji and aliases. Anyone in it can type :name: in a message or react with it."
           onBack={() => {
             navigate(
               organizationId ? `/organizations/${organizationId}/settings` : "/"
@@ -221,6 +284,82 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
 
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
           <div className="px-6 py-4 border-b border-gray-200">
+            <h3 className="text-lg font-semibold text-gray-900">Add alias</h3>
+            <p className="text-sm text-gray-500 mt-1">
+              Another name for an emoji, standard or custom: :lgtm: for :+1:.
+            </p>
+          </div>
+          <form
+            onSubmit={handleAliasSubmit}
+            className="px-6 py-4 space-y-4"
+            aria-label="Add alias"
+          >
+            {aliasError && (
+              <div
+                role="alert"
+                className="bg-error/10 border border-error/40 text-error px-4 py-3 rounded text-sm"
+              >
+                {aliasError}
+              </div>
+            )}
+            <div className="grid gap-4 md:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="custom-emoji-alias-name"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  Alias
+                </label>
+                <div className="flex items-center gap-1">
+                  <span className="text-gray-500">:</span>
+                  <input
+                    id="custom-emoji-alias-name"
+                    value={aliasName}
+                    onChange={(e) => setAliasName(e.target.value.toLowerCase())}
+                    className={inputClass}
+                    placeholder="lgtm"
+                    maxLength={50}
+                    pattern="[a-z0-9_\-]+"
+                    title="Lowercase letters, numbers, underscores and hyphens"
+                    required
+                  />
+                  <span className="text-gray-500">:</span>
+                </div>
+              </div>
+              <div>
+                <label
+                  htmlFor="custom-emoji-alias-for"
+                  className="block text-sm font-medium text-gray-700 mb-2"
+                >
+                  Emoji it names
+                </label>
+                <input
+                  id="custom-emoji-alias-for"
+                  value={aliasFor}
+                  onChange={(e) => setAliasFor(e.target.value)}
+                  className={inputClass}
+                  placeholder=":+1:"
+                  required
+                />
+                <p className="text-xs text-gray-500 mt-1">
+                  Its name, like :+1: or :shipit:, or the emoji itself.
+                </p>
+              </div>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={aliasSaving || !aliasName || !aliasFor.trim()}
+                className="bg-parletto-plum hover:bg-parletto-plum/90 text-off-white font-medium py-2 px-4 rounded-md text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {aliasSaving ? "Adding..." : "Add alias"}
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-8">
+          <div className="px-6 py-4 border-b border-gray-200">
             <h3 className="text-lg font-semibold text-gray-900">Emoji</h3>
           </div>
           {emojis.length === 0 ? (
@@ -238,16 +377,27 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
                   className="px-6 py-3 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    {emoji.url && (
-                      <img
-                        src={emoji.url}
-                        alt=""
-                        className={`${CUSTOM_EMOJI_CLASS} text-2xl`}
-                      />
+                    {emoji.alias_for && !customEmojiName(emoji.alias_for) ? (
+                      <span aria-hidden="true" className="text-2xl leading-none">
+                        {emoji.alias_for}
+                      </span>
+                    ) : (
+                      emoji.url && (
+                        <img
+                          src={emoji.url}
+                          alt=""
+                          className={`${CUSTOM_EMOJI_CLASS} text-2xl`}
+                        />
+                      )
                     )}
                     <div className="min-w-0">
                       <div className="text-sm font-medium text-gray-900 truncate">
                         :{emoji.name}:
+                        {emoji.alias_for && (
+                          <span className="ml-2 font-normal text-gray-500">
+                            alias of {aliasLabel(emoji.alias_for, standard)}
+                          </span>
+                        )}
                       </div>
                       {emoji.created_by && (
                         <p className="text-xs text-gray-500 truncate">
@@ -276,7 +426,17 @@ export const OrganizationSettingsEmojiPage: React.FC = () => {
         onClose={() => setDeleting(null)}
         variant="danger"
         title={deleting ? `Delete :${deleting.name}:?` : "Delete emoji?"}
-        description="Messages and reactions that used it show its name as text instead."
+        description={
+          deleting?.alias_for
+            ? "Messages that used it show its name as text instead."
+            : `Messages and reactions that used it show its name as text instead.${
+                deletingAliases.length > 0
+                  ? ` Its aliases (${deletingAliases
+                      .map((alias) => `:${alias.name}:`)
+                      .join(", ")}) are deleted too.`
+                  : ""
+              }`
+        }
         confirmText="Delete"
         onConfirm={handleDelete}
         isLoading={deletePending}

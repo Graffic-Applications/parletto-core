@@ -23,7 +23,7 @@ class CustomEmoji < ApplicationRecord
   # A standard emoji an alias can name: one character and its modifiers,
   # like 👍, 👍🏽, 🇫🇷, 1️⃣ or 👨‍👩‍👧
   MAX_ALIAS_EMOJI_LENGTH = 16
-  STANDARD_EMOJI = /\A(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3])[^\s\p{L}]+\z/
+  STANDARD_EMOJI = /\A(?=.*[\p{Extended_Pictographic}\p{Regional_Indicator}\u20E3])(?:[0-9#*]|[^\s\p{L}\p{ASCII}])+\z/
 
   belongs_to :organization
   belongs_to :created_by, class_name: "User"
