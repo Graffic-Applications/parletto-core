@@ -137,6 +137,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "7"]], description: "Numbered list" },
       { combos: [["Mod", "Shift", "9"]], description: "Quote" },
       { combos: [["Mod", "U"]], description: "Upload a file" },
+      {
+        combos: [["Mod", "Shift", "V"]],
+        description: "Paste as plain text, without the formatting",
+      },
     ],
   },
   {
