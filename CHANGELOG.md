@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.46] - 2026-12-31
+
+Slack's formatting keys work in the composer (⌘/Ctrl+Shift+X, C, 8, 7, 9 and U), Slack's navigation keys open Unreads, Threads, Mentions, Saved, Drafts and a new DM and go back and forward, an "N Pinned" pill starts a channel's bookmarks bar and opens its pinned messages, "(edited)" tells when a message was last edited, and a message of only emoji shows them large, all as in Slack. Upgrading from v0.1.45 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: edited messages in people's reads gain an `edited_at` field (bot reads leave it out). The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0145--v0146).
+
 ### Added
 
 - Formatting keys in the composer, as in Slack: ⌘/Ctrl+Shift+X strikethrough, ⌘/Ctrl+Shift+C code, ⌘/Ctrl+Shift+8 bulleted list, ⌘/Ctrl+Shift+7 numbered list, ⌘/Ctrl+Shift+9 quote and ⌘/Ctrl+Shift+U add a link, in the channel, thread and edit composers. They go by the key's place, so they work on layouts where Shift+7 types another symbol. The keyboard shortcuts dialog lists them, with ⌘/Ctrl+B bold and ⌘/Ctrl+I italic. No migration, no API change (PCORE-927).
@@ -1224,7 +1228,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...HEAD
+[0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43
