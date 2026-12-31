@@ -1418,9 +1418,9 @@ No API change: S uses the Forward dialog's existing calls, `/invite_people` open
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
 
-### v0.1.50 → main
+### v0.1.50 → v0.1.51
 
-Until v0.1.51 is released, this applies to an upgrade from v0.1.50 to `main`. It has 2 new migrations, applied on the first boot. `db/migrate/20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null), for "Include a preview of the message in each notification" in Settings → Notifications. Existing users get it on, so their notifications don't change. `db/migrate/20261231152317_add_alias_targets_to_custom_emojis.rb` adds two empty columns to `custom_emojis` for custom emoji aliases: `alias_target_id` (a reference to another custom emoji, whose deletion deletes the alias) and `alias_emoji` (string). Existing emoji are unchanged. Neither migration changes other data, so the usual `bin/backup` before an upgrade is enough:
+It has 2 new migrations, applied on the first boot. This also applies to an upgrade from v0.1.50 to `main` until a newer note says otherwise. `db/migrate/20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null), for "Include a preview of the message in each notification" in Settings → Notifications. Existing users get it on, so their notifications don't change. `db/migrate/20261231152317_add_alias_targets_to_custom_emojis.rb` adds two empty columns to `custom_emojis` for custom emoji aliases: `alias_target_id` (a reference to another custom emoji, whose deletion deletes the alias) and `alias_emoji` (string). Existing emoji are unchanged. Neither migration changes other data, so the usual `bin/backup` before an upgrade is enough:
 
 ```bash
 bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/

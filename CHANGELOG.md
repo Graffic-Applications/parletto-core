@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.51] - 2026-12-31
+
+A setting to keep message text out of notifications, more of Slack's keys and commands, photo framing and emoji aliases: Settings → Notifications can leave the message out of your pushes and browser notifications; F forwards and U marks unread from the message that has keyboard focus, and ⌘+⌥+Shift+C (Ctrl+Alt+Shift+C) makes a code block; `/darkmode` and `/saved` in the composer; picking a profile photo opens "Adjust your photo" to frame a square before it uploads; and admins can add aliases for standard and custom emoji (`:lgtm:` for 👍). Upgrading from v0.1.50 runs 2 migrations on the first boot (`users.notification_previews`, on for everyone, and two empty alias columns on `custom_emojis`), so `bin/backup`, then `docker compose pull` and `docker compose up -d`. The API adds to what it had: `notification_previews` in `GET`/`PATCH /api/v1/users/current`, `preview_hidden` and a null preview in in-app notification events for someone with previews off, and `alias_for` in the custom emoji API, and a reaction with an alias is stored as its emoji. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0150--v0151).
+
 ### Added
 
 - Settings → Notifications has "Include a preview of the message in each notification", as in Slack, on by default. Turned off, your web and app pushes and your browser notifications say only who wrote and where ("New message from Ana in #design", "New message from Ana" in a DM, "New reply from Ana in #design" in a thread, "New comment from Ana on Roadmap" on a document) and never carry the text. Other people's notifications and the message list don't change. 1 migration: `20261231094217_add_notification_previews_to_users.rb` adds `users.notification_previews` (boolean, default true, not null). The users API (`GET`/`PATCH /api/v1/users/current`) reads and sets `notification_previews`; in-app notification events for someone with previews off have no `message_preview` (or `preview` for a document comment) and carry `preview_hidden: true` (PCORE-976).
@@ -1283,7 +1287,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.50...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.51...HEAD
+[0.1.51]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.50...v0.1.51
 [0.1.50]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.49...v0.1.50
 [0.1.49]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...v0.1.49
 [0.1.48]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...v0.1.48
