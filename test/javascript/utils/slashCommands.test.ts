@@ -8,6 +8,7 @@ import {
   meHtml,
   parseChannelArg,
   parseDndArgs,
+  parseOpenArgs,
   parseRemindArgs,
   parseSlashCommand,
   parseStatusArgs,
@@ -111,6 +112,7 @@ describe("matchingSlashCommands", () => {
       "unmute",
       "leave",
       "join",
+      "open",
       "invite",
       "msg",
       "dm",
@@ -381,6 +383,39 @@ describe("parseChannelArg", () => {
     expect(parseChannelArg("design")).toBe("design");
     expect(parseChannelArg('#"release planning"')).toBe("release planning");
     expect(parseChannelArg("")).toBe("");
+  });
+});
+
+describe("parseOpenArgs", () => {
+  it("reads a channel, with or without the #", () => {
+    expect(parseOpenArgs(" #design ")).toEqual({
+      type: "channel",
+      name: "design",
+    });
+    expect(parseOpenArgs("design")).toEqual({ type: "channel", name: "design" });
+    expect(parseOpenArgs('#"release planning"')).toEqual({
+      type: "channel",
+      name: "release planning",
+    });
+  });
+
+  it("leaves people, typed or picked as a chip, to takePeople", () => {
+    expect(parseOpenArgs("@bo")).toEqual({ type: "people" });
+    expect(parseOpenArgs("\u00a0\uFFFC")).toEqual({ type: "people" });
+  });
+
+  it("is nothing when empty or just a #", () => {
+    expect(parseOpenArgs("")).toEqual({ type: "none" });
+    expect(parseOpenArgs("  ")).toEqual({ type: "none" });
+    expect(parseOpenArgs("#")).toEqual({ type: "none" });
+  });
+
+  it("is parsed as a command", () => {
+    expect(parseSlashCommand("/open #design\n")).toMatchObject({
+      type: "command",
+      name: "open",
+      args: "#design",
+    });
   });
 });
 

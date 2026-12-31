@@ -21,6 +21,7 @@ import {
   meHtml,
   parseChannelArg,
   parseDndArgs,
+  parseOpenArgs,
   parseRemindArgs,
   parseSlashCommand,
   parseStatusArgs,
@@ -93,7 +94,7 @@ const NEEDS_ACTION: Partial<
 
 interface UseSlashCommandsOptions {
   channelId: number;
-  /** For /join and /msg, which open another conversation */
+  /** For /join, /open and /msg, which open another conversation */
   organizationId?: number;
   isDirectMessage?: boolean;
   /** The channel's topic may be changed by this user */
@@ -215,6 +216,18 @@ export const useSlashCommands = ({
       const refuse = (message: string) => {
         toast.info(message, { id: "slash-command" });
         return { handled: false };
+      };
+
+      // The DM with these people, as the People page opens it
+      const findOrCreateDM = async (people: { id: number }[]) => {
+        const memberIds = Array.from(
+          new Set([...(user ? [user.id] : []), ...people.map((p) => p.id)])
+        );
+        const existing = await channelsService.checkExistingDM(memberIds);
+        return existing.exists && existing.channel_id
+          ? existing.channel_id
+          : (await channelsService.createDM({ member_ids: memberIds }))
+              .channel_id;
       };
 
       try {
@@ -360,6 +373,51 @@ export const useSlashCommands = ({
             return { handled: true };
           }
 
+          // As the quick switcher: a channel by name, the public ones the user
+          // isn't in as a preview, or the DM with someone. Private channels
+          // the user isn't in aren't found
+          case "open": {
+            const target = parseOpenArgs(args);
+            if (target.type === "none") {
+              return refuse("Add a channel or a person, e.g. /open #design");
+            }
+            let openId: number;
+            if (target.type === "channel") {
+              const { channels } = await channelsService.search(target.name, {
+                includePrivate: true,
+              });
+              const found = channels.find(
+                (channel) =>
+                  channel.name.toLowerCase() === target.name.toLowerCase()
+              );
+              if (!found) {
+                return refuse(`There's no channel named #${target.name}`);
+              }
+              openId = found.id;
+            } else {
+              const people = await channelsService.dmMembers({
+                includeBots: true,
+              });
+              const { found, unknown, rest } = takePeople(
+                args,
+                attachmentMentionNames(html),
+                people
+              );
+              if (unknown.length > 0) {
+                return refuse(`There's no one named ${unknown[0]}`);
+              }
+              if (found.length === 0 || rest) {
+                return refuse("Add a channel or a person, e.g. /open @Bo");
+              }
+              openId = await findOrCreateDM(found);
+            }
+            if (openId === channelId) {
+              return refuse("You're already in this conversation");
+            }
+            navigate(`/organizations/${organizationId}/channels/${openId}`);
+            return { handled: true };
+          }
+
           // The Add people dialog's call
           case "invite": {
             if (!channelActions?.canAddPeople) {
@@ -424,15 +482,7 @@ export const useSlashCommands = ({
             if (found.length === 0) {
               return refuse(`Add a person, e.g. /${name} @Bo hello`);
             }
-            const memberIds = Array.from(
-              new Set([user.id, ...found.map((person) => person.id)])
-            );
-            const existing = await channelsService.checkExistingDM(memberIds);
-            const dmId =
-              existing.exists && existing.channel_id
-                ? existing.channel_id
-                : (await channelsService.createDM({ member_ids: memberIds }))
-                    .channel_id;
+            const dmId = await findOrCreateDM(found);
             if (dmId === channelId) {
               return refuse("You're already in this conversation");
             }
