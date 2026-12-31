@@ -17,14 +17,17 @@ export const channelBookmarksQueryKey = (channelId: number) => [
  * the channel details, with remove and move. Refetched whenever a member
  * changes one.
  */
-export const useChannelBookmarks = (channelId: number) => {
+export const useChannelBookmarks = (
+  channelId: number,
+  { enabled = true }: { enabled?: boolean } = {},
+) => {
   const queryClient = useQueryClient();
 
   const { data: bookmarks = [] } = useQuery({
     queryKey: channelBookmarksQueryKey(channelId),
     queryFn: async () =>
       (await channelBookmarksService.list(channelId)).bookmarks,
-    enabled: !!channelId,
+    enabled: enabled && !!channelId,
     // A 404 means the channel is gone or the user isn't a member, which the
     // channel page shows itself
     retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 1,

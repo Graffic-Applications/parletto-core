@@ -18,6 +18,8 @@ import {
 import { ChannelBookmark } from "../../types";
 import { isSafeBookmarkUrl } from "../../lib/utils/bookmarkUrl";
 import { useChannelBookmarks } from "../../lib/hooks/useChannelBookmarks";
+import { useChannelPins } from "../../contexts/ChannelPinsContext";
+import { ChannelPinnedPill } from "./ChannelPinnedPill";
 
 export { channelBookmarksQueryKey } from "../../lib/hooks/useChannelBookmarks";
 
@@ -27,6 +29,9 @@ interface ChannelBookmarksBarProps {
   readOnly?: boolean;
   onAdd?: () => void;
   onEdit?: (bookmark: ChannelBookmark) => void;
+  // A phone's bar: only "N Pinned", whose list opens as a bottom sheet.
+  // Its bookmarks are in the channel details.
+  pinsOnly?: boolean;
 }
 
 const MENU_WIDTH = 208;
@@ -57,18 +62,23 @@ const PillLabel: React.FC<{ title: string }> = ({ title }) => (
  * bookmarks as links that open in a new tab, each with a menu to edit, move or
  * remove it. Those that don't fit collapse into a "+N" menu. Members see an
  * "Add bookmark" pill even while there are none; for everyone else the bar
- * is hidden until there is one. A phone has no bar: its bookmarks are in the
- * channel details.
+ * is hidden until there is one. It starts with "N Pinned" while something
+ * is pinned, which opens the pinned messages. A phone's bar has only that:
+ * its bookmarks are in the channel details.
  */
 export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
   channelId,
   readOnly = false,
   onAdd,
   onEdit,
+  pinsOnly = false,
 }) => {
-  const { bookmarks, remove, move } = useChannelBookmarks(channelId);
-  const editable = !readOnly && !!onEdit;
-  const canAdd = !readOnly && !!onAdd;
+  const channelBookmarks = useChannelBookmarks(channelId, { enabled: !pinsOnly });
+  const { remove, move } = channelBookmarks;
+  const bookmarks = pinsOnly ? [] : channelBookmarks.bookmarks;
+  const pinCount = useChannelPins()?.pins.length ?? 0;
+  const editable = !pinsOnly && !readOnly && !!onEdit;
+  const canAdd = !pinsOnly && !readOnly && !!onAdd;
 
   // How many pills fit before the "+N" button, measured from an invisible
   // copy of every pill
@@ -76,6 +86,7 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
   const measureRef = useRef<HTMLDivElement>(null);
   const moreMeasureRef = useRef<HTMLSpanElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
+  const pinnedRef = useRef<HTMLButtonElement>(null);
   const [visibleCount, setVisibleCount] = useState(Infinity);
 
   const fit = useCallback(() => {
@@ -88,11 +99,16 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
     }
     const style = getComputedStyle(nav);
     const addWidth = addRef.current ? addRef.current.offsetWidth + GAP : 0;
+    // "N Pinned" isn't a bookmark, but takes its room
+    const pinnedWidth = pinnedRef.current
+      ? pinnedRef.current.offsetWidth + GAP
+      : 0;
     const available =
       nav.clientWidth -
       parseFloat(style.paddingLeft || "0") -
       parseFloat(style.paddingRight || "0") -
-      addWidth;
+      addWidth -
+      pinnedWidth;
     const widths = Array.from(measure.children).map(
       (child) => (child as HTMLElement).offsetWidth,
     );
@@ -113,10 +129,10 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
     setVisibleCount(count);
   }, []);
 
-  useLayoutEffect(fit, [fit, bookmarks, editable, canAdd]);
+  useLayoutEffect(fit, [fit, bookmarks, editable, canAdd, pinCount]);
 
   // The bar mounts once there is something to show
-  const barShown = bookmarks.length > 0 || canAdd;
+  const barShown = bookmarks.length > 0 || canAdd || pinCount > 0;
   useEffect(() => {
     const nav = navRef.current;
     if (!nav || typeof ResizeObserver === "undefined") return;
@@ -218,9 +234,9 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
   return (
     <nav
       ref={navRef}
-      aria-label="Channel bookmarks"
+      aria-label={pinsOnly ? "Pinned messages" : "Channel bookmarks"}
       data-testid="channel-bookmarks-bar"
-      className="relative flex items-center gap-1 h-8 px-4 border-b border-gray-200 bg-white overflow-hidden shrink-0"
+      className={`relative flex items-center gap-1 ${pinsOnly ? "h-11" : "h-8"} px-4 border-b border-gray-200 bg-white overflow-hidden shrink-0`}
     >
       {/* Every pill at its natural width, for fit() */}
       <div
@@ -249,6 +265,12 @@ export const ChannelBookmarksBar: React.FC<ChannelBookmarksBarProps> = ({
         +{bookmarks.length}
       </span>
 
+      <ChannelPinnedPill
+        ref={pinnedRef}
+        phone={pinsOnly}
+        // A finger's 44px on a phone
+        className={pinsOnly ? `${PILL_CLASS} h-11` : PILL_CLASS}
+      />
       {shown.length > 0 && (
         <ul className="flex items-center gap-1 min-w-0">
           {shown.map((bookmark) => (

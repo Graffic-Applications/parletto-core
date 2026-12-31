@@ -11,6 +11,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 ### Added
 
 - Formatting keys in the composer, as in Slack: ⌘/Ctrl+Shift+X strikethrough, ⌘/Ctrl+Shift+C code, ⌘/Ctrl+Shift+8 bulleted list, ⌘/Ctrl+Shift+7 numbered list, ⌘/Ctrl+Shift+9 quote and ⌘/Ctrl+Shift+U add a link, in the channel, thread and edit composers. They go by the key's place, so they work on layouts where Shift+7 types another symbol. The keyboard shortcuts dialog lists them, with ⌘/Ctrl+B bold and ⌘/Ctrl+I italic. No migration, no API change (PCORE-927).
+- "N Pinned" starts a channel's bookmarks bar while anything is pinned, as in Slack: a pin icon and the count ("1 Pinned"), which opens the pinned messages newest first (a bottom sheet on a phone, where the bar shows only this). Choosing one jumps to it in the channel, highlighted. The count and the open list follow pins and unpins live, and the bar now shows for a channel with pins but no bookmarks. No migration, no API change (PCORE-931).
 
 ## [0.1.45] - 2026-12-31
 
