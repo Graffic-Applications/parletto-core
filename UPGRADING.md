@@ -1392,3 +1392,28 @@ On a rollback, nothing needs doing: the new keys (Ctrl/⌘+, and Ctrl/⌘+Shift+
 No API change: the keys call the same endpoints as the message menu, and `/open` uses the same channel search, DM lookup and DM creation calls as the channel browser and New message. Bots see no change.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.49 → v0.1.50
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.49 needs no restore: run v0.1.49 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.49. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.50 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.50
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: S on a focused message, F6 and Shift+F6, and the `/shortcuts`, `/prefs`, `/invite_people` and `/remind list` commands are all browser-side and store nothing of their own. A forward sent with S is the same message the Forward menu item sends, an invitation sent from the form `/invite_people` opens is the same as one sent from Settings → Members, and a reminder deleted from the `/remind list` dialog is cancelled exactly as from the Saved page, so v0.1.49 simply shows the result. Browser caches from the new version are harmless to an older server too.
+
+No API change: S uses the Forward dialog's existing calls, `/invite_people` opens the existing members page, and `/remind list` reads and cancels reminders through the existing reminders list. Bots see no change.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
