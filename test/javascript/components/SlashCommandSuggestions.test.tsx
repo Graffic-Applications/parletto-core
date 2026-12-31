@@ -138,6 +138,7 @@ describe("slash command suggestions", () => {
       "/unmuteUnmute this conversation",
       "/leaveLeave this channel",
       "/join #channelJoin a channel and open it",
+      "/open #channel or @personOpen a channel or a direct message",
       "/invite @person [@person…]Add people to this channel",
       "/msg @person [text]Open a direct message, with your text in its composer",
       "/dm @person [text]The same as /msg",

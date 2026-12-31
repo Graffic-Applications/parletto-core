@@ -129,6 +129,45 @@ class SlashCommandsTest < ApplicationSystemTestCase
     assert_no_text "/msg"
   end
 
+  test "/open #channel and /open @person open the channel and the DM, sending nothing" do
+    design = create_channel("design-crit")
+    ChannelMembership.create!(user: @user, channel: design)
+    bo = create_user("slash-bo@example.com", "Bo Diaz")
+    @created_objects << OrganizationMembership.create!(user: bo, organization: @organization, role: "member")
+
+    type_command("/open #design-crit")
+    assert_current_path organization_organization_channel_path(@organization, design)
+    assert_selector "[data-channel-details]", text: "design-crit"
+
+    type_command("/open @Bo Diaz")
+    assert_no_current_path organization_organization_channel_path(@organization, design)
+    dm = ChannelMembership.where(user: bo).map(&:channel).find(&:dm?)
+    assert dm, "No DM with Bo"
+    assert_current_path organization_organization_channel_path(@organization, dm)
+    assert_selector "[data-channel-details]", text: "Bo Diaz"
+
+    assert_equal 0, @channel.messages.written.count
+    assert_equal 0, design.messages.written.count
+    assert_equal 0, dm.messages.written.count
+  end
+
+  test "/open an unknown name or a private channel you're not in says so and sends nothing" do
+    secret_room = create_channel("secret-room")
+    secret_room.update!(kind: :private_channel)
+
+    type_command("/open #secret-room")
+    assert_text "There's no channel named #secret-room"
+    assert_selector "trix-editor", text: "/open #secret-room"
+
+    find("trix-editor").send_keys(*([ :backspace ] * "/open #secret-room ".length))
+    assert_no_selector "trix-editor", text: "/open"
+    type_command("/open @nobody")
+    assert_text "There's no one named @nobody"
+
+    assert_current_path organization_organization_channel_path(@organization, @channel)
+    assert_equal 0, @channel.messages.written.count
+  end
+
   test "/mute mutes the channel and /unmute brings it back" do
     type_command("/mute")
     assert_text "Channel muted"

@@ -22,6 +22,7 @@ export type SlashCommandName =
   | "unmute"
   | "leave"
   | "join"
+  | "open"
   | "invite"
   | "msg"
   | "dm"
@@ -74,6 +75,11 @@ export const SLASH_COMMANDS: (SlashCommand & { name: SlashCommandName })[] = [
   { name: "unmute", hint: "Unmute this conversation" },
   { name: "leave", hint: "Leave this channel" },
   { name: "join", args: "#channel", hint: "Join a channel and open it" },
+  {
+    name: "open",
+    args: "#channel or @person",
+    hint: "Open a channel or a direct message",
+  },
   {
     name: "invite",
     args: "@person [@person…]",
@@ -399,6 +405,21 @@ export function parseChannelArg(args: string): string {
     .replace(/^#/, "")
     .replace(/^"(.*)"$/, "$1")
     .trim();
+}
+
+export type OpenArgs =
+  | { type: "none" }
+  /** "@bo", or a picked mention chip (U+FFFC): read with takePeople */
+  | { type: "people" }
+  | { type: "channel"; name: string };
+
+/** "/open #design", "/open design", "/open @bo" or a mention chip */
+export function parseOpenArgs(args: string): OpenArgs {
+  const trimmed = args.replace(/\u00a0/g, " ").trim();
+  if (!trimmed) return { type: "none" };
+  if (/^[@\uFFFC]/.test(trimmed)) return { type: "people" };
+  const name = parseChannelArg(trimmed);
+  return name ? { type: "channel", name } : { type: "none" };
 }
 
 export interface SlashPerson {

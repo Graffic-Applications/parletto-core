@@ -336,7 +336,15 @@ describe("useSlashCommands", () => {
       render({});
       const names = hook.commands.map((c) => c.name);
       expect(names).toEqual(
-        expect.arrayContaining(["remind", "dnd", "join", "msg", "dm", "search"])
+        expect.arrayContaining([
+          "remind",
+          "dnd",
+          "join",
+          "open",
+          "msg",
+          "dm",
+          "search",
+        ])
       );
       for (const name of ["mute", "unmute", "leave", "invite", "archive"]) {
         expect(names).not.toContain(name);
@@ -439,6 +447,104 @@ describe("useSlashCommands", () => {
         expect.anything()
       );
       expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("/open #channel opens the channel, a public one as a preview", async () => {
+      (channelsService.search as jest.Mock).mockResolvedValue({
+        channels: [
+          { id: 7, name: "design-review", is_member: true },
+          { id: 8, name: "design", is_member: false },
+        ],
+        direct_messages: [],
+      });
+      expect(await run("/open #Design")).toEqual({ handled: true });
+      expect(channelsService.search).toHaveBeenCalledWith("Design", {
+        includePrivate: true,
+      });
+      expect(channelsService.join).not.toHaveBeenCalled();
+      expect(mockNavigate).toHaveBeenCalledWith("/organizations/3/channels/8");
+    });
+
+    it("/open a channel that isn't there, or is private, sends nothing and says so", async () => {
+      // The search leaves out private channels the user isn't in
+      (channelsService.search as jest.Mock).mockResolvedValue({
+        channels: [{ id: 7, name: "design-review", is_member: true }],
+        direct_messages: [],
+      });
+      expect(await run("/open #design")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "There's no channel named #design",
+        expect.anything()
+      );
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("/open @person opens the DM, picked as a chip or typed", async () => {
+      clearSharedItems();
+      (channelsService.dmMembers as jest.Mock).mockResolvedValue([
+        { id: 2, name: "Bo Diaz" },
+      ]);
+      (channelsService.checkExistingDM as jest.Mock).mockResolvedValue({
+        exists: false,
+      });
+      (channelsService.createDM as jest.Mock).mockResolvedValue({
+        success: true,
+        channel_id: 12,
+      });
+      expect(await run("/open @Bo Diaz")).toEqual({ handled: true });
+      expect(channelsService.createDM).toHaveBeenCalledWith({
+        member_ids: [1, 2],
+      });
+      expect(mockNavigate).toHaveBeenCalledWith("/organizations/3/channels/12");
+      expect(readSharedItems()).toBeNull();
+
+      (channelsService.checkExistingDM as jest.Mock).mockResolvedValue({
+        exists: true,
+        channel_id: 13,
+      });
+      const result = await hook.intercept({
+        html: '<div>/open <figure data-trix-attachment="{}" data-trix-content-type="text/x-mention"><span class="mention">@Bo Diaz</span></figure></div>',
+        text: "/open \uFFFC\n",
+      });
+      expect(result).toEqual({ handled: true });
+      expect(mockNavigate).toHaveBeenLastCalledWith(
+        "/organizations/3/channels/13"
+      );
+    });
+
+    it("/open someone unknown, or nothing, sends nothing and says so", async () => {
+      (channelsService.dmMembers as jest.Mock).mockResolvedValue([
+        { id: 2, name: "Bo Diaz" },
+      ]);
+      expect(await run("/open @zed")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "There's no one named @zed",
+        expect.anything()
+      );
+      expect(await run("/open @Bo Diaz hello")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Add a channel or a person, e.g. /open @Bo",
+        expect.anything()
+      );
+      expect(await run("/open")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "Add a channel or a person, e.g. /open #design",
+        expect.anything()
+      );
+      expect(channelsService.createDM).not.toHaveBeenCalled();
+      expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it("/open the conversation you're in says so", async () => {
+      (channelsService.search as jest.Mock).mockResolvedValue({
+        channels: [{ id: 5, name: "general", is_member: true }],
+        direct_messages: [],
+      });
+      expect(await run("/open general")).toEqual({ handled: false });
+      expect(toast.info).toHaveBeenLastCalledWith(
+        "You're already in this conversation",
+        expect.anything()
+      );
     });
 
     it("/invite adds the people named who aren't in the channel yet", async () => {
