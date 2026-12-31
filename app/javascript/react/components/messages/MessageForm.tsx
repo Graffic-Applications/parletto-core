@@ -10,6 +10,7 @@ import { useMessageSubmission } from "../../lib/hooks/useMessageSubmission";
 import { draftKey, useDraft } from "../../lib/hooks/useDraft";
 import { useTypingIndicator } from "../../lib/hooks/useTypingIndicator";
 import { useEditLastOnArrowUp } from "../../lib/hooks/useEditLastOnArrowUp";
+import { useReactToLatestShortcut } from "../../lib/hooks/useReactToLatestShortcut";
 import { useFocusComposerOnOpen } from "../../lib/hooks/useFocusComposerOnOpen";
 import { useSharedItemsInComposer } from "../../lib/hooks/useSharedItemsInComposer";
 import {
@@ -42,6 +43,8 @@ interface MessageFormProps {
   onMessageSent?: () => void;
   /** ArrowUp in the empty composer: edit your last message, true if one opened */
   onEditLast?: () => boolean;
+  /** Cmd/Ctrl+Shift+\: react to the newest message, true if the picker opened */
+  onReactLatest?: (editor: HTMLElement) => boolean;
   /** Slash commands: /topic is refused in DMs */
   isDirectMessage?: boolean;
   /** /topic is offered and allowed */
@@ -61,6 +64,7 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   ariaLabel = "Message",
   onMessageSent,
   onEditLast,
+  onReactLatest,
   isDirectMessage = false,
   canEditTopic = false,
   onTopicChanged,
@@ -87,6 +91,10 @@ export const MessageForm: React.FC<MessageFormProps> = ({
   );
 
   useEditLastOnArrowUp(formRef, channelArchived ? undefined : onEditLast);
+  useReactToLatestShortcut(
+    formRef,
+    channelArchived ? undefined : onReactLatest
+  );
 
   // What another app shared, picked for this conversation (PCORE-688)
   useSharedItemsInComposer(formRef, channelId, !channelArchived);

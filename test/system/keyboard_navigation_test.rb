@@ -53,6 +53,30 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @alpha)
   end
 
+  # PCORE-938: Slack's Alt+Shift+Down steps through the unread rows only
+  test "Alt+Shift+Down opens the unread channels in sidebar order" do
+    other = create_user("keyboard-nav-sender@example.com", "Sam Sender")
+    OrganizationMembership.create!(user: other, organization: @organization, role: "member")
+    gamma, delta = %w[aac-gamma aad-delta].map do |name|
+      channel = create_channel(name)
+      ChannelMembership.find_or_create_by!(user: @user, channel: channel).update!(last_read_at: 1.hour.ago, unread_count: 0)
+      ChannelMembership.find_or_create_by!(user: other, channel: channel)
+      Message.create!(user: other, channel: channel, content: "<div>Unread in #{name}</div>")
+      channel
+    end
+    open_channel(@alpha)
+    unreads = organization_organization_unreads_path(@organization)
+    assert_selector "nav a[href='#{unreads}']", text: /Unreads\s*2/
+
+    # aab-beta, the row below, has nothing unread
+    active_element.send_keys([ :alt, :shift, :down ])
+    assert_current_path organization_organization_channel_path(@organization, gamma)
+    assert_composer_focused(gamma)
+
+    active_element.send_keys([ :alt, :shift, :down ])
+    assert_current_path organization_organization_channel_path(@organization, delta)
+  end
+
   # PCORE-929: Slack's keys, Cmd on a Mac host and Ctrl elsewhere
   test "Mod+Shift+A opens Unreads, Mod+Shift+T Threads, and back returns to Unreads" do
     open_channel(@alpha)

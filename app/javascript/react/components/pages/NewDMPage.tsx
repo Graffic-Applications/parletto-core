@@ -347,6 +347,9 @@ export const NewDMPage: React.FC = () => {
           onEditLast={() =>
             messageListRef.current?.editLastOwnMessage() ?? false
           }
+          onReactLatest={(editor) =>
+            messageListRef.current?.reactToLatestMessage(editor) ?? false
+          }
           onChannelCreated={(channelId) => {
             // Invalidate direct messages query to refresh sidebar
             queryClient.invalidateQueries({ queryKey: ["directMessages"] });
@@ -372,6 +375,7 @@ interface NewDMMessageFormProps {
   disabled: boolean;
   onMessageSent: () => void;
   onEditLast?: () => boolean;
+  onReactLatest?: (editor: HTMLElement) => boolean;
   onChannelCreated?: (channelId: number) => void;
 }
 
@@ -384,6 +388,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
   disabled,
   onMessageSent,
   onEditLast,
+  onReactLatest,
   onChannelCreated,
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
@@ -403,6 +408,7 @@ const NewDMMessageForm: React.FC<NewDMMessageFormProps> = ({
         isDirectMessage
         onMessageSent={onMessageSent}
         onEditLast={onEditLast}
+        onReactLatest={onReactLatest}
       />
     );
   }

@@ -40,6 +40,7 @@ import { ConnectionBar } from "../../layout/ConnectionBar";
 import { ThreadRepliesList } from "./ThreadRepliesList";
 import { ThreadReplyForm } from "./ThreadReplyForm";
 import { findLastEditableMessage } from "../../../lib/utils/editLastMessage";
+import { openReactionPickerOnLatest } from "../../../lib/utils/reactToLatestMessage";
 import { ChannelPreviewContext } from "../../../contexts/ChannelPreviewContext";
 
 // The newest reply's id, or the root's when there are none (replies come after it)
@@ -674,6 +675,18 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
     return true;
   }, [replies, currentUserId, editMessage]);
 
+  // Cmd/Ctrl+Shift+\ in the reply form: react to the newest reply, or
+  // the thread's first message before there are any
+  const handleReactLatest = useCallback(
+    (returnFocusTo: HTMLElement) =>
+      openReactionPickerOnLatest(
+        repliesContainerRef.current,
+        [root, ...replies],
+        returnFocusTo
+      ),
+    [root, replies]
+  );
+
   return (
     <div
       ref={panelRef}
@@ -760,6 +773,7 @@ export const ThreadPanel: React.FC<ThreadPanelProps> = ({
           onReplyAdded={onReplyAdded || (() => {})}
           setReplies={setReplies}
           onEditLast={handleEditLast}
+          onReactLatest={handleReactLatest}
           alsoSendLabel={alsoSendLabel}
         />
       )}

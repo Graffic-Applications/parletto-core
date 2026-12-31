@@ -69,6 +69,11 @@ import {
   pickerPortalTarget,
   placeBesideButton,
 } from "../../lib/utils/floatingPicker";
+import {
+  OPEN_REACTION_PICKER_EVENT,
+  REACTION_TRIGGER_ATTR,
+  type OpenReactionPickerDetail,
+} from "../../lib/utils/reactToLatestMessage";
 
 const PICKER_SIZE = { width: 350, height: 400, minHeight: 250 };
 
@@ -118,6 +123,9 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const pickerContainerRef = useRef<HTMLDivElement>(null);
   const addReactionRef = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Opened by Cmd/Ctrl+Shift+\ from a composer: focus goes back to it
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const [openedByKeyboard, setOpenedByKeyboard] = useState(false);
   const [pickerPlacement, setPickerPlacement] =
     useState<PickerPlacement | null>(null);
   const { isMuted, toggleThreadMute, syncMuted } = useThreadMute(
@@ -219,15 +227,53 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const handleToggleEmojiPicker = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    returnFocusRef.current = null;
+    setOpenedByKeyboard(false);
     setPickerOpen(!pickerOpen);
+  };
+
+  const closePicker = () => {
+    setPickerOpen(false);
+    const returnTo = returnFocusRef.current;
+    returnFocusRef.current = null;
+    if (returnTo?.isConnected) returnTo.focus();
   };
 
   // Handle emoji selection
   const handleEmojiClick = async (emojiData: EmojiClickData) => {
     const emoji = pickedEmoji(emojiData);
-    setPickerOpen(false);
+    closePicker();
     await handleToggleReaction(emoji);
   };
+
+  // Cmd/Ctrl+Shift+\ in a composer opens the picker on this message
+  useEffect(() => {
+    const button = addReactionRef.current;
+    if (!button) return;
+    const open = (event: Event) => {
+      const { returnFocusTo } = (event as CustomEvent<OpenReactionPickerDetail>)
+        .detail;
+      returnFocusRef.current = returnFocusTo;
+      setOpenedByKeyboard(true);
+      setPickerOpen(true);
+    };
+    button.addEventListener(OPEN_REACTION_PICKER_EVENT, open);
+    return () => button.removeEventListener(OPEN_REACTION_PICKER_EVENT, open);
+  }, []);
+
+  // Escape closes the picker only, not a thread around it: on the window,
+  // before the document's listeners
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      closePicker();
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [pickerOpen]);
 
   // The picker is portalled over everything, the composer included, and
   // opens above the button when there is no room below it (PCORE-782)
@@ -260,6 +306,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         emojiPickerRef.current &&
         !emojiPickerRef.current.contains(event.target as Node)
       ) {
+        // The click puts focus where it lands
+        returnFocusRef.current = null;
         setPickerOpen(false);
       }
     };
@@ -496,6 +544,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
               onClick={handleToggleEmojiPicker}
               className={barButtonClass}
               aria-label="Add reaction"
+              {...{ [REACTION_TRIGGER_ATTR]: "" }}
             >
               <SmilePlus className="w-4 h-4" />
             </button>
@@ -513,7 +562,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                   theme={emojiTheme}
                   onEmojiClick={handleEmojiClick}
                   {...customEmojiPicker}
-                  autoFocusSearch={false}
+                  autoFocusSearch={openedByKeyboard}
                   {...skinTonePicker}
                   previewConfig={{ showPreview: false }}
                   width={pickerPlacement.width}
