@@ -81,3 +81,30 @@ export function messageRowActionForKey(
   if (document.querySelector(OPEN_DIALOG_SELECTOR)) return null;
   return ROW_ACTION_KEYS[event.key.toLowerCase()] ?? null;
 }
+
+/**
+ * After a key on `row` opens a dialog (Edit, Delete), focus the row again
+ * once it closes, unless focus has gone somewhere else meanwhile. A dialog
+ * that doesn't open soon (a phone edits in the composer) is not waited for.
+ */
+export function refocusRowAfterDialog(row: HTMLElement): void {
+  let opened = !!document.querySelector(OPEN_DIALOG_SELECTOR);
+  const observer = new MutationObserver(() => {
+    if (document.querySelector(OPEN_DIALOG_SELECTOR)) {
+      opened = true;
+      return;
+    }
+    if (!opened) return;
+    observer.disconnect();
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (row.isConnected && (!active || active === document.body)) {
+        row.focus({ preventScroll: true });
+      }
+    });
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  setTimeout(() => {
+    if (!opened) observer.disconnect();
+  }, 1000);
+}

@@ -63,6 +63,19 @@ const message = (overrides: Partial<Message> = {}): Message =>
     ...overrides,
   }) as unknown as Message;
 
+const waitFor = async (check: () => void, timeout = 5000) => {
+  const start = Date.now();
+  for (;;) {
+    try {
+      check();
+      return;
+    } catch (error) {
+      if (Date.now() - start > timeout) throw error;
+    }
+    await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  }
+};
+
 const keydown = (init: KeyboardEventInit) =>
   new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
 
@@ -197,6 +210,8 @@ describe("single keys on the focused message", () => {
     render(message());
     row().focus();
     press("Delete");
+    // A person reads the dialog before cancelling it
+    await act(async () => {});
     const confirm = Array.from(document.querySelectorAll("button")).find(
       (b) => b.textContent === "Delete Message"
     );
@@ -207,8 +222,7 @@ describe("single keys on the focused message", () => {
       (b) => b.textContent === "Cancel"
     )!;
     act(() => cancel.click());
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    expect(document.activeElement).toBe(row());
+    await waitFor(() => expect(document.activeElement).toBe(row()));
 
     press("Backspace");
     const again = Array.from(document.querySelectorAll("button")).find(

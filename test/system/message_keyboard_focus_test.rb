@@ -73,6 +73,56 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     assert_no_selector "trix-editor[aria-label='Reply in thread']"
   end
 
+  # Single keys on the focused message, as Slack (PCORE-948)
+  test "E edits, P pins, M marks unread and T opens the thread of the focused message" do
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    composer = find("trix-editor[input='message_content_#{@channel.id}']")
+    assert_selector "[data-message-id='#{@last.id}']", text: "Ship it today"
+    composer.click
+
+    # E on someone else's message does nothing; on your own it edits, and
+    # focus comes back to the message when the edit is cancelled
+    composer.send_keys([ :shift, :tab ])
+    assert_focused_message @last
+    page.active_element.send_keys("e")
+    assert_no_selector "[role='dialog']"
+    assert_focused_message @last
+    page.active_element.send_keys(:up)
+    assert_focused_message @middle
+    page.active_element.send_keys("e")
+    within("[role='dialog']", text: "Edit Message") do
+      assert_selector "trix-editor", text: "The build is green"
+      click_button "Cancel"
+    end
+    assert_no_selector "[role='dialog']"
+    assert_focused_message @middle
+
+    # P pins it, and P again unpins it
+    page.active_element.send_keys(:down)
+    assert_focused_message @last
+    page.active_element.send_keys("p")
+    assert_selector "[data-message-id='#{@last.id}'][data-pinned]"
+    assert_until { Pin.exists?(message: @last) }
+    assert_focused_message @last
+    page.active_element.send_keys("p")
+    assert_no_selector "[data-message-id='#{@last.id}'][data-pinned]"
+    assert_until { !Pin.exists?(message: @last) }
+
+    # M marks the channel unread from the root
+    page.active_element.send_keys(:home)
+    assert_focused_message @root
+    page.active_element.send_keys("m")
+    assert_selector "#messages [role='separator'][aria-label='New messages'] + [data-message-id='#{@root.id}']"
+
+    # T opens its thread
+    find("#messages [data-message-id='#{@root.id}']").evaluate_script("this.focus()")
+    assert_focused_message @root
+    page.active_element.send_keys("t")
+    assert_selector "trix-editor[aria-label='Reply in thread']"
+    assert_current_path %r{/threads/#{@root.id}\z}
+  end
+
   private
 
   def post(text, user: @other)
@@ -85,6 +135,14 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     ThreadReplyService.create(message: message, user: @other, channel: @channel, root_message: @root,
       organization: @organization)
     message
+  end
+
+  def assert_until(timeout: 5)
+    deadline = Time.current + timeout
+    until yield
+      flunk "condition never became true" if Time.current > deadline
+      sleep 0.1
+    end
   end
 
   def mod_key

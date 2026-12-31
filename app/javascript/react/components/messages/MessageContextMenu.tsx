@@ -77,6 +77,7 @@ import {
 import {
   MESSAGE_ROW_SELECTOR,
   messageRowActionForKey,
+  refocusRowAfterDialog,
   type MessageRowAction,
 } from "../../lib/utils/messageFocus";
 
@@ -328,12 +329,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   // Single keys on the keyboard-focused row, as Slack (PCORE-948): the
   // same handlers and checks as the bar and the More menu. Says whether
   // the key did anything.
-  const keyboardRowRef = useRef<HTMLElement | null>(null);
   const runRowAction = (action: MessageRowAction, row: HTMLElement): boolean => {
     switch (action) {
       case "edit":
         if (!canEdit || message.deleted || !onEdit) return false;
         onEdit(message.id);
+        refocusRowAfterDialog(row);
         return true;
       case "react":
         if (!currentUserId || message.deleted) return false;
@@ -362,8 +363,8 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         return true;
       case "delete":
         if (!isOwnMessage || message.deleted) return false;
-        keyboardRowRef.current = row;
         setShowDeleteDialog(true);
+        refocusRowAfterDialog(row);
         return true;
     }
   };
@@ -386,14 +387,6 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     return () => row.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  // The delete dialog opened from the row gives focus back to it
-  const closeDeleteDialog = () => {
-    setShowDeleteDialog(false);
-    const row = keyboardRowRef.current;
-    keyboardRowRef.current = null;
-    if (row?.isConnected) requestAnimationFrame(() => row.focus({ preventScroll: true }));
-  };
-
   // Handle edit history
   const handleEditHistory = () => {
     setShowEditHistoryDialog(true);
@@ -407,7 +400,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     try {
       // Handle both sync and async callbacks
       await onDelete(message.id);
-      closeDeleteDialog();
+      setShowDeleteDialog(false);
     } catch (error) {
       console.error("Failed to delete message:", error);
       // Keep dialog open on error so user can try again
@@ -542,10 +535,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
     moreItems.push({
       label: "Delete message",
       icon: Trash2,
-      onSelect: () => {
-        keyboardRowRef.current = null;
-        setShowDeleteDialog(true);
-      },
+      onSelect: () => setShowDeleteDialog(true),
       danger: true,
     });
   }
@@ -734,7 +724,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
       {isOwnMessage && !message.deleted && (
         <DeleteMessageDialog
           isOpen={showDeleteDialog}
-          onClose={closeDeleteDialog}
+          onClose={() => setShowDeleteDialog(false)}
           onConfirm={handleDeleteConfirm}
           isDeleting={isDeleting}
         />
