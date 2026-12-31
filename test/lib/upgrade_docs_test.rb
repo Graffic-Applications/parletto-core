@@ -464,17 +464,19 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes changelog, "the Android and iOS apps need no new build"
   end
 
-  test "the v0.1.50 -> main note in UPGRADING.md and the Unreleased CHANGELOG name the notification previews and emoji alias migrations" do
-    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.50 → main\n\n.*?(?=^### |\z)/m]
-    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.50 → main note"
-    assert_includes upgrading, "Until v0.1.51 is released"
+  test "the v0.1.50 -> v0.1.51 notes in UPGRADING.md and CHANGELOG.md name the notification previews and emoji alias migrations" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.50 → v0\.1\.51\n\n.*?(?=^### |\z)/m]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.50 → v0.1.51 note"
     assert_includes upgrading, "It has 2 new migrations,"
     assert_includes upgrading, "20261231094217_add_notification_previews_to_users.rb"
     assert_includes upgrading, "20261231152317_add_alias_targets_to_custom_emojis.rb"
     assert_includes upgrading, "db:rollback:primary STEP=2"
     assert_includes upgrading, "notification_previews"
     assert_includes upgrading, "alias_for"
-    changelog = Rails.root.join("CHANGELOG.md").read[/^## \[Unreleased\].*?(?=^## \[)/m]
+    changelog = Rails.root.join("CHANGELOG.md").read[/^## \[0\.1\.51\].*?(?=^## \[)/m]
+    assert_not_nil changelog, "CHANGELOG.md should have a [0.1.51] section"
+    assert_includes changelog, "Upgrading from v0.1.50 runs 2 migrations"
+    assert_includes changelog, "the Android and iOS apps need no new build"
     assert_includes changelog, "1 migration: `20261231094217_add_notification_previews_to_users.rb`"
     assert_includes changelog, "1 migration: `20261231152317_add_alias_targets_to_custom_emojis.rb`"
     assert_equal "20261231152317", migration_versions.max
