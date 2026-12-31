@@ -30,6 +30,7 @@ import {
   stopsOnUnread,
 } from "../../lib/hooks/useSidebarStepShortcut";
 import { useNavigationShortcuts } from "../../lib/hooks/useNavigationShortcuts";
+import { searchInConversationQuery } from "../../lib/utils/messageSearchFilters";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import {
   useCloseConversation,
@@ -258,18 +259,31 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   const switcherLabel = `Search channels and direct messages (${shortcut.label})`;
   // Alt+Up/Down opens the sidebar row above or below the open one
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
+  const queryClient = useQueryClient();
   // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, L the channel browser
   // and Y "Set a status", Mod+N New message, and Cmd+[ ] or Alt+Left/Right
-  // go back and forward, as in Slack
-  useNavigationShortcuts({
-    unreads: unreadsPath,
-    threads: threadsPath,
-    mentions: mentionsPath,
-    saved: savedPath,
-    drafts: draftsPath,
-    directMessage: dmsNewPath,
-    browseChannels: channelsNewPath,
-  });
+  // go back and forward, as in Slack. Mod+G opens the search, and Mod+F starts it with
+  // the open conversation's in: filter, as its header's search does: from
+  // the channel's own JSON (a DM's members), else its sidebar entry
+  useNavigationShortcuts(
+    {
+      unreads: unreadsPath,
+      threads: threadsPath,
+      mentions: mentionsPath,
+      saved: savedPath,
+      drafts: draftsPath,
+      directMessage: dmsNewPath,
+      browseChannels: channelsNewPath,
+    },
+    () => {
+      if (!currentChannelId) return null;
+      const id = Number(currentChannelId);
+      const channel =
+        queryClient.getQueryData<{ channel: Channel }>(["channel", id])?.channel ??
+        [...channels, ...loadedDirectMessages].find((row) => row.id === id);
+      return channel ? searchInConversationQuery(channel) : "";
+    }
+  );
   // Shift+Esc or the organization menu clears every badge here
   // Set yourself as away / active, the same as /away and /active
   const manualAway = useManualAway();
@@ -287,8 +301,6 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       markAsRead(channelId);
     }
   );
-
-  const queryClient = useQueryClient();
 
   const starChannel = useStarChannel();
   // "Close conversation" on a DM: the open one goes home, as Leave does

@@ -5,7 +5,8 @@
  * Photos & videos (the Android Photo Picker), Camera and File. With a mouse
  * it opens Slack's "+" menu (PCORE-913): Upload from your computer, the
  * recorders, and Create: Poll, Remind me, Document. Both menus have the
- * Create group. Runs the real Trix and the real toolbar setup.
+ * Create group. Runs the real Trix and the real toolbar setup. Cmd/Ctrl+U
+ * opens the same file chooser as Upload from your computer (PCORE-941).
  */
 import { act, type ComponentProps } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -71,7 +72,9 @@ jest.mock("../../../app/javascript/react/lib/hooks", () => {
       position: null,
       selectMember: jest.fn(),
     }),
-    useTrixShortcuts: jest.fn(),
+    useTrixShortcuts: jest.requireActual(
+      "../../../app/javascript/react/lib/hooks/useTrixShortcuts"
+    ).useTrixShortcuts,
     useTrixMarkdownShortcuts: jest.fn(),
     useTrixRichContent: jest.fn(),
   };
@@ -195,6 +198,22 @@ describe("the composer's attach button", () => {
     });
   };
 
+  // Cmd/Ctrl+U in the editor
+  const pressUpload = async (modifier: KeyboardEventInit) => {
+    const editor = container.querySelector("trix-editor")!;
+    const event = new KeyboardEvent("keydown", {
+      code: "KeyU",
+      key: "u",
+      bubbles: true,
+      cancelable: true,
+      ...modifier,
+    });
+    await act(async () => {
+      editor.dispatchEvent(event);
+    });
+    return event;
+  };
+
   const menuItem = (label: string) =>
     [...menu()!.querySelectorAll<HTMLButtonElement>("[role='menuitem']")].find(
       (item) => item.textContent === label
@@ -316,6 +335,53 @@ describe("the composer's attach button", () => {
         container.querySelector("trix-editor")
       );
     });
+
+    it.each([["Ctrl", { ctrlKey: true }], ["Cmd", { metaKey: true }]])(
+      "%s+U opens the file dialog, any file, several, and inserts the picks",
+      async (_name, modifier) => {
+        await renderComposer({ onNewDocument: jest.fn() });
+        const editor = container.querySelector<TrixEditorElement>("trix-editor")!;
+        const insertFiles = jest
+          .spyOn(editor.editor!, "insertFiles")
+          .mockImplementation(() => {});
+
+        const event = await pressUpload(modifier);
+
+        // Chrome's view source stays shut
+        expect(event.defaultPrevented).toBe(true);
+        expect(menu()).toBeNull();
+        expect(clicked).toHaveLength(1);
+        expect(clicked[0].type).toBe("file");
+        expect(clicked[0].multiple).toBe(true);
+        expect(clicked[0].accept).toBe("");
+
+        const file = new File(["pdf"], "plan.pdf", { type: "application/pdf" });
+        Object.defineProperty(clicked[0], "files", { value: [file] });
+        await act(async () => {
+          clicked[0].dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        expect(insertFiles.mock.calls[0][0]).toEqual([file]);
+      }
+    );
+
+    it("Ctrl+U closes an open menu and opens Upload from your computer's dialog", async () => {
+      const attach = await renderComposer();
+      await tap(attach);
+      expect(menu()).not.toBeNull();
+      (container.querySelector("trix-editor") as HTMLElement).focus();
+
+      await pressUpload({ ctrlKey: true });
+
+      expect(menu()).toBeNull();
+      expect(clicked).toHaveLength(1);
+      expect(clicked[0].getAttribute("data-attach-input")).toBe("upload");
+    });
+
+    it("Ctrl+Shift+U adds a link, not a file", async () => {
+      await renderComposer();
+      await pressUpload({ ctrlKey: true, shiftKey: true, key: "U" });
+      expect(clicked).toHaveLength(0);
+    });
   });
 
   describe("on a touch screen", () => {
@@ -421,6 +487,14 @@ describe("the composer's attach button", () => {
       });
       expect(menu()).toBeNull();
       expect(clicked).toHaveLength(0);
+    });
+
+    it("Ctrl+U opens File's chooser", async () => {
+      await renderComposer();
+      await pressUpload({ ctrlKey: true });
+      expect(clicked).toHaveLength(1);
+      expect(clicked[0].getAttribute("data-attach-input")).toBe("file");
+      expect(clicked[0].accept).toBe("");
     });
   });
 });

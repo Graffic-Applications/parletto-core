@@ -1,7 +1,8 @@
 /**
  * Slack's formatting keys in the composer (PCORE-927): Cmd/Ctrl+Shift+X
  * strikethrough, C inline code, 8 bulleted list, 7 numbered list, 9 quote,
- * and U opens the link popover.
+ * and U opens the link popover. Cmd/Ctrl+U without Shift uploads a file
+ * (PCORE-941).
  */
 import { act, useRef } from "react";
 import { createRoot, Root } from "react-dom/client";
@@ -33,9 +34,11 @@ let root: Root;
 let editorElement: TrixEditorElement;
 let editor: ReturnType<typeof fakeEditor>;
 
+const onAttachFiles = jest.fn();
+
 const Harness = ({ element }: { element: TrixEditorElement }) => {
   const ref = useRef<TrixEditorElement | null>(element);
-  useTrixShortcuts({ editorRef: ref, onSubmit: jest.fn() });
+  useTrixShortcuts({ editorRef: ref, onSubmit: jest.fn(), onAttachFiles });
   return null;
 };
 
@@ -68,6 +71,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   mockShowLinkPopover.mockReset();
+  onAttachFiles.mockReset();
 });
 
 describe.each([
@@ -126,4 +130,31 @@ it("passes other Ctrl/Cmd+Shift keys through, like the navigation ones", () => {
   }
   expect(editor.activateAttribute).not.toHaveBeenCalled();
   expect(mockShowLinkPopover).not.toHaveBeenCalled();
+});
+
+describe("Ctrl/Cmd+U", () => {
+  it.each([["Ctrl", { ctrlKey: true }], ["Cmd", { metaKey: true }]])(
+    "with %s opens the file chooser, not Chrome's view source",
+    (_name, modifier) => {
+      const event = press({ code: "KeyU", key: "u", ...modifier });
+      expect(event.defaultPrevented).toBe(true);
+      expect(onAttachFiles).toHaveBeenCalledTimes(1);
+      expect(mockShowLinkPopover).not.toHaveBeenCalled();
+    }
+  );
+
+  it("with Shift still adds a link", () => {
+    press({ code: "KeyU", key: "U", ctrlKey: true, shiftKey: true });
+    expect(mockShowLinkPopover).toHaveBeenCalledTimes(1);
+    expect(onAttachFiles).not.toHaveBeenCalled();
+  });
+
+  it("leaves U alone, and Alt+U to others", () => {
+    expect(press({ code: "KeyU", key: "u" }).defaultPrevented).toBe(false);
+    expect(
+      press({ code: "KeyU", key: "u", ctrlKey: true, altKey: true })
+        .defaultPrevented
+    ).toBe(false);
+    expect(onAttachFiles).not.toHaveBeenCalled();
+  });
 });
