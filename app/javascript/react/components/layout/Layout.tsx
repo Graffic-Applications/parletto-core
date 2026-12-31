@@ -383,18 +383,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       : []),
   ];
 
-  // A pencil after the name of a channel or DM with an unsent draft
-  const draftMarker = (channel: Channel) =>
-    channelDraftIds.has(channel.id) ? (
-      <span
-        className="ml-1.5 inline-flex shrink-0 text-gray-400"
-        title="Draft"
-        data-testid="draft-marker"
-      >
-        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-        <span className="sr-only">Draft</span>
-      </span>
-    ) : undefined;
+  // A pencil at the right end of a channel or DM with an unsent draft, once
+  // it's read: unread or a badge wins, as in Slack (PCORE-921)
+  const showsDraft = (channel: Channel, unreadCount: number) =>
+    channelDraftIds.has(channel.id) && unreadCount === 0;
 
   // Unread messages that mention the user, a channel's number
   const mentionCount = (channel: Channel) => mentionCounts[channel.id] || 0;
@@ -439,7 +431,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
     return {
       icon,
       label: channel.name,
-      afterLabel: draftMarker(channel),
+      draft: showsDraft(channel, unreadCount),
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),
@@ -476,14 +468,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
         </span>
       ),
       label: channel.name,
-      afterLabel: (
-        <>
-          {otherUserId !== null && (
-            <StatusEmoji status={statusFor(otherUserId)} className="ml-1.5" />
-          )}
-          {draftMarker(channel)}
-        </>
+      afterLabel: otherUserId !== null && (
+        <StatusEmoji status={statusFor(otherUserId)} className="ml-1.5" />
       ),
+      draft: showsDraft(channel, unreadCount),
       to: `/organizations/${organizationId}/channels/${channel.id}`,
       isActive: (pathname: string) =>
         pathname.includes(`/channels/${channel.id}`),

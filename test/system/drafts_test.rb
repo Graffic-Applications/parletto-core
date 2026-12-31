@@ -24,7 +24,7 @@ class DraftsSystemTest < ApplicationSystemTestCase
     composer = find(COMPOSER)
     composer.click
     composer.send_keys("Half a thought")
-    within(sidebar_row(@first)) { assert_selector "[data-testid='draft-marker']", text: "Draft" }
+    within(sidebar_row(@first)) { assert_selector "[data-testid='draft-marker'][aria-label='Draft']" }
 
     sidebar_row(@second).click
     assert_current_path organization_organization_channel_path(@organization, @second)
@@ -52,6 +52,31 @@ class DraftsSystemTest < ApplicationSystemTestCase
 
     drafts_link.click
     assert_text "No drafts. Anything you type and don't send shows up here."
+  end
+
+  # As in Slack the unread row wins, and the pencil shows once it's read,
+  # on the open channel's row too (PCORE-921)
+  test "the pencil waits until the channel is read" do
+    other = create_user("drafts-system-other@example.com", "Drafts Other")
+    OrganizationMembership.create!(user: other, organization: @organization, role: "member")
+    ChannelMembership.find_or_create_by!(user: other, channel: @second)
+    ChannelMembership.find_by!(user: @user, channel: @second).update!(last_read_at: 1.hour.ago)
+    Message.create!(user: other, channel: @second, content: "<div>Something new</div>")
+    Draft.create!(user: @user, organization: @organization, channel: @second, body: "<div>Waiting here</div>")
+
+    visit organization_organization_channel_path(@organization, @first)
+    assert_selector "main", style: { transform: "none" }
+    within(sidebar_row(@second)) do
+      assert_selector "[data-sidebar-unread]"
+      assert_no_selector "[data-testid='draft-marker']"
+    end
+
+    sidebar_row(@second).click
+    assert_selector COMPOSER, text: "Waiting here"
+    within(sidebar_row(@second)) do
+      assert_no_selector "[data-sidebar-unread]"
+      assert_selector "[data-testid='draft-marker'][aria-label='Draft']"
+    end
   end
 
   private
