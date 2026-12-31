@@ -8,6 +8,10 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+### Added
+
+- Ctrl+U (⌘U on a Mac) in a channel, DM or thread composer opens the file chooser, the same one the attach button's Upload from your computer (File on a phone) opens, as in Slack. Ctrl/⌘+Shift+U still adds a link. Listed under Composer in the keyboard shortcuts dialog (PCORE-941).
+
 ## [0.1.47] - 2026-12-31
 
 More of Slack's ways in: the composer takes /collapse and /expand, /who, /remove @person (or /kick) and /rename; Alt+click on a message marks the channel unread from it; Alt+Shift+↑/↓ open the previous or next unread channel or DM; ⌘/Ctrl+Shift+\ reacts to the latest message; and ⌘/Ctrl+Shift+Y opens Set a status while ⌘/Ctrl+Shift+L opens the channel browser. Upgrading from v0.1.46 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: /remove and /rename use the same calls and permissions as Remove from channel and the Rename dialog. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0146--v0147).

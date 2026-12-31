@@ -31,6 +31,8 @@ export interface UseTrixShortcutsOptions {
   isAutocompleteOpen?: boolean;
   /** If true, disable all shortcuts. */
   disabled?: boolean;
+  /** Cmd/Ctrl+U: opens the attach button's file chooser, as Slack's. */
+  onAttachFiles?: () => void;
 }
 
 export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
@@ -39,6 +41,7 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
     onSubmit,
     isAutocompleteOpen = false,
     disabled = false,
+    onAttachFiles,
   } = options;
 
   useEffect(() => {
@@ -79,6 +82,20 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
           }
           return;
         }
+      }
+
+      // Without Shift, U uploads a file; this also keeps Chrome's Ctrl+U
+      // (view source) from opening
+      if (
+        event.code === "KeyU" &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey &&
+        !event.altKey &&
+        onAttachFiles
+      ) {
+        event.preventDefault();
+        onAttachFiles();
+        return;
       }
 
       if (event.key === "Enter" && !event.shiftKey) {
@@ -141,5 +158,5 @@ export const useTrixShortcuts = (options: UseTrixShortcutsOptions) => {
       editorElement.removeEventListener("keydown", onKeyDown);
       editorElement.removeEventListener("beforeinput", onBeforeInput, true);
     };
-  }, [editorRef, onSubmit, isAutocompleteOpen, disabled]);
+  }, [editorRef, onSubmit, isAutocompleteOpen, disabled, onAttachFiles]);
 };
