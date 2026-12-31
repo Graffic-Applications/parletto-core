@@ -906,6 +906,7 @@ const ChannelShowPageContent: React.FC = () => {
             channelName={channel.name}
             canRemoveMembers={!!channel.can_remove_members}
             canEditManagers={!!channel.can_edit_managers && !channel.archived}
+            managers={channel.managers}
           />
           <RemoveChannelMemberDialog
             channelId={channelId}

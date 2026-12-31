@@ -684,6 +684,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
                 onAddPeople={closeThen(onAddPeople)}
                 canRemoveMembers={canRemoveMembers}
                 canEditManagers={canEditManagers}
+                managers={channel.managers}
                 renderSummary={summary}
               />
             </div>

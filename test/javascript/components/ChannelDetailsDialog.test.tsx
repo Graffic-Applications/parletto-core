@@ -596,11 +596,15 @@ describe("ChannelDetailsDialog", () => {
       { id: 5, name: "Gus", guest: true },
     ]);
     setManager.mockReset().mockResolvedValue({ success: true });
-    await render();
+    await render(channel({ managers: [{ id: 1, name: "Ada" }, { id: 2, name: "Bea" }] }));
     await openDetails();
     await click(tab("Members"));
 
-    expect(panel().textContent).toContain("Channel Manager");
+    const rows = Array.from(panel().querySelectorAll("li"));
+    expect(rows[0].textContent).toContain("Ada (you)");
+    expect(rows[0].textContent).toContain("Channel Manager");
+    expect(rows[1].textContent).toContain("Channel Manager");
+    expect(rows[2].textContent).not.toContain("Channel Manager");
     expect(buttonNamed("Make Gus channel manager")).toBeUndefined();
     await click(buttonNamed("Make Cy channel manager")!);
     expect(setManager).toHaveBeenCalledWith(3, 4, true);

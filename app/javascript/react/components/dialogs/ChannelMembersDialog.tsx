@@ -35,6 +35,9 @@ interface ChannelMembersListProps {
   // The channel's can_edit_managers: "Make channel manager" and "Remove as
   // channel manager" on each member (PCORE-980)
   canEditManagers?: boolean;
+  // The channel's managers, for "Channel Manager" on the user's own row,
+  // which the members endpoint leaves out
+  managers?: { id: number }[];
 }
 
 interface MemberRowProps {
@@ -138,6 +141,7 @@ export const ChannelMembersList: React.FC<
   channelName,
   canRemoveMembers = false,
   canEditManagers = false,
+  managers,
 }) => {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -226,6 +230,7 @@ export const ChannelMembersList: React.FC<
             <MemberRow
               name={`${user.name} (you)`}
               email={user.email}
+              manager={!!managers?.some((manager) => manager.id === user.id)}
               online={isOnline(user.id)}
               status={statusFor(user.id)}
             />
