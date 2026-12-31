@@ -123,7 +123,10 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
 
     active_element.send_keys([ mod, "," ])
     assert_current_path "/user/settings"
-    active_element.send_keys(back)
+    # The settings pages are outside Layout, so Mod+[ there is the browser's
+    # own back, which chromedriver's keys never trigger (PCORE-965)
+    assert_field "Display Name"
+    page.go_back
     assert_current_path organization_organization_channel_path(@organization, @alpha)
     assert_composer_focused(@alpha)
 
