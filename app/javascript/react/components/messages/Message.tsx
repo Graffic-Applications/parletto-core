@@ -42,6 +42,7 @@ import { useChannelPins } from "../../contexts/ChannelPinsContext";
 import { useBlockedUsers } from "../../contexts/BlockedUsersContext";
 import { useCustomEmoji } from "../../contexts/CustomEmojiContext";
 import { renderCustomEmoji } from "../../lib/utils/customEmoji";
+import { isEmojiOnly, JUMBO_EMOJI_CLASS } from "../../lib/utils/emojiOnly";
 import { highlightKeywords } from "../../lib/utils/keywordHighlight";
 import {
   hasGroupMention,
@@ -236,6 +237,11 @@ export const Message: React.FC<MessageProps> = ({
         )
       ),
     [message.content, customEmojis, keywords, ownName, ownGroups]
+  );
+  // Only emoji, up to 23 of them, show large, as Slack's jumbomoji
+  const emojiOnly = useMemo(
+    () => !message.forwarded && isEmojiOnly(renderedHtml),
+    [renderedHtml, message.forwarded]
   );
   const organizationContext = useOptionalOrganization();
   // The reader can hide its images, video and link preview, on this device
@@ -727,7 +733,9 @@ export const Message: React.FC<MessageProps> = ({
               ) : (
                 <div
                   ref={messageContentRef}
-                  className="prose prose-sm max-w-none"
+                  className={`prose prose-sm max-w-none${
+                    emojiOnly ? ` ${JUMBO_EMOJI_CLASS}` : ""
+                  }`}
                   data-long-text={longText.state}
                   dangerouslySetInnerHTML={{ __html: contentHtml }}
                 />
