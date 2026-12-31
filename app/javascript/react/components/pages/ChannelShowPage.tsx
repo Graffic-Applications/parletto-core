@@ -1165,6 +1165,9 @@ const ChannelShowPageContent: React.FC = () => {
                 onReactLatest={(editor) =>
                   messageListRef.current?.reactToLatestMessage(editor) ?? false
                 }
+                onFocusMessages={(editor) =>
+                  messageListRef.current?.focusLatestMessage(editor) ?? false
+                }
               />
             )}
           </div>

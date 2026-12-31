@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
   useEffect,
+  useId,
   useMemo,
 } from "react";
 import { Message as MessageType } from "../../types";
@@ -74,6 +75,7 @@ import {
   withMediaToggle,
 } from "../../lib/utils/collapsibleMedia";
 import type { ViewerImage } from "../dialogs/ImageDialog";
+import { MESSAGE_ROW_FOCUS_CLASS } from "../../lib/utils/messageFocus";
 
 // So a message without choices passes the same list on every render
 const NO_CHOICES: never[] = [];
@@ -125,7 +127,7 @@ const SystemMessageLine: React.FC<{
       aria-label={`${text}, ${time}`}
       className={`${
         compact ? "pl-4" : "pl-16"
-      } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 min-w-0 break-words [overflow-wrap:anywhere]`}
+      } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 min-w-0 break-words [overflow-wrap:anywhere] ${MESSAGE_ROW_FOCUS_CLASS}`}
       data-message-id={message.id}
       {...{ [SYSTEM_MESSAGE_MARKER]: message.kind }}
     >
@@ -200,6 +202,8 @@ export const Message: React.FC<MessageProps> = ({
   // A blocked person's message shows collapsed until clicked
   const [revealed, setRevealed] = useState(false);
   const messageContentRef = useRef<HTMLDivElement | null>(null);
+  // The text, read out after the author and time when the row has focus
+  const textId = useId();
   // Previewing a channel before joining it: nothing to act on
   const readOnly = useContext(ChannelPreviewContext);
 
@@ -477,7 +481,7 @@ export const Message: React.FC<MessageProps> = ({
         aria-label={`Message from a blocked user, ${time}`}
         className={`${
           compact ? "pl-4" : "pl-16"
-        } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2`}
+        } pr-4 py-1 text-sm text-gray-500 flex flex-wrap items-baseline gap-x-2 ${MESSAGE_ROW_FOCUS_CLASS}`}
         data-message-id={message.id}
         data-blocked-message
       >
@@ -573,8 +577,11 @@ export const Message: React.FC<MessageProps> = ({
           images keep their own callout, as they don't open the sheet */}
       {/* Each message is an article named by its author and time, so a
           screen reader can step through the log one message at a time */}
+      {/* Shift+Tab from the composer focuses it, ↑/↓ the others
+          (useMessageRovingFocus): the ring and the hover bar show */}
       <article
         aria-label={`${authorName}, ${time}`}
+        aria-describedby={textId}
         // Compact: 2px between grouped rows instead of 8px
         className={`flex px-4 ${
           compact
@@ -586,7 +593,7 @@ export const Message: React.FC<MessageProps> = ({
               }`
         } group relative hover:bg-gray-100 pointer-coarse:touch-pan-y pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] pointer-coarse:[&_a]:[-webkit-touch-callout:default] pointer-coarse:[&_img]:[-webkit-touch-callout:default] ${
           isHighlighted ? "bg-gray-100" : pin ? "bg-yellow-50" : ""
-        }`}
+        } ${MESSAGE_ROW_FOCUS_CLASS}`}
         data-message-id={message.id}
         data-pinned={pin ? "" : undefined}
         ref={swipeToReply.rowRef}
@@ -737,7 +744,10 @@ export const Message: React.FC<MessageProps> = ({
               </div>
             )}
             {!compact && broadcastLine}
-            <div className="message-prose min-w-0 break-words [overflow-wrap:anywhere]">
+            <div
+              id={textId}
+              className="message-prose min-w-0 break-words [overflow-wrap:anywhere]"
+            >
               {message.deleted ? (
                 // Show deleted chip for everyone, but make it clickable for owners
                 isOrganizationOwner ? (
