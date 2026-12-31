@@ -31,6 +31,11 @@ class ChannelMembership < ApplicationRecord
     self.notification_level = ActiveModel::Type::Boolean.new.cast(value) ? "muted" : "all"
   end
 
+  # The channel's creator is its first manager (PCORE-980), however they
+  # join it: creating it, an import, or coming back after leaving. Never
+  # in a DM, which has no managers.
+  before_create { self.manager = true if channel && !channel.dm? && channel.created_by_id == user_id }
+
   # Leaving the channel cancels the messages they scheduled in it
   after_destroy { ScheduledMessage.cancel_pending_for(user: user_id, channels: channel_id) }
 

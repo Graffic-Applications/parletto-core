@@ -544,9 +544,19 @@ export interface ChannelWithMembership extends Channel {
   // and no bot (Channel#convert_to_channel_error)
   can_convert_to_channel?: boolean;
   // Whether the current user may remove others from it: organization
-  // owners and its creator, never in General or a DM
+  // owners and its managers, never in General or a DM
   // (Channel#members_removable_by?)
   can_remove_members?: boolean;
+  // Whether the current user may turn "Only owners can post" on or off:
+  // organization owners and its managers
+  // (Channel#posting_restriction_editable_by?)
+  can_set_posting_restriction?: boolean;
+  // Whether the current user may make members channel managers or remove
+  // them: organization owners and its managers (PCORE-980)
+  can_edit_managers?: boolean;
+  // GET /api/v1/channels/:id only, the About tab's "Managed by": Slack's
+  // Channel Managers, with the creator's rights in it (PCORE-980)
+  managers?: { id: number; name: string }[];
   // GET /api/v1/channels/:id only, for the channel intro: who created it
   // (null when no creator is recorded) and whether it is General
   created_by?: { id: number; name: string } | null;

@@ -209,7 +209,7 @@ class Channel < ApplicationRecord
   end
 
   # Check if user can archive this channel
-  # Only organization owners/admins or channel creator can archive
+  # Only organization owners/admins or the channel's managers can archive
   # General channel and DMs cannot be archived (a revoked bot's DM is
   # archived by the system, for good)
   def can_be_archived_by?(user)
@@ -217,7 +217,7 @@ class Channel < ApplicationRecord
     return false if general? # General channel cannot be archived
     return false if dm?
 
-    user.owner_of?(organization) || created_by_id == user.id
+    user.owner_of?(organization) || managed_by?(user)
   end
 
   # Check if user can delete this channel
@@ -233,15 +233,15 @@ class Channel < ApplicationRecord
 
   # Check if user can add members to or rename this channel (the caller
   # must already be a member). DMs are never edited: a different set of
-  # people is a new DM. Private channels need an organization owner or the
-  # channel creator; public channels are open to any member. Guests edit
-  # none.
+  # people is a new DM. Private channels need an organization owner or one
+  # of the channel's managers; public channels are open to any member.
+  # Guests edit none.
   def can_be_edited_by?(user)
     return false unless user
     return false if dm? || user.guest_of?(organization)
     return true if public_channel?
 
-    user.owner_of?(organization) || created_by_id == user.id
+    user.owner_of?(organization) || managed_by?(user)
   end
 
   # Whether an @mention by +user+ adds someone who isn't in the channel:
@@ -254,7 +254,7 @@ class Channel < ApplicationRecord
   end
 
   # Who may remove someone else from the channel ("Remove from channel"):
-  # organization owners and the channel's creator, as for archiving. Not
+  # organization owners and the channel's managers, as for archiving. Not
   # in General, which everyone stays in, a DM or an archived channel, and
   # never by a guest or a bot.
   def members_removable_by?(user)
@@ -264,20 +264,54 @@ class Channel < ApplicationRecord
     membership = user.organization_membership_for(organization)
     return false if membership.nil? || membership.guest?
 
-    membership.owner? || created_by_id == user.id
+    membership.owner? || managed_by?(user)
   end
 
   # Who may turn the "Bo joined" and "Bo left" lines off or on (channel
   # details' "Show when people join or leave", PCORE-825): organization
-  # owners and the channel's creator, Slack's channel managers. General
-  # included, never in a DM or an archived channel, by a guest or a bot.
+  # owners and the channel's managers. General included, never in a DM or
+  # an archived channel, by a guest or a bot.
   def join_leave_messages_editable_by?(user)
     return false if user.nil? || user.bot? || dm? || archived?
 
     membership = user.organization_membership_for(organization)
     return false if membership.nil? || membership.guest?
 
-    membership.owner? || created_by_id == user.id
+    membership.owner? || managed_by?(user)
+  end
+
+  # Slack's Channel Managers (PCORE-980): members with the creator's rights
+  # in this channel, renaming, the topic, removing people, archiving,
+  # posting permissions, join and leave lines and making it private. Its
+  # creator is the first one. Never in a DM, and never a guest or a bot.
+  def managed_by?(user)
+    return false if user.nil? || dm?
+
+    manager_user_ids.include?(user.id)
+  end
+
+  # The managers' user ids, read once per record: GET .../channels/:id asks
+  # for several rights at once
+  def manager_user_ids
+    @manager_user_ids ||= channel_memberships.where(manager: true).pluck(:user_id).to_set
+  end
+
+  def reload(*)
+    @manager_user_ids = nil
+    super
+  end
+
+  # Who may make a member a manager or remove one ("Make channel manager",
+  # "Remove as channel manager"): organization owners and the managers,
+  # as in Slack. Not in a DM or an archived channel, never by a guest or a
+  # bot.
+  def managers_editable_by?(user)
+    return false if user.nil? || user.bot? || dm? || archived?
+
+    membership = user.organization_membership_for(organization)
+    return false if membership.nil? || membership.guest?
+
+    membership.owner? || managed_by?(user)
   end
 
   # Same as editing, except General keeps its name (see general_name_unchanged)
@@ -295,19 +329,31 @@ class Channel < ApplicationRecord
     user.owner_of?(organization)
   end
 
-  # Only organization owners turn it on or off, and never in a DM
+  # Organization owners and, as in Slack ("Adjust channel posting
+  # permissions"), the channel's managers turn it on or off, never in a DM
   def posting_restriction_editable_by?(user)
-    return false unless user
+    return false if user.nil? || dm?
 
-    !dm? && user.owner_of?(organization)
+    owner_or_manager?(user)
   end
 
-  # "Change to a private channel" (PCORE-828): organization owners only,
-  # never a bot
+  # "Change to a private channel" (PCORE-828): organization owners and, as
+  # in Slack, the channel's managers, never a bot or a guest (who can't
+  # make private channels)
   def privacy_editable_by?(user)
     return false if user.nil? || user.bot?
 
-    user.owner_of?(organization)
+    owner_or_manager?(user)
+  end
+
+  # An organization owner, or one of the channel's managers who is neither
+  # a guest nor a bot, in one query for the role
+  def owner_or_manager?(user)
+    membership = user.organization_membership_for(organization)
+    return false if membership.nil?
+    return true if membership.owner?
+
+    !membership.guest? && !user.bot? && managed_by?(user)
   end
 
   # Why the channel can't be made private, or nil if it can: only an active
@@ -349,6 +395,8 @@ class Channel < ApplicationRecord
       self.description = description unless description.nil?
       raise ActiveRecord::Rollback unless save
 
+      # Its creator is its first manager
+      channel_memberships.where(user_id: user.id).update_all(manager: true)
       channel_memberships.where.not(closed_at: nil).update_all(closed_at: nil)
       true
     end || false

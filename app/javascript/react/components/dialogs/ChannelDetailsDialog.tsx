@@ -101,6 +101,9 @@ interface ChannelDetailsDialogProps {
   // computer's only, as a phone has the header's Search
   onSearchInChannel?: () => void;
   canRemoveMembers?: boolean;
+  // "Make channel manager" and "Remove as channel manager" in the Members
+  // tab, and "Managed by"'s Edit (PCORE-980)
+  canEditManagers?: boolean;
 }
 
 const actionClass =
@@ -323,6 +326,7 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
   onAddPeople,
   onSearchInChannel,
   canRemoveMembers = false,
+  canEditManagers = false,
 }) => {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   // Run once it has closed, for what focuses something outside it (the
@@ -417,6 +421,32 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
               : `On ${formatCreatedOn(channel.created_at)}`}
           </dd>
         </div>
+        {!isDM && channel.managers && (
+          <div>
+            <dt className="flex items-center justify-between font-medium text-gray-900">
+              Managed by
+              {canEditManagers && tabs.includes("members") && (
+                <button
+                  type="button"
+                  onClick={() => onTabChange("members")}
+                  aria-label="Edit channel managers"
+                  className="inline-flex items-center gap-1 rounded px-2 py-1 min-h-11 md:min-h-0 text-sm font-normal text-parletto-plum hover:bg-gray-50 cursor-pointer"
+                >
+                  <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                  Edit
+                </button>
+              )}
+            </dt>
+            <dd
+              data-testid="channel-details-managers"
+              className={`mt-0.5 break-words ${channel.managers.length ? "text-gray-700" : "text-gray-400"}`}
+            >
+              {channel.managers.length
+                ? channel.managers.map((manager) => manager.name).join(", ")
+                : "No channel managers"}
+            </dd>
+          </div>
+        )}
         {memberCount !== undefined && (
           <div>
             <dt className="font-medium text-gray-900">Members</dt>
@@ -653,6 +683,8 @@ export const ChannelDetailsDialog: React.FC<ChannelDetailsDialogProps> = ({
                 channelName={channel.name}
                 onAddPeople={closeThen(onAddPeople)}
                 canRemoveMembers={canRemoveMembers}
+                canEditManagers={canEditManagers}
+                managers={channel.managers}
                 renderSummary={summary}
               />
             </div>

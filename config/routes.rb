@@ -237,6 +237,8 @@ Rails.application.routes.draw do
           post :mark_read
           get :members
           delete "members/:user_id", to: "channels#remove_member", as: :remove_member
+          # "Make channel manager" and "Remove as channel manager" (PCORE-980)
+          patch "members/:user_id", to: "channels#update_member", as: :update_member
         end
         resources :messages, only: [ :index, :create, :update, :destroy, :show ] do
           # Text search in one channel

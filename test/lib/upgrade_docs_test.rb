@@ -479,7 +479,20 @@ class UpgradeDocsTest < ActiveSupport::TestCase
     assert_includes changelog, "the Android and iOS apps need no new build"
     assert_includes changelog, "1 migration: `20261231094217_add_notification_previews_to_users.rb`"
     assert_includes changelog, "1 migration: `20261231152317_add_alias_targets_to_custom_emojis.rb`"
-    assert_equal "20261231152317", migration_versions.max
+    assert_includes migration_versions, "20261231152317"
+  end
+
+  test "the v0.1.51 -> main note in UPGRADING.md and the Unreleased CHANGELOG name the channel managers migration" do
+    upgrading = Rails.root.join("UPGRADING.md").read[/^### v0\.1\.51 → main\n\n.*?(?=^### |\z)/m]
+    assert_not_nil upgrading, "UPGRADING.md should have a v0.1.51 → main note"
+    assert_includes upgrading, "Until v0.1.52 is released"
+    assert_includes upgrading, "It has 1 new migration,"
+    assert_includes upgrading, "20261231163742_add_manager_to_channel_memberships.rb"
+    assert_includes upgrading, "db:rollback:primary STEP=1"
+    assert_includes upgrading, "can_edit_managers"
+    changelog = Rails.root.join("CHANGELOG.md").read[/^## \[Unreleased\].*?(?=^## \[)/m]
+    assert_includes changelog, "1 migration: `20261231163742_add_manager_to_channel_memberships.rb`"
+    assert_operator migration_versions.max, :>=, "20261231163742"
   end
 
   private

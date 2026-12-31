@@ -89,6 +89,15 @@ export const channelsService = {
 
   // "Remove from channel": someone else, by an organization owner or the
   // channel's creator
+  // "Make channel manager" and "Remove as channel manager" (PCORE-980)
+  setManager: (id: number, userId: number, manager: boolean) =>
+    api.patch<{
+      success: true;
+      user_id: number;
+      manager: boolean;
+      managers: { id: number; name: string }[];
+    }>(`/api/v1/channels/${id}/members/${userId}`, { manager }),
+
   removeMember: (id: number, userId: number) =>
     api.delete<{ success: true; message: string }>(
       `/api/v1/channels/${id}/members/${userId}`
@@ -156,6 +165,8 @@ export const channelsService = {
         guest?: boolean;
         bot?: boolean;
         addable?: boolean;
+        // A channel manager (PCORE-980)
+        manager?: boolean;
       }>
     >(
       `/api/v1/channels/${id}/members`,
