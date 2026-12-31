@@ -77,6 +77,35 @@ class MarkUnreadSystemTest < ApplicationSystemTestCase
     within(channel_link) { assert_no_selector "span.sr-only", text: "unread", visible: :all }
   end
 
+  # Alt+click (Option+click) does what the menu's "Mark unread" does, as in Slack (PCORE-936)
+  test "Alt+click on a message marks the channel unread from it" do
+    other = create_channel("mark-unread-elsewhere")
+    ChannelMembership.find_or_create_by!(user: @user, channel: other)
+
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    within("#messages") { assert_text "Line 5" }
+
+    # A plain click on the text does nothing
+    find("#messages [data-message-id='#{@messages[2].id}']", text: "Line 3").click
+    sleep 0.5
+    assert_equal 0, @membership.reload.unread_count
+
+    find("#messages [data-message-id='#{@messages[2].id}'] .prose", text: "Line 3").click(:alt)
+    assert_badge 3
+
+    # Another channel, then back: the line sits above the third-from-last
+    find("nav a[href='#{organization_organization_channel_path(@organization, other)}']").click
+    assert_current_path organization_organization_channel_path(@organization, other)
+    assert_badge 3
+    assert_equal 3, @membership.reload.unread_count
+    channel_link.click
+    within("#messages") do
+      assert_selector "[role='separator'][aria-label='New messages'] + [data-message-id='#{@messages[2].id}']"
+      assert_selector "[role='separator']", count: 1
+    end
+  end
+
   private
 
   def assert_until(timeout: 5)

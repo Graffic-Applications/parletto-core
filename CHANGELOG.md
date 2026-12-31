@@ -10,6 +10,15 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ### Added
 
+- Slack's /collapse and /expand, /who, /remove @person (or /kick) and /rename in the composer. /collapse hides every image, video and link preview in the open conversation and /expand shows them again, for this session; a message toggled afterwards keeps its own state. /who lists the conversation's members in a notice only you see. /remove asks "Remove Bo from #channel?" as Remove from channel does. /rename new-name renames the channel with the Rename dialog's checks, and /rename alone opens that dialog. Neither works in a DM, and both follow the same permissions as the channel details. The composer's command list and the keyboard shortcuts dialog list them. No migration, no API change (PCORE-933).
+- Alt+click (Option+click on a Mac) on a message in a channel or DM marks the channel unread from that message, as in Slack and as "Mark unread" in the message's menu: the "New messages" line and the sidebar badge start there. A click on a link, button, reaction, image or the thread replies keeps its own behaviour, an Alt+click on a link doesn't download it, and nothing happens while text is selected or in the thread panel. The keyboard shortcuts dialog lists it. No migration, no API change (PCORE-936).
+
+## [0.1.46] - 2026-12-31
+
+Slack's formatting keys work in the composer (⌘/Ctrl+Shift+X, C, 8, 7, 9 and U), Slack's navigation keys open Unreads, Threads, Mentions, Saved, Drafts and a new DM and go back and forward, an "N Pinned" pill starts a channel's bookmarks bar and opens its pinned messages, "(edited)" tells when a message was last edited, and a message of only emoji shows them large, all as in Slack. Upgrading from v0.1.45 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. The only API change is additive: edited messages in people's reads gain an `edited_at` field (bot reads leave it out). The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0145--v0146).
+
+### Added
+
 - Formatting keys in the composer, as in Slack: ⌘/Ctrl+Shift+X strikethrough, ⌘/Ctrl+Shift+C code, ⌘/Ctrl+Shift+8 bulleted list, ⌘/Ctrl+Shift+7 numbered list, ⌘/Ctrl+Shift+9 quote and ⌘/Ctrl+Shift+U add a link, in the channel, thread and edit composers. They go by the key's place, so they work on layouts where Shift+7 types another symbol. The keyboard shortcuts dialog lists them, with ⌘/Ctrl+B bold and ⌘/Ctrl+I italic. No migration, no API change (PCORE-927).
 - "N Pinned" starts a channel's bookmarks bar while anything is pinned, as in Slack: a pin icon and the count ("1 Pinned"), which opens the pinned messages newest first (a bottom sheet on a phone, where the bar shows only this). Choosing one jumps to it in the channel, highlighted. The count and the open list follow pins and unpins live, and the bar now shows for a channel with pins but no bookmarks. No migration, no API change (PCORE-931).
 - Navigation keys, as in Slack: ⌘/Ctrl+Shift+A opens Unreads, ⌘/Ctrl+Shift+T Threads, ⌘/Ctrl+Shift+M Your Mentions, ⌘/Ctrl+Shift+S Saved, ⌘/Ctrl+Shift+D Drafts and ⌘/Ctrl+Shift+K the New message people picker, which opens an existing direct message or starts one. ⌘+[ and ⌘+] on macOS, Alt+← and Alt+→ elsewhere, go back and forward through the pages visited, and do nothing at either end rather than leave the app. They work from the composer, not in other text fields or while a dialog or the channel search is open. The keyboard shortcuts dialog lists them. No migration, no API change (PCORE-929).
@@ -1224,7 +1233,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...HEAD
+[0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
 [0.1.45]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.44...v0.1.45
 [0.1.44]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.43...v0.1.44
 [0.1.43]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.42...v0.1.43

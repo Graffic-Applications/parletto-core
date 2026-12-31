@@ -90,8 +90,8 @@ const systemMessageText = (html: string): string =>
 // Below Tailwind's sm, where the hover toolbar is hidden and the sheet shows
 export const PHONE_LAYOUT_QUERY = "(max-width: 639.98px)";
 
-// A long press on these keeps its own behaviour (a link's or an image's
-// native menu, a button's tap)
+// A long press or an Alt+click on these keeps its own behaviour (a link's or
+// an image's native menu, a button's tap)
 const NATIVE_PRESS_SELECTOR =
   "a[href], img, video, audio, button, input, textarea, select, label, [role='button'], [contenteditable='true']";
 
@@ -249,7 +249,8 @@ export const Message: React.FC<MessageProps> = ({
   const { collapsed: mediaCollapsed, toggle: toggleMedia } = useCollapsedMedia(
     contextUser?.id ?? currentUserId,
     organizationContext?.currentOrganization?.id ?? organizationId,
-    message.id
+    message.id,
+    message.channel_id
   );
   const { html: contentHtml, media } = useMemo(
     () => withMediaToggle(renderedHtml, mediaCollapsed),
@@ -494,6 +495,33 @@ export const Message: React.FC<MessageProps> = ({
     );
   }
 
+  // Alt+click (Option+click) on the row marks the channel unread from this
+  // message, as Slack and "Mark unread" in its menu do. Links, buttons,
+  // reactions, images and the thread footer keep their own click, and a
+  // text selection is left alone.
+  const canMarkUnread =
+    !!onMarkUnread &&
+    !readOnly &&
+    !inThreadPanel &&
+    !message.deleted &&
+    message.thread_root_id === null;
+  const handleRowClick = (e: React.MouseEvent<HTMLElement>) => {
+    if (!canMarkUnread || !e.altKey) return;
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const target = e.target as Element;
+    // From a menu or dialog portaled out of the row
+    if (!e.currentTarget.contains(target)) return;
+    const interactive = target.closest(NATIVE_PRESS_SELECTOR);
+    if (interactive && e.currentTarget.contains(interactive)) {
+      // Alt+click on a link would download it instead
+      if (interactive.closest("a[href]")) e.preventDefault();
+      return;
+    }
+    if (hasTextSelection()) return;
+    e.preventDefault();
+    onMarkUnread(message.id);
+  };
+
   // Context menu - show for all messages, unless previewing
   const contextMenu = !readOnly && (
     <MessageContextMenu
@@ -562,6 +590,7 @@ export const Message: React.FC<MessageProps> = ({
         data-message-id={message.id}
         data-pinned={pin ? "" : undefined}
         ref={swipeToReply.rowRef}
+        onClick={handleRowClick}
         {...longPressHandlers}
         {...swipeToReply.handlers}
       >
