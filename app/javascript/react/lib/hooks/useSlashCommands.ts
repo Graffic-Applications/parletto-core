@@ -8,6 +8,7 @@ import { ApiError } from "../api";
 import { channelsService } from "../services/channels";
 import { channelCommandsService } from "../services/channelCommands";
 import { usersService } from "../services/users";
+import { setConversationMediaCollapsed } from "./useCollapsedMedia";
 import { useManualAway } from "./useManualAway";
 import { useNotificationsPause } from "./useNotificationsPause";
 import { reportChannelNotFound } from "../utils/channelAccess";
@@ -27,6 +28,7 @@ import {
   SLASH_COMMANDS,
   stripLeadingText,
   takePeople,
+  whoList,
   type SlashCommand,
   type SlashCommandName,
 } from "../utils/slashCommands";
@@ -43,9 +45,12 @@ export const channelCommandsQueryKey = (channelId: number) => [
   channelId,
 ];
 
+// /who's list stays up long enough to read
+const WHO_TOAST_MS = 10000;
+
 /**
- * The channel page's own actions, so /mute, /leave, /archive and /search
- * do what its menus do (the same confirmations and toasts). Left out
+ * The channel page's own actions, so /mute, /leave, /archive, /rename,
+ * /remove and /search do what its menus do (the same confirmations and toasts). Left out
  * where there is no channel page around the composer: those commands
  * aren't offered there.
  */
@@ -59,6 +64,14 @@ export interface SlashChannelActions {
   canAddPeople?: boolean;
   /** Opens search with the text; the sidebar search by default */
   search?: (query: string) => void;
+  /** For /who and /rename */
+  channelName?: string;
+  /** Opens Rename channel; only where renaming is allowed */
+  openRename?: () => void;
+  /** After /rename, as the Rename dialog's own success */
+  onRenamed?: (channel: Channel) => void;
+  /** Asks "Remove Bo from #design?" first; only where removing is allowed */
+  removeMember?: (person: { id: number; name: string }) => void;
 }
 
 /** Offered only with their channel action */
@@ -70,6 +83,9 @@ const NEEDS_ACTION: Partial<
   leave: (actions) => !!actions.leave,
   archive: (actions) => !!actions.archive,
   invite: (actions) => !!actions.canAddPeople,
+  rename: (actions) => !!actions.openRename,
+  remove: (actions) => !!actions.removeMember,
+  kick: (actions) => !!actions.removeMember,
 };
 
 interface UseSlashCommandsOptions {
@@ -435,6 +451,91 @@ export const useSlashCommands = ({
           case "search":
             (channelActions?.search ?? openMessageSearch)(args);
             return { handled: true };
+
+          // Every message's collapse chevron at once, for this session
+          case "collapse":
+          case "expand":
+            setConversationMediaCollapsed(channelId, name === "collapse");
+            return { handled: true };
+
+          // Shown to this user only; nothing is sent or stored
+          case "who": {
+            // The endpoint lists everyone but the current user
+            const members = await channelsService.members(channelId);
+            const count = members.length + (user ? 1 : 0);
+            const place =
+              isDirectMessage || !channelActions?.channelName
+                ? "this conversation"
+                : `#${channelActions.channelName}`;
+            toast.info(
+              `${count} ${count === 1 ? "member" : "members"} in ${place}`,
+              {
+                id: "slash-command",
+                description: whoList(
+                  user?.name ?? null,
+                  members.map((member) => member.name)
+                ),
+                duration: WHO_TOAST_MS,
+                closeButton: true,
+              }
+            );
+            return { handled: true };
+          }
+
+          // The members list's Remove from channel, with its confirmation
+          case "remove":
+          case "kick": {
+            if (isDirectMessage) {
+              return refuse("People can't be removed from a direct message");
+            }
+            if (!channelActions?.removeMember) {
+              return refuse("You can't remove people from this channel");
+            }
+            const members = await channelsService.members(channelId);
+            const { found, unknown } = takePeople(
+              args,
+              attachmentMentionNames(html),
+              user ? [...members, { id: user.id, name: user.name }] : members
+            );
+            if (unknown.length > 0) {
+              return refuse(`No one named ${unknown[0]} is in this channel`);
+            }
+            if (found.length === 0) {
+              return refuse(`Add a person, e.g. /${name} @Bo`);
+            }
+            if (found.length > 1) return refuse("Remove one person at a time");
+            if (found[0].id === user?.id) {
+              return refuse("Use /leave to leave this channel");
+            }
+            channelActions.removeMember(found[0]);
+            return { handled: true };
+          }
+
+          // The Rename dialog's checks and call; alone, it opens the dialog
+          case "rename": {
+            if (isDirectMessage) {
+              return refuse("Direct messages can't be renamed");
+            }
+            if (!channelActions?.openRename) {
+              return refuse("You can't rename this channel");
+            }
+            const newName = args.replace(/^#/, "").trim();
+            if (!newName) {
+              channelActions.openRename();
+              return { handled: true };
+            }
+            if (newName === channelActions.channelName) {
+              return refuse(`This channel is already named #${newName}`);
+            }
+            if (newName.length < 2) {
+              return refuse("Channel name must be at least 2 characters");
+            }
+            const { channel } = await channelsService.update(channelId, {
+              name: newName,
+            });
+            channelActions.onRenamed?.(channel);
+            return { handled: true };
+          }
         }
       } catch (error) {
         if (!reportChannelNotFound(error, channelId)) {

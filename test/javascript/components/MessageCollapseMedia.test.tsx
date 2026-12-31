@@ -12,6 +12,7 @@ import type { Message as MessageType } from "../../../app/javascript/react/types
 import {
   COLLAPSED_MEDIA_LIMIT,
   collapsedMediaStorageKey,
+  setConversationMediaCollapsed,
 } from "../../../app/javascript/react/lib/hooks/useCollapsedMedia";
 import type { MediaToggleMenuItem } from "../../../app/javascript/react/lib/utils/collapsibleMedia";
 
@@ -195,5 +196,35 @@ describe("hiding a message's images, video and link preview", () => {
     expect(ids).toHaveLength(COLLAPSED_MEDIA_LIMIT);
     expect(ids[0]).toBe(101);
     expect(ids[ids.length - 1]).toBe(12);
+  });
+
+  it("/collapse and /expand hide and show a whole conversation, for this session", () => {
+    // Its own channel: the conversation state lasts for the page
+    const ownChannel = (id: number) => message({ id, channel_id: 40 });
+    const other = message({ id: 14, channel_id: 41 });
+    render(
+      <>
+        <Message message={ownChannel(12)} />
+        <Message message={ownChannel(13)} />
+        <Message message={other} />
+      </>
+    );
+    expect(images()).toHaveLength(6);
+
+    act(() => setConversationMediaCollapsed(40, true));
+    // The other conversation keeps its images
+    expect(images()).toHaveLength(2);
+    // Session only: nothing stored
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    // A message shown since keeps its own state, and stores it as before
+    act(() => toggle()!.click());
+    expect(images()).toHaveLength(4);
+
+    act(() => setConversationMediaCollapsed(40, false));
+    expect(images()).toHaveLength(6);
+    act(() => setConversationMediaCollapsed(40, true));
+    expect(images()).toHaveLength(2);
+    act(() => setConversationMediaCollapsed(40, false));
   });
 });
