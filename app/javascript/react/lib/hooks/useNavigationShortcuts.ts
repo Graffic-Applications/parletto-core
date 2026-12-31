@@ -17,10 +17,14 @@ export type NavigationPage =
   | "saved"
   | "drafts"
   | "directMessage"
-  | "browseChannels";
+  | "browseChannels"
+  | "people";
 
 /** Mod+Shift+Y opens "Set a status" with its text focused */
 export type StatusShortcutPage = "status";
+
+/** Mod+, opens Preferences, the user's settings */
+export const PREFERENCES_PATH = "/user/settings";
 
 /** Mod+N opens New message, a blank one with "To:" focused */
 export type NewMessageShortcutPage = "newMessage";
@@ -40,7 +44,11 @@ export type NavigationPaths = Record<NavigationPage, string>;
 export type NavigationShortcut =
   | {
       kind: "page";
-      page: NavigationPage | StatusShortcutPage | NewMessageShortcutPage;
+      page:
+        | NavigationPage
+        | StatusShortcutPage
+        | NewMessageShortcutPage
+        | "preferences";
     }
   | { kind: "history"; delta: -1 | 1 }
   // Mod+G the message search, Mod+F the same in the open conversation
@@ -60,6 +68,7 @@ const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
   d: "drafts",
   k: "directMessage",
   l: "browseChannels",
+  e: "people",
   y: "status",
 };
 
@@ -108,6 +117,7 @@ export const navigationShortcut = (
     const letter = letterOf(event);
     if (letter === "g") return { kind: "search", scoped: false };
     if (letter === "f") return { kind: "search", scoped: true };
+    if (event.key === ",") return { kind: "page", page: "preferences" };
   }
 
   if (isMac) {
@@ -163,11 +173,11 @@ const ignoresShortcut = (
 
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
- * S Saved, D Drafts, K a direct message, L Browse channels, Y Set a status,
- * Mod+N (or Mod+Alt+N) New message, and back and forward through the
- * pages visited. Mod+G opens the message search, and Mod+F the same
- * scoped to the open channel or DM; with none open Mod+F stays the
- * browser's find. Captured, so they work from the composer before Trix.
+ * S Saved, D Drafts, K a direct message, L Browse channels, E People, Y Set a
+ * status, Mod+, Preferences, Mod+N (or Mod+Alt+N) New message, and back and
+ * forward through the pages visited. Mod+G opens the message search, and
+ * Mod+F the same scoped to the open channel or DM; with none open Mod+F stays
+ * the browser's find. Captured, so they work from the composer before Trix.
  */
 export const useNavigationShortcuts = (
   paths: NavigationPaths,
@@ -185,6 +195,7 @@ export const useNavigationShortcuts = (
     drafts,
     directMessage,
     browseChannels,
+    people,
   } = paths;
   // Read at the key press, so a new function each render is no new listener
   const searchScopeRef = useRef(searchScope);
@@ -199,6 +210,7 @@ export const useNavigationShortcuts = (
       drafts,
       directMessage,
       browseChannels,
+      people,
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
@@ -221,7 +233,9 @@ export const useNavigationShortcuts = (
         return;
       }
       const { page } = shortcut;
-      if (page === "status") {
+      if (page === "preferences") {
+        navigate(PREFERENCES_PATH);
+      } else if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
       } else if (page === "newMessage") {
@@ -249,6 +263,7 @@ export const useNavigationShortcuts = (
     drafts,
     directMessage,
     browseChannels,
+    people,
   ]);
 };
 

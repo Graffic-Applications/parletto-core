@@ -114,6 +114,26 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_equal find("#status_text"), page.active_element
   end
 
+  # PCORE-951
+  test "Mod+, opens Preferences and Mod+Shift+E People, and back returns to the channel" do
+    open_channel(@alpha)
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+    mod = mac ? :meta : :control
+    back = mac ? [ :meta, "[" ] : [ :alt, :left ]
+
+    active_element.send_keys([ mod, "," ])
+    assert_current_path "/user/settings"
+    active_element.send_keys(back)
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+    assert_composer_focused(@alpha)
+
+    active_element.send_keys([ mod, :shift, "e" ])
+    assert_current_path "/organizations/#{@organization.id}/people"
+    assert_field "Search people by name or title"
+    active_element.send_keys(back)
+    assert_current_path organization_organization_channel_path(@organization, @alpha)
+  end
+
   # PCORE-949
   test "Mod+N opens New message with To: focused, and again starts a blank one" do
     bo = create_user("keyboard-nav-bo@example.com", "Bo Recipient")

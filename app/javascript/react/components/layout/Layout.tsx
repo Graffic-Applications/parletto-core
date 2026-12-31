@@ -261,9 +261,10 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
   useSidebarStepShortcut(SIDEBAR_NAV_LABEL);
   const queryClient = useQueryClient();
   // Mod+Shift+A/T/M/S/D/K open the sidebar's pages, L the channel browser
-  // and Y "Set a status", Mod+N New message, and Cmd+[ ] or Alt+Left/Right
-  // go back and forward, as in Slack. Mod+G opens the search, and Mod+F starts it with
-  // the open conversation's in: filter, as its header's search does: from
+  // and Y "Set a status", E People, Mod+, Preferences, Mod+N New message,
+  // and Cmd+[ ] or Alt+Left/Right go back and forward, as in Slack. Mod+G
+  // opens the search, and Mod+F starts it with the open conversation's in:
+  // filter, as its header's search does: from
   // the channel's own JSON (a DM's members), else its sidebar entry
   useNavigationShortcuts(
     {
@@ -274,6 +275,7 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
       drafts: draftsPath,
       directMessage: dmsNewPath,
       browseChannels: channelsNewPath,
+      people: peoplePath,
     },
     () => {
       if (!currentChannelId) return null;

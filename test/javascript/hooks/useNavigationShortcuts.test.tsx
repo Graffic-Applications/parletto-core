@@ -59,6 +59,7 @@ const PATHS: NavigationPaths = {
   drafts: "/organizations/7/drafts",
   directMessage: "/organizations/7/dms/new",
   browseChannels: "/organizations/7/channels/new",
+  people: "/organizations/7/people",
 };
 
 describe("navigationShortcut", () => {
@@ -71,6 +72,7 @@ describe("navigationShortcut", () => {
       D: "drafts",
       K: "directMessage",
       L: "browseChannels",
+      E: "people",
       Y: "status",
     };
     Object.entries(letters).forEach(([key, page]) => {
@@ -89,6 +91,17 @@ describe("navigationShortcut", () => {
     expect(
       navigationShortcut(keydown({ key: "Д", code: "KeyL", ctrlKey: true, shiftKey: true }), false)
     ).toEqual({ kind: "page", page: "browseChannels" });
+  });
+
+  // PCORE-951
+  it("maps Cmd+, on macOS and Ctrl+, elsewhere to Preferences", () => {
+    const preferences = { kind: "page", page: "preferences" };
+    expect(navigationShortcut(keydown({ key: ",", metaKey: true }), true)).toEqual(preferences);
+    expect(navigationShortcut(keydown({ key: ",", ctrlKey: true }), false)).toEqual(preferences);
+    expect(navigationShortcut(keydown({ key: ",", ctrlKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: ",", metaKey: true, altKey: true }), true)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "<", ctrlKey: true, shiftKey: true }), false)).toBeNull();
+    expect(navigationShortcut(keydown({ key: "," }), false)).toBeNull();
   });
 
   it("needs the modifiers exactly", () => {
@@ -290,6 +303,31 @@ describe("useNavigationShortcuts", () => {
 
     press({ key: "L", ctrlKey: true, shiftKey: true }, composer);
     expect(pathname).toBe(PATHS.browseChannels);
+  });
+
+  // PCORE-951
+  it("opens Preferences with Mod+, and People with Mod+Shift+E from the composer, not in other fields or dialogs", () => {
+    setPlatform("MacIntel");
+    render();
+    const composer = document.createElement("trix-editor");
+    composer.setAttribute("contenteditable", "");
+    const input = document.createElement("input");
+    document.body.append(composer, input);
+
+    expect(press({ key: ",", metaKey: true }, input).defaultPrevented).toBe(false);
+    expect(press({ key: "e", metaKey: true, shiftKey: true }, input).defaultPrevented).toBe(false);
+    const holder = document.createElement("div");
+    holder.innerHTML = '<div role="dialog"></div>';
+    document.body.appendChild(holder);
+    expect(press({ key: ",", metaKey: true }, composer).defaultPrevented).toBe(false);
+    expect(press({ key: "e", metaKey: true, shiftKey: true }, composer).defaultPrevented).toBe(false);
+    holder.remove();
+    expect(pathname).toBe("/organizations/7/channels/3");
+
+    expect(press({ key: ",", metaKey: true }, composer).defaultPrevented).toBe(true);
+    expect(pathname).toBe("/user/settings");
+    expect(press({ key: "e", code: "KeyE", metaKey: true, shiftKey: true }, composer).defaultPrevented).toBe(true);
+    expect(pathname).toBe(PATHS.people);
   });
 
   // PCORE-949

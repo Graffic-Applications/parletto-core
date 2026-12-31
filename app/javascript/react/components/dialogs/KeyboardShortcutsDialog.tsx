@@ -57,6 +57,8 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       },
       { combos: [["Mod", "Shift", "L"]], description: "Browse channels" },
       { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
+      { combos: [["Mod", "Shift", "E"]], description: "Open People" },
+      { combos: [["Mod", ","]], description: "Open Preferences" },
       { combos: [["Mod", "G"]], description: "Search messages" },
       {
         combos: [["Mod", "F"]],
