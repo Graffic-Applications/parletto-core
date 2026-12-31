@@ -58,7 +58,39 @@ class ComposerFormatShortcutsTest < ApplicationSystemTestCase
     assert_includes Message.last.content.body.to_html, "run <code>fmt test</code> now"
   end
 
+  # PCORE-966: one key at a time at a human pace, Trix takes inline code off
+  # the caret again after each character, which coded only the first one and
+  # made the second toggle turn code back on
+  test "Ctrl or Cmd+Shift+C codes every character typed one at a time" do
+    visit organization_organization_channel_path(@organization, @channel)
+    composer = find("#{COMPOSER}:focus")
+
+    [ :control, :meta ].each do |modifier|
+      composer.send_keys([ modifier, :shift, "c" ])
+      type_slowly(composer, "codey")
+      composer.send_keys([ modifier, :shift, "c" ])
+      type_slowly(composer, " plain")
+
+      assert_equal "codey plain\n", document_text(composer)
+      within(composer) { assert_selector "code", count: 1, exact_text: "codey" }
+      composer.send_keys(:enter)
+
+      assert_selector "[data-message-id] code", count: modifier == :control ? 1 : 2, exact_text: "codey"
+      html = Message.last.content.body.to_html
+      # Trix writes a space right after code at the start of a line as &nbsp;
+      assert_match %r{<code>codey</code>(?: |&nbsp;)plain}, html
+      assert_equal 1, html.scan("<code>").size, html
+    end
+  end
+
   private
+
+  def type_slowly(composer, text)
+    text.each_char do |char|
+      composer.send_keys(char)
+      sleep 0.15
+    end
+  end
 
   def document_text(composer)
     evaluate_script("arguments[0].editor.getDocument().toString()", composer)
