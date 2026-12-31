@@ -12,6 +12,7 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 - S on the message that has keyboard focus opens Forward for it, as Slack's "share message"; focus comes back to the message when the dialog closes. It does nothing on a deleted message, while typing in the composer or another text field, or while a dialog or menu is open, and Ctrl/⌘+Shift+S still opens Saved. The keyboard shortcuts dialog lists it under Messages. No migration, no API change (PCORE-962).
 - `/shortcuts` in the composer opens the keyboard shortcuts dialog (the same as Ctrl/⌘+/) and `/prefs` opens Preferences, your settings (the same as Ctrl/⌘+,), as in Slack. Neither sends anything, and the composer is cleared. Both are in the list of commands and the dialog's Slash commands section. A thread's reply composer now offers these two, and only these two: anything else starting with "/" is still sent as typed there. No migration, no API change (PCORE-958).
+- `/invite_people` in the composer opens the organization's invite form (Settings → Members, with the email field focused) for its admins, as in Slack. It sends nothing. It is listed in the command list only for admins. Anyone else who types it gets "Only admins can invite people to the organization", and their text stays. No migration, no API change (PCORE-969).
 
 ## [0.1.49] - 2026-12-31
 

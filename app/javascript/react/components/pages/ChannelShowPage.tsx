@@ -763,8 +763,8 @@ const ChannelShowPageContent: React.FC = () => {
     toast.success(`Channel renamed to ${renamed.name}`);
   };
 
-  // The composer's /mute, /leave, /archive, /invite, /rename, /remove and
-  // /search: the menus' own actions and confirmations
+  // The composer's /mute, /leave, /archive, /invite, /rename, /remove,
+  // /search and /invite_people: the menus' own actions and confirmations
   const slashChannelActions: SlashChannelActions = {
     setMuted: (muted) =>
       channelActions.onSetNotificationLevel?.(muted ? "muted" : "all"),
@@ -786,6 +786,14 @@ const ChannelShowPageContent: React.FC = () => {
     removeMember:
       channel.can_remove_members !== false && !isDirectMessage && !previewing
         ? setRemovingMember
+        : undefined,
+    // The invite form on Settings → Members, its email field focused
+    openInvitePeople:
+      isOwner && currentOrganization
+        ? () =>
+            navigate(`/organizations/${currentOrganization.id}/settings/members`, {
+              state: { invitePeople: true },
+            })
         : undefined,
   };
 

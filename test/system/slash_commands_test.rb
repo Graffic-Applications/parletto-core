@@ -323,4 +323,35 @@ class SlashCommandsTest < ApplicationSystemTestCase
 
     assert_equal [ root.id ], @channel.messages.pluck(:id)
   end
+
+  # PCORE-969
+  test "/invite_people opens the organization's invite form for an admin; a member is refused" do
+    bo = add_member("slash-bo@example.com", "Bo Diaz")
+
+    using_session(:bo) do
+      log_in_as(bo)
+      visit organization_organization_channel_path(@organization, @channel)
+      assert_selector "main", style: { transform: "none" }
+      assert_text "Created by Olive Owner"
+      editor = type_command("/invite_people")
+      assert_text "Only admins can invite people to the organization"
+      # The text stays, and nothing is sent
+      assert_includes editor.text, "/invite_people"
+      assert_current_path organization_organization_channel_path(@organization, @channel)
+    end
+
+    editor = find("trix-editor")
+    editor.click
+    editor.send_keys("/invite_")
+    within("[role=listbox][aria-label='Command suggestions']") do
+      assert_selector "[role=option][aria-selected=true]",
+        text: "/invite_peopleInvite people to the organization by email"
+    end
+    editor.send_keys(:enter, :enter)
+
+    assert_current_path "/organizations/#{@organization.id}/settings/members"
+    assert_text "Invite New Member"
+    assert_selector "input#email:focus"
+    assert_equal 0, @channel.messages.written.count
+  end
 end
