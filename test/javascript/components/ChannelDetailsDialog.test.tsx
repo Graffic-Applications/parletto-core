@@ -30,7 +30,7 @@ jest.mock("sonner", () => ({
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
-  channelsService: { members: jest.fn(), removeMember: jest.fn() },
+  channelsService: { members: jest.fn(), removeMember: jest.fn(), setManager: jest.fn() },
 }));
 
 jest.mock("../../../app/javascript/react/lib/services/pins", () => ({
@@ -63,6 +63,7 @@ jest.mock("../../../app/javascript/react/lib/utils/browser_detection", () => ({
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const members = channelsService.members as jest.Mock;
+const setManager = channelsService.setManager as jest.Mock;
 const pinsList = pinsService.list as jest.Mock;
 const filesList = filesService.list as jest.Mock;
 
@@ -123,6 +124,8 @@ describe("ChannelDetailsDialog", () => {
   let container: HTMLDivElement;
   let root: Root;
   let actions: Record<string, jest.Mock>;
+  // The channel's can_edit_managers
+  let canEditManagers: boolean;
 
   // The page's wiring: the header's name opens it on About
   const Page: React.FC<{
@@ -151,6 +154,7 @@ describe("ChannelDetailsDialog", () => {
           onToggleJoinLeaveMessages={actions.onToggleJoinLeaveMessages}
           onMakePrivate={actions.onMakePrivate}
           onConvertToChannel={actions.onConvertToChannel}
+          canEditManagers={canEditManagers}
         />
       </>
     );
@@ -188,6 +192,7 @@ describe("ChannelDetailsDialog", () => {
     click(document.querySelector("button[data-channel-details]")!);
 
   beforeEach(() => {
+    canEditManagers = false;
     actions = {
       onEditTopic: jest.fn(),
       onToggleStar: jest.fn(),
@@ -555,6 +560,64 @@ describe("ChannelDetailsDialog", () => {
     await render();
     await openDetails();
     expect(buttonNamed("Close conversation")).toBeUndefined();
+  });
+
+  // Slack's Channel Managers (PCORE-980)
+  const managedBy = () =>
+    document.querySelector('[data-testid="channel-details-managers"]')?.textContent;
+
+  it("shows who manages the channel in About, with Edit for someone who may change it", async () => {
+    await render(channel({ managers: [{ id: 2, name: "Bea" }, { id: 4, name: "Cy" }] }));
+    await openDetails();
+    expect(managedBy()).toBe("Bea, Cy");
+    expect(buttonNamed("Edit channel managers")).toBeUndefined();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    canEditManagers = true;
+    await render(channel({ managers: [] }));
+    await openDetails();
+    expect(managedBy()).toBe("No channel managers");
+    await click(buttonNamed("Edit channel managers")!);
+    expect(tab("Members").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("has no Managed by in a DM", async () => {
+    await render(channel({ kind: "direct_message", managers: [] }));
+    await openDetails();
+    expect(managedBy()).toBeUndefined();
+  });
+
+  it("makes a member a channel manager, or removes one, from the Members tab", async () => {
+    canEditManagers = true;
+    members.mockResolvedValue([
+      { id: 2, name: "Bea", manager: true },
+      { id: 4, name: "Cy" },
+      { id: 5, name: "Gus", guest: true },
+    ]);
+    setManager.mockReset().mockResolvedValue({ success: true });
+    await render();
+    await openDetails();
+    await click(tab("Members"));
+
+    expect(panel().textContent).toContain("Channel Manager");
+    expect(buttonNamed("Make Gus channel manager")).toBeUndefined();
+    await click(buttonNamed("Make Cy channel manager")!);
+    expect(setManager).toHaveBeenCalledWith(3, 4, true);
+    expect(toast.success).toHaveBeenCalledWith("Cy is now a channel manager");
+
+    await click(buttonNamed("Remove Bea as channel manager")!);
+    expect(setManager).toHaveBeenCalledWith(3, 2, false);
+    expect(toast.success).toHaveBeenCalledWith("Bea is no longer a channel manager");
+  });
+
+  it("offers no manager buttons without can_edit_managers", async () => {
+    members.mockResolvedValue([{ id: 2, name: "Bea", manager: true }]);
+    await render();
+    await openDetails();
+    await click(tab("Members"));
+    expect(panel().textContent).toContain("Channel Manager");
+    expect(buttonNamed("Remove Bea as channel manager")).toBeUndefined();
   });
 });
 

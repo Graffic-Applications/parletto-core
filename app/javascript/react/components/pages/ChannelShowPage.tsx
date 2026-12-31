@@ -392,10 +392,13 @@ const ChannelShowPageContent: React.FC = () => {
   const canRename = !!channel?.can_rename;
   // Any member of a public channel, creator or owner for a private one
   const canEditTopic = !!channel?.can_edit_description;
-  // Announcement channels: owners set it, and everyone else gets
-  // a notice instead of the composer (the server refuses their posts too)
+  // Announcement channels: owners and the channel's managers set it (the
+  // server decides; owners while it loads from its sidebar entry), and
+  // everyone but owners gets a notice instead of the composer (the server
+  // refuses their posts too)
   const canSetPostingRestriction =
-    isOwner && channel?.kind !== "direct_message";
+    channel?.can_set_posting_restriction ??
+    (isOwner && channel?.kind !== "direct_message");
   const postingRestricted =
     !!channel?.only_owners_can_post && userRole !== undefined && !isOwner;
   // A public channel the user hasn't joined opens read-only, with a Join bar
@@ -862,6 +865,7 @@ const ChannelShowPageContent: React.FC = () => {
                 : () => openMessageSearch(searchInChannelQuery(channel.name))
             }
             canRemoveMembers={!!channel.can_remove_members}
+            canEditManagers={!!channel.can_edit_managers && !channel.archived}
           />
           {/* A phone's tabs get a row of their own under the header */}
           {hasDocs && !isDesktop && (
@@ -901,6 +905,7 @@ const ChannelShowPageContent: React.FC = () => {
             onAddPeople={canAddPeople ? openAddPeople : undefined}
             channelName={channel.name}
             canRemoveMembers={!!channel.can_remove_members}
+            canEditManagers={!!channel.can_edit_managers && !channel.archived}
           />
           <RemoveChannelMemberDialog
             channelId={channelId}

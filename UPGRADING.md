@@ -1438,3 +1438,24 @@ The API changes:
 Rolling back to v0.1.50 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=2` on this version, which removes the alias columns from `custom_emojis` and `users.notification_previews` (people who turned previews off get them back). Delete any aliases first (Organization settings → Emoji): rolled back with them in place, they would stay as custom emoji without an image, which v0.1.50 lists but can't show.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.51 → main
+
+Until v0.1.52 is released, this applies to an upgrade from v0.1.51 to `main`. It has 1 new migration, applied on the first boot. `db/migrate/20261231163742_add_manager_to_channel_memberships.rb` adds `channel_memberships.manager` (boolean, default false, not null), for Slack's Channel Managers, and makes each channel's creator who is still in it its first manager, so nobody loses a right they had. A creator who has left gets no manager row; an organization owner or another manager can make someone a manager there. The usual `bin/backup` before an upgrade is enough:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or pin PARLETTO_IMAGE in .env
+docker compose up -d       # runs the migration, then starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+The API changes:
+
+- **Channel managers:** `PATCH /api/v1/channels/:id/members/:user_id` with `manager` (`true` or `false`) makes a member a channel manager or removes one. Organization owners and the channel's managers may (403 otherwise), from inside the channel (404 otherwise); a DM, an archived channel, a missing `manager`, someone who isn't in the channel, or making a guest or a bot a manager is a 422. It answers with `manager` and the channel's `managers`.
+- **Channel details:** `GET /api/v1/channels/:id` returns `managers` (`id` and `name` of each, empty for a DM), `can_edit_managers` and `can_set_posting_restriction`, and `GET /api/v1/channels/:id/members` gives each person a `manager` flag (not to bots).
+- **Rights:** a manager has what only the creator had besides organization owners: renaming, the topic of a private channel, adding and removing people, "Show when people join or leave" and archiving. As in Slack, managers also turn "Only owners can post" on or off and change a public channel to private, which were owners only. Deleting a channel stays with owners and its creator. A creator removed as manager loses these rights.
+
+Rolling back to v0.1.51 needs no restore: first run `docker compose exec web bin/rails db:rollback:primary STEP=1` on this version, which removes `channel_memberships.manager`. Managers who aren't the creator lose the rights; creators keep theirs, which v0.1.51 reads from the channel itself.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
