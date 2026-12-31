@@ -53,6 +53,12 @@ import { useKeepAtBottom } from "../../lib/hooks/useKeepAtBottom";
 import { isNearBottom } from "../../lib/hooks/useNewItemsPill";
 import { useJumpToPresentPill } from "../../lib/hooks/useJumpToPresentPill";
 import {
+  applyChannelView,
+  type ChannelView,
+  useChannelViewMemory,
+  viewToRestore,
+} from "../../lib/hooks/useChannelViewMemory";
+import {
   UNREAD_DIVIDER_OFFSET_PX,
   unreadJumpPillLabel,
   useMessageListPills,
@@ -213,6 +219,16 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const hasNewerRef = useRef(false);
     hasNewerRef.current = hasNewer;
     const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+    // Switching back to a channel left away from the newest messages: the
+    // view it is put back in (PCORE-923)
+    const [restoredView, setRestoredView] = useState<ChannelView | null>(
+      null,
+    );
+    // The channel the list was last positioned for: until the new one is,
+    // the rows shown are still the previous channel's
+    const [positionedChannelId, setPositionedChannelId] = useState<
+      number | null
+    >(null);
     // Placed once per load, so it stays put while the channel is open
     const [unreadDivider, setUnreadDivider] = useState<UnreadDivider | null>(
       null,
@@ -266,7 +282,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const isOrganizationOwner = userRole === "owner";
     const { user: currentUser, issueAssetCookie } = useAuth();
     const { openThread, closeThread } = useThreadPanel();
-    const { markAsRead, markUnread } = useNotifications();
+    const { markAsRead, markUnread, unreadCounts } = useNotifications();
+    const unreadCountsRef = useRef(unreadCounts);
+    unreadCountsRef.current = unreadCounts;
     const { scrollDelayed } = useScrollToBottom(containerRef);
     // Loading until the messages and the read state are both in: the list
     // is only rendered after that, once there are messages to show
@@ -643,7 +661,10 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     // of the newest page. A missing message falls back to the newest page.
     // "Jump to date" loads the history around the first message on or after
     // a day the same way (an empty channel has no target).
-    const loadAround = async (target: number | Date) => {
+    // Restoring a channel's view (restore) loads the history around its
+    // message the same way, without highlighting it; if that fails, the
+    // channel opens on the newest page as usual.
+    const loadAround = async (target: number | Date, restore = false) => {
       const requestId = loadRequestRef.current;
       try {
         await issueAssetCookie();
@@ -665,7 +686,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           const targetId =
             response.target_id ?? (typeof target === "number" ? target : null);
           setLinkTarget(
-            targetId === null
+            targetId === null || restore
               ? null
               : {
                   id: targetId,
@@ -675,7 +696,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
         }
       } catch (error) {
         if (requestId !== loadRequestRef.current) return;
-        if (
+        if (restore) {
+          setRestoredView(null);
+        } else if (
           !reportChannelNotFound(
             error,
             channelId,
@@ -708,7 +731,7 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setLoading(false);
     };
 
-    const reload = (target?: number | Date) => {
+    const reload = (target?: number | Date, restore?: ChannelView | null) => {
       loadRequestRef.current++;
       loadingOlderRef.current = false;
       prependScrollRef.current = null;
@@ -722,12 +745,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       setOldestId(undefined);
       setHasNewer(false);
       setLinkTarget(null);
+      setRestoredView(restore ?? null);
       setUnreadDivider(null);
       setUnreadPlaced(false);
       followingRef.current = true;
       hideNewMessagesPill();
       if (target) {
         loadAround(target);
+      } else if (restore) {
+        loadAround(restore.anchorId, true);
       } else {
         if (typeof navigator !== "undefined" && navigator.onLine === false) {
           showCachedMessages();
@@ -830,7 +856,15 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
       // the history that is in view rather than jumping to the newest page
       if (loadedChannelRef.current === channelId && !linkedMessageId) return;
       loadedChannelRef.current = channelId;
-      reload(linkedMessageId);
+      // Back to a channel opened earlier in this session: where you left it,
+      // unless it has unread messages or you left it at the bottom
+      reload(
+        linkedMessageId,
+        viewToRestore(channelId, {
+          linkedMessageId,
+          unreadCount: unreadCountsRef.current[channelId],
+        }),
+      );
     }, [channelId, linkedMessageId]);
 
     // The newest page as shown is kept for opening offline (PCORE-879): a
@@ -908,9 +942,9 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     }, [loading, unreadPlaced, readStateReady, loadingOlder, messages]);
 
     // Position the freshly loaded history before the sentinel is shown: at
-    // the bottom, at the "New messages" divider, or at the linked message
+    // the bottom, at the "New messages" divider, at the linked message
     // (the highlight effect then centers it again once a thread panel has
-    // rendered)
+    // rendered), or where you left the channel
     useLayoutEffect(() => {
       if (loading || positioned || !unreadPlaced) return;
       const container = containerRef.current;
@@ -927,11 +961,21 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
           divider.getBoundingClientRect().top -
           container.getBoundingClientRect().top -
           UNREAD_DIVIDER_OFFSET_PX;
+      } else if (container && restoredView) {
+        if (!applyChannelView(container, restoredView)) {
+          container.scrollTop = container.scrollHeight;
+        }
+        followingRef.current = isNearBottom(container);
       } else if (container) {
         container.scrollTop = container.scrollHeight;
       }
       setPositioned(true);
-    }, [loading, positioned, unreadPlaced, linkTarget]);
+      setPositionedChannelId(channelId);
+    }, [loading, positioned, unreadPlaced, linkTarget, restoredView]);
+    useChannelViewMemory(containerRef, channelId, {
+      active: listMounted && positioned && positionedChannelId === channelId,
+      hasNewer,
+    });
 
     // inView is only updated when the observer next fires, so right after a
     // page is prepended it is still true; check where the sentinel is now
@@ -978,12 +1022,14 @@ export const MessageList = forwardRef<MessageListHandle, MessageListProps>(
     const newestMessageId = messages[messages.length - 1]?.id;
     useEffect(() => {
       if (newestMessageId === undefined || loading || linkTarget) return;
+      if (restoredView) return;
       if (!unreadPlaced || unreadDivider?.newestId === newestMessageId) return;
       followNewest(messages[messages.length - 1]);
     }, [
       newestMessageId,
       loading,
       linkTarget,
+      restoredView,
       unreadPlaced,
       unreadDivider,
       followNewest,
