@@ -150,6 +150,8 @@ describe("slash command suggestions", () => {
       "/remove @personRemove someone from this channel",
       "/kick @personThe same as /remove",
       "/rename [new name]Rename this channel",
+      "/shortcutsShow the keyboard shortcuts",
+      "/prefsOpen Preferences, your settings",
     ]);
     expect(selected()?.textContent).toMatch(/^\/shrug/);
     expect(editor().getAttribute("aria-expanded")).toBe("true");
@@ -270,7 +272,10 @@ describe("slash command suggestions", () => {
     await press("ArrowDown");
     expect(selected()?.textContent).toMatch(/^\/search/);
     await press("ArrowDown");
-    expect(selected()?.textContent).toMatch(/^\/search/);
+    expect(selected()?.textContent).toMatch(/^\/shortcuts/);
+    await press("ArrowDown");
+    expect(selected()?.textContent).toMatch(/^\/shortcuts/);
+    await press("ArrowUp");
     await press("ArrowUp");
     await press("ArrowUp");
     expect(selected()?.textContent).toMatch(/^\/shrug/);

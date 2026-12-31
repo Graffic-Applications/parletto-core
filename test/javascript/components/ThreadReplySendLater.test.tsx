@@ -56,6 +56,10 @@ jest.mock("../../../app/javascript/react/lib/hooks/useDraft", () => ({
   useDraft: () => ({ clearDraft: mockClearDraft }),
 }));
 
+jest.mock("../../../app/javascript/react/lib/hooks/useSlashCommands", () => ({
+  useSlashCommands: () => ({ commands: [], intercept: jest.fn() }),
+}));
+
 jest.mock("../../../app/javascript/react/lib/hooks/useTypingIndicator", () => ({
   ...jest.requireActual("../../../app/javascript/react/lib/hooks/useTypingIndicator"),
   useTypingIndicator: () => [],

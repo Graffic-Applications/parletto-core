@@ -24,6 +24,8 @@ import { focusPopsKeyboard } from "../../../lib/utils/browser_detection";
 import { claimThreadReplyFocus } from "../../../lib/utils/threadReplyFocus";
 import { useSendLater } from "../../../lib/hooks/useSendLater";
 import { useBroadcastConfirm } from "../../../lib/hooks/useBroadcastConfirm";
+import { useSlashCommands } from "../../../lib/hooks/useSlashCommands";
+import type { SlashCommandName } from "../../../lib/utils/slashCommands";
 import { SendLaterMenu } from "../SendLaterMenu";
 import { ScheduledCountBar, ScheduledForChip } from "../ScheduledNotices";
 import { ScheduledMessagesDialog } from "../../dialogs/ScheduledMessagesDialog";
@@ -32,6 +34,10 @@ import {
   pendingConversation,
   queuePendingMessage,
 } from "../../../lib/pendingMessages";
+
+// The slash commands of a thread's composer: the ones that don't act on
+// the conversation (PCORE-958)
+const THREAD_SLASH_COMMANDS: SlashCommandName[] = ["shortcuts", "prefs"];
 
 interface ThreadReplyFormProps {
   channelId: number;
@@ -178,8 +184,15 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
   // "Notify N people?" before @channel or @here in a big channel
   const broadcast = useBroadcastConfirm(channelId, userId);
 
+  const slashCommands = useSlashCommands({
+    channelId,
+    organizationId,
+    only: THREAD_SLASH_COMMANDS,
+  });
+
   const { submitForm } = useMessageSubmission({
     formRef,
+    intercept: slashCommands.intercept,
     confirmSend: broadcast.confirm,
     queue: queueSends
       ? (content) => {
@@ -296,6 +309,7 @@ export const ThreadReplyForm: React.FC<ThreadReplyFormProps> = ({
           autoFocus={autoFocus}
           voiceClips={!editing}
           videoClips={!editing}
+          slashCommands={slashCommands.commands}
           className="chat-trix-editor"
           toolbarActions={
             editing ? undefined : (
