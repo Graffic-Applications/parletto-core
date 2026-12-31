@@ -1367,3 +1367,28 @@ On a rollback, nothing needs doing: the new keyboard shortcuts (Ctrl/⌘+U, ⌘/
 No API change: the shortcuts open the file chooser, the search, the details, New message and the messages the app already has, and call the same endpoints those already call. Bots see no change.
 
 Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.
+
+### v0.1.48 → v0.1.49
+
+It has no migrations and no configuration changes, so the same `docker-compose.yml`, `.env` and volume work, and rolling back to v0.1.48 needs no restore: run v0.1.48 again, as there is no schema change. This also applies to an upgrade to `main` from v0.1.48. Nothing runs a migration and no data changes, but back up first anyway, as always. With the prebuilt image:
+
+```bash
+bin/backup                 # writes backups/<YYYYMMDD-HHMMSS>/
+docker compose pull        # or set PARLETTO_IMAGE=ghcr.io/graffic-applications/parletto-core:v0.1.49 in .env if you pinned
+docker compose up -d       # no migrations to run; starts the server
+docker compose exec web bin/rails parletto:doctor
+```
+
+If you build from source, replace `docker compose pull` with:
+
+```bash
+git fetch --tags
+git checkout v0.1.49
+PARLETTO_REVISION=$(git rev-parse --short HEAD) docker compose build
+```
+
+On a rollback, nothing needs doing: the new keys (Ctrl/⌘+, and Ctrl/⌘+Shift+E, E/R/T/P/A/M/Delete on a focused message, Ctrl/⌘+Shift+C and Ctrl/⌘+Shift+V in the composer) and `/open` are all browser-side and store nothing of their own. An edit, reaction, pin, save, read point or deletion made with a key is stored exactly as the message menu stores it, and a DM opened with `/open @person` is the same DM New message creates, so v0.1.48 simply shows them. Browser caches from the new version are harmless to an older server too.
+
+No API change: the keys call the same endpoints as the message menu, and `/open` uses the same channel search, DM lookup and DM creation calls as the channel browser and New message. Bots see no change.
+
+Nothing else changes: no new settings in `.env`, and neither the Android nor the iOS app needs a new build.

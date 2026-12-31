@@ -8,13 +8,17 @@ Docker images for each release are published as `ghcr.io/graffic-applications/pa
 
 ## [Unreleased]
 
+## [0.1.49] - 2026-12-31
+
+More of Slack's keyboard: Ctrl/⌘+, opens Preferences and Ctrl/⌘+Shift+E opens People; on a message that has keyboard focus, E edits, R reacts, T opens the thread, P pins, A saves, M marks unread and Delete deletes; Ctrl/⌘+Shift+C at the caret keeps typing in inline code; Ctrl/⌘+Shift+V pastes as plain text; and `/open #channel` or `/open @person` opens that channel or DM. Upgrading from v0.1.48 runs no migrations and changes no data, so `docker compose pull` and `docker compose up -d` after the usual `bin/backup` is all. There is no API change: these are browser-side shortcuts for things the app already does, `/open` uses the same channel search and direct message calls as the channel browser and New message, and bots see nothing new. The web gets everything at once; the Android and iOS apps need no new build (it is all web). See [UPGRADING.md](UPGRADING.md#v0148--v0149).
+
 ### Added
 
-- `/open #channel` and `/open @person` in the composer open that channel or the direct message with that person, as in Slack, and send nothing. A public channel you're not in opens as a preview; a name that isn't found, or a private channel you're not in, keeps the text and shows the same notice as the other slash commands. The list of commands shows it after /join. No migration, no API change (PCORE-955).
 - Slack's Ctrl+, (⌘+, on a Mac) opens Preferences, the user's settings, and Ctrl+Shift+E (⌘+Shift+E) opens People, the organization's member directory; back returns to where you were. Both work from the composer but not in other text fields or while a dialog is open, and the keyboard shortcuts dialog lists them. No migration, no API change (PCORE-951).
 - Single keys act on the message that has keyboard focus, as in Slack: E edits your own message, R opens its reaction picker, T opens its thread, P pins or unpins it, A saves or unsaves it, M marks the channel unread from it, and Delete or Backspace deletes your own message after the usual confirm. Each key uses the message menu's own action and permissions and does nothing where that action isn't offered (T and M in the thread panel, E and Delete on someone else's message). The keys only work on the focused message, never while typing in the composer or another text field, or while a dialog or menu is open, and focus comes back to the message when the reaction picker or the delete dialog closes. The keyboard shortcuts dialog lists them under Messages. No migration, no API change (PCORE-948).
 - Ctrl+Shift+C (⌘+Shift+C on a Mac) with nothing selected now turns inline code on for what you type next, as in Slack, until you press it again or move the caret out of the code; before, only the first character was code. With text selected it still codes just the selection, and the backtick shortcut is unchanged. No migration, no API change (PCORE-946).
 - Ctrl+Shift+V (⌘+Shift+V on a Mac) in the composer pastes the clipboard as plain text, as Slack's "paste and match style": the words and line breaks without links, bold, lists or other formatting, in channels, DMs, threads and when editing. On a Mac the browser may ask once to allow clipboard access. Ctrl/⌘+V still keeps the formatting, files and images paste as before, and the keyboard shortcuts dialog lists it under Composer formatting. No migration, no API change (PCORE-952).
+- `/open #channel` and `/open @person` in the composer open that channel or the direct message with that person, as in Slack, and send nothing. A public channel you're not in opens as a preview; a name that isn't found, or a private channel you're not in, keeps the text and shows the same notice as the other slash commands. The list of commands shows it after /join. No migration, no API change (PCORE-955).
 
 ## [0.1.48] - 2026-12-31
 
@@ -1259,7 +1263,8 @@ First tagged release.
 - Credential keys are excluded from Docker images.
 - CI runs Brakeman, bundler-audit and npm audit, and Dependabot keeps dependencies current.
 
-[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...HEAD
+[Unreleased]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.49...HEAD
+[0.1.49]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.48...v0.1.49
 [0.1.48]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.47...v0.1.48
 [0.1.47]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.46...v0.1.47
 [0.1.46]: https://github.com/Graffic-Applications/parletto-core/compare/v0.1.45...v0.1.46
