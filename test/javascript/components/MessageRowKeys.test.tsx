@@ -1,7 +1,8 @@
 /**
  * Single keys on the keyboard-focused message, as Slack (PCORE-948): E
  * edits, R reacts, T opens the thread, P pins, A saves, M marks unread and
- * Delete/Backspace deletes, with the message menu's own checks. Keys typed
+ * Delete/Backspace deletes, and S forwards (PCORE-962), with the message
+ * menu's own checks. Keys typed
  * in the composer, or with a dialog open, do nothing.
  */
 import React, { act } from "react";
@@ -37,6 +38,12 @@ jest.mock("../../../app/javascript/react/contexts/ChannelPinsContext", () => ({
     mockHasPins
       ? { isPinned: () => false, togglePin: mockTogglePin, place: "channel" }
       : undefined,
+}));
+
+jest.mock("../../../app/javascript/react/lib/services/channels", () => ({
+  channelsService: {
+    search: jest.fn().mockResolvedValue({ channels: [], direct_messages: [] }),
+  },
 }));
 
 const mockToggleSave = jest.fn();
@@ -232,6 +239,24 @@ describe("single keys on the focused message", () => {
     expect(onDelete).toHaveBeenCalledWith(12);
   });
 
+  it("S opens Forward, on someone else's message too, and focus comes back", async () => {
+    render(message({ user_id: 2, user: { id: 2, name: "Bea" } } as Partial<Message>));
+    row().focus();
+    expect(press("s").defaultPrevented).toBe(true);
+    await waitFor(() =>
+      expect(document.querySelector("[role='dialog']")?.textContent).toContain(
+        "Forward message"
+      )
+    );
+
+    const cancel = Array.from(document.querySelectorAll("button")).find(
+      (b) => b.textContent === "Cancel"
+    )!;
+    act(() => cancel.click());
+    await waitFor(() => expect(document.activeElement).toBe(row()));
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+  });
+
   it("Delete does nothing on someone else's message", () => {
     render(message({ user_id: 2, user: { id: 2, name: "Bea" } } as Partial<Message>));
     expect(press("Delete").defaultPrevented).toBe(false);
@@ -240,9 +265,10 @@ describe("single keys on the focused message", () => {
 
   it("nothing on a deleted message but T", () => {
     render(message({ deleted: true }));
-    for (const key of ["e", "r", "p", "a", "m", "Delete"]) {
+    for (const key of ["e", "r", "p", "a", "m", "s", "Delete"]) {
       expect(press(key).defaultPrevented).toBe(false);
     }
+    expect(document.querySelector("[role='dialog']")).toBeNull();
     expect(mockTogglePin).not.toHaveBeenCalled();
     expect(mockToggleSave).not.toHaveBeenCalled();
     expect(onMarkUnread).not.toHaveBeenCalled();
@@ -251,9 +277,10 @@ describe("single keys on the focused message", () => {
   it("keys typed in the composer don't act on the message", () => {
     render(message());
     const composer = container.querySelector<HTMLElement>("trix-editor")!;
-    for (const key of ["e", "r", "t", "p", "a", "m", "Backspace"]) {
+    for (const key of ["e", "r", "t", "p", "a", "m", "s", "Backspace"]) {
       expect(press(key, {}, composer).defaultPrevented).toBe(false);
     }
+    expect(document.querySelector("[role='dialog']")).toBeNull();
     expect(onEdit).not.toHaveBeenCalled();
     expect(onViewThread).not.toHaveBeenCalled();
     expect(mockTogglePin).not.toHaveBeenCalled();
@@ -271,6 +298,10 @@ describe("single keys on the focused message", () => {
     press("T", { shiftKey: true });
     press("t", { repeat: true });
     expect(onViewThread).not.toHaveBeenCalled();
+    // ⌘⇧S is Saved, not Forward
+    press("S", { metaKey: true, shiftKey: true });
+    press("S", { ctrlKey: true, shiftKey: true });
+    expect(document.querySelector("[role='dialog']")).toBeNull();
   });
 });
 
@@ -295,6 +326,7 @@ describe("messageRowActionForKey", () => {
     expect(messageRowActionForKey(rowEvent({ key: "p" }))).toBe("pin");
     expect(messageRowActionForKey(rowEvent({ key: "a" }))).toBe("save");
     expect(messageRowActionForKey(rowEvent({ key: "m" }))).toBe("unread");
+    expect(messageRowActionForKey(rowEvent({ key: "S" }))).toBe("forward");
     expect(messageRowActionForKey(rowEvent({ key: "Delete" }))).toBe("delete");
     expect(messageRowActionForKey(rowEvent({ key: "Backspace" }))).toBe("delete");
     expect(messageRowActionForKey(rowEvent({ key: "x" }))).toBeNull();
@@ -312,7 +344,7 @@ describe("the keyboard shortcuts dialog", () => {
   it("lists the keys under Messages", () => {
     const messages = KEYBOARD_SHORTCUTS.find((s) => s.title === "Messages")!;
     const keys = messages.shortcuts.flatMap((s) => s.combos.map((c) => c.join("+")));
-    for (const key of ["E", "R", "T", "P", "A", "M", "Delete", "Backspace"]) {
+    for (const key of ["E", "R", "T", "P", "A", "M", "S", "Delete", "Backspace"]) {
       expect(keys).toContain(key);
     }
   });

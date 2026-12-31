@@ -45,6 +45,7 @@ export type MessageRowAction =
   | "pin"
   | "save"
   | "unread"
+  | "forward"
   | "delete";
 
 const ROW_ACTION_KEYS: Record<string, MessageRowAction> = {
@@ -54,6 +55,7 @@ const ROW_ACTION_KEYS: Record<string, MessageRowAction> = {
   p: "pin",
   a: "save",
   m: "unread",
+  s: "forward",
   delete: "delete",
   backspace: "delete",
 };
@@ -83,7 +85,7 @@ export function messageRowActionForKey(
 }
 
 /**
- * After a key on `row` opens a dialog (Edit, Delete), focus the row again
+ * After a key on `row` opens a dialog (Edit, Forward, Delete), focus the row again
  * once it closes, unless focus has gone somewhere else meanwhile. A dialog
  * that doesn't open soon (a phone edits in the composer) is not waited for.
  */

@@ -361,6 +361,12 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         }
         onMarkUnread(message.id);
         return true;
+      case "forward":
+        // Slack's S, share message (PCORE-962)
+        if (message.deleted) return false;
+        setShowForwardDialog(true);
+        refocusRowAfterDialog(row);
+        return true;
       case "delete":
         if (!isOwnMessage || message.deleted) return false;
         setShowDeleteDialog(true);

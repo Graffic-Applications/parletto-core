@@ -123,6 +123,30 @@ class MessageKeyboardFocusTest < ApplicationSystemTestCase
     assert_current_path %r{/threads/#{@root.id}\z}
   end
 
+  # Slack's S, share message (PCORE-962)
+  test "S forwards the focused message, Esc gives focus back, and s in the composer is text" do
+    visit organization_organization_channel_path(@organization, @channel)
+    assert_selector "main", style: { transform: "none" }
+    composer = find("trix-editor[input='message_content_#{@channel.id}']")
+    assert_selector "[data-message-id='#{@last.id}']", text: "Ship it today"
+    composer.click
+
+    composer.send_keys([ :shift, :tab ])
+    assert_focused_message @last
+    page.active_element.send_keys("s")
+    assert_selector "[role='dialog']", text: "Forward message"
+    page.active_element.send_keys(:escape)
+    assert_no_selector "[role='dialog']"
+    assert_focused_message @last
+
+    # Typed in the composer, s is a letter
+    page.active_element.send_keys(:escape)
+    assert_equal composer, page.active_element
+    composer.send_keys("ss")
+    assert_selector "trix-editor[input='message_content_#{@channel.id}']", text: "ss"
+    assert_no_selector "[role='dialog']"
+  end
+
   private
 
   def post(text, user: @other)
