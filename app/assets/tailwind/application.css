@@ -249,6 +249,19 @@ mark.search-highlight {
   object-fit: contain;
 }
 
+/* A message of only emoji (up to 23) shows them at 32px, as Slack's
+   jumbomoji; custom emoji are the same size, square to the line */
+.prose.jumbomoji {
+  font-size: 2rem;
+  line-height: 1.25;
+}
+
+.prose.jumbomoji img.custom-emoji {
+  height: 1em;
+  max-width: 2em;
+  vertical-align: -0.15em;
+}
+
 /* Mention styling in Trix editor */
 trix-editor .mention {
   @apply bg-parletto-plum text-off-white px-1.5 py-0.5 rounded font-medium text-sm inline-block;
