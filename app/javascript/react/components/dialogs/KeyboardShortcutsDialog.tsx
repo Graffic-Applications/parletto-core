@@ -60,6 +60,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Esc"]], description: "Mark the channel as read" },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
       {
+        combos: [["Alt", "Click"]],
+        description: "Mark the channel unread from a message",
+      },
+      {
         combos: [["?"], ["Mod", "/"]],
         description: "Show keyboard shortcuts",
       },
