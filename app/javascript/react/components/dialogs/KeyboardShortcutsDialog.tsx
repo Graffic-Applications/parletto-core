@@ -38,6 +38,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Alt", "↑"], ["Alt", "↓"]],
         description: "Open the channel above or below in the sidebar",
       },
+      {
+        combos: [["Alt", "Shift", "↑"], ["Alt", "Shift", "↓"]],
+        description: "Open the previous or next unread channel or direct message",
+      },
       { combos: [["Mod", "Shift", "A"]], description: "Open Unreads" },
       { combos: [["Mod", "Shift", "T"]], description: "Open Threads" },
       { combos: [["Mod", "Shift", "M"]], description: "Open Your Mentions" },

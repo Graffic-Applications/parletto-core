@@ -24,7 +24,11 @@ import {
 import { useMarkAllRead } from "../../lib/hooks/useMarkAllRead";
 import { useMarkChannelReadShortcut } from "../../lib/hooks/useMarkChannelReadShortcut";
 import { useManualAway } from "../../lib/hooks/useManualAway";
-import { useSidebarStepShortcut } from "../../lib/hooks/useSidebarStepShortcut";
+import {
+  useSidebarStepShortcut,
+  useSidebarUnreadStepShortcut,
+  stopsOnUnread,
+} from "../../lib/hooks/useSidebarStepShortcut";
 import { useNavigationShortcuts } from "../../lib/hooks/useNavigationShortcuts";
 import { useStarChannel } from "../../lib/hooks/useStarChannel";
 import {
@@ -510,29 +514,51 @@ const LayoutContent: React.FC<LayoutProps> = ({ children }) => {
 
   // Starred rows move to their own section above Channels and Direct
   // messages, channels first, each keeping its badge and menu
-  const starredItems = ordered(
+  const starredChannels = ordered(
     [...channels, ...directMessages].filter(
       (channel) => channel.starred && shown(channel)
     ),
     "starred"
-  ).map(itemFor);
+  );
+  const starredItems = starredChannels.map(itemFor);
   // Rows in one of the user's sections leave Channels and Direct messages
   // for it, channels first
   const unstarred = (channel: Channel) =>
     !channel.starred && sectionOf(channel) === null && shown(channel);
-  const unstarredChannelItems = ordered(
-    channels.filter(unstarred),
-    "channels"
-  ).map(channelItem);
-  const unstarredDmItems = directMessages.filter(unstarred).map(dmItem);
-  const customSectionConfigs = customSections.map((section, index) => {
-    const inSection = (channel: Channel) => sectionOf(channel) === section.id;
-    const items = ordered(
+  const unstarredChannels = ordered(channels.filter(unstarred), "channels");
+  const unstarredChannelItems = unstarredChannels.map(channelItem);
+  const unstarredDms = directMessages.filter(unstarred);
+  const unstarredDmItems = unstarredDms.map(dmItem);
+  const customSectionChannels = customSections.map((section) =>
+    ordered(
       [...channels, ...directMessages].filter(
-        (channel) => inSection(channel) && shown(channel)
+        (channel) => sectionOf(channel) === section.id && shown(channel)
       ),
       section.id
-    ).map(itemFor);
+    )
+  );
+  // Alt+Shift+Up/Down opens the previous or next unread row, in sidebar
+  // order with collapsed sections too
+  useSidebarUnreadStepShortcut(
+    [
+      ...starredChannels,
+      ...customSectionChannels.flat(),
+      ...unstarredChannels,
+      ...unstarredDms,
+    ].map((channel) => ({
+      id: channel.id,
+      path: `/organizations/${organizationId}/channels/${channel.id}`,
+      unread: stopsOnUnread(
+        channel.muted,
+        unreadCounts[channel.id] || 0,
+        mentionCount(channel)
+      ),
+    })),
+    currentChannelId
+  );
+  const customSectionConfigs = customSections.map((section, index) => {
+    const inSection = (channel: Channel) => sectionOf(channel) === section.id;
+    const items = customSectionChannels[index].map(itemFor);
     // Its rows' numbers: mentions in channels, unread in DMs
     const badge =
       channels
