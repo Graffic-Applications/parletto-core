@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { isTypingTarget } from "./useKeyboardShortcutsHelp";
+import { openMessageSearch } from "../utils/messageSearchFilters";
 import {
   QUICK_SWITCHER_INPUT_ID,
   QuickSwitcherState,
@@ -25,6 +26,14 @@ export type StatusShortcutPage = "status";
 /** Mod+, opens Preferences, the user's settings */
 export const PREFERENCES_PATH = "/user/settings";
 
+/** Mod+N opens New message, a blank one with "To:" focused */
+export type NewMessageShortcutPage = "newMessage";
+
+/** Router state asking New message to start blank with "To:" focused */
+export interface NewMessageState {
+  newMessage?: boolean;
+}
+
 /** Router state asking "Set a status" to focus its text */
 export interface FocusStatusState {
   focusStatus?: boolean;
@@ -33,8 +42,23 @@ export interface FocusStatusState {
 export type NavigationPaths = Record<NavigationPage, string>;
 
 export type NavigationShortcut =
-  | { kind: "page"; page: NavigationPage | StatusShortcutPage | "preferences" }
-  | { kind: "history"; delta: -1 | 1 };
+  | {
+      kind: "page";
+      page:
+        | NavigationPage
+        | StatusShortcutPage
+        | NewMessageShortcutPage
+        | "preferences";
+    }
+  | { kind: "history"; delta: -1 | 1 }
+  // Mod+G the message search, Mod+F the same in the open conversation
+  | { kind: "search"; scoped: boolean };
+
+/**
+ * What Mod+F starts the search with in the open channel or DM (`in:#general `,
+ * or "" for a group DM), or null when none is open.
+ */
+export type SearchScope = () => string | null;
 
 const PAGE_KEYS: Record<string, NavigationPage | StatusShortcutPage> = {
   a: "unreads",
@@ -77,8 +101,23 @@ export const navigationShortcut = (
     return page ? { kind: "page", page } : null;
   }
 
-  if (mod && !event.shiftKey && !event.altKey && event.key === ",") {
-    return { kind: "page", page: "preferences" };
+  // Mod+N, as Slack's. Browsers keep it for a new window in a tab, so
+  // Mod+Alt+N too; off macOS the key must type "n", as Ctrl+Alt is AltGr
+  // there and AltGr+N types a letter on some layouts (ń in Polish).
+  if (
+    mod &&
+    !event.shiftKey &&
+    letterOf(event) === "n" &&
+    (!event.altKey || isMac || event.key.toLowerCase() === "n")
+  ) {
+    return { kind: "page", page: "newMessage" };
+  }
+
+  if (mod && !event.shiftKey && !event.altKey) {
+    const letter = letterOf(event);
+    if (letter === "g") return { kind: "search", scoped: false };
+    if (letter === "f") return { kind: "search", scoped: true };
+    if (event.key === ",") return { kind: "page", page: "preferences" };
   }
 
   if (isMac) {
@@ -111,21 +150,39 @@ const isOtherTextField = (target: EventTarget | null): boolean =>
   isTypingTarget(target) &&
   !(target instanceof Element && target.closest("trix-editor"));
 
-const shouldIgnore = (event: KeyboardEvent): boolean =>
-  isOtherTextField(event.target) ||
+const DIALOG_SELECTOR = '[role="dialog"], [role="alertdialog"], dialog[open]';
+
+// A dialog matching allowedDialog doesn't count as one open
+const isDialogOpen = (allowedDialog?: string): boolean =>
   !!document.getElementById(QUICK_SWITCHER_INPUT_ID) ||
-  !!document.querySelector(
-    '[role="dialog"], [role="alertdialog"], dialog[open]'
+  Array.from(document.querySelectorAll(DIALOG_SELECTOR)).some(
+    (dialog) => !(allowedDialog && dialog.closest(allowedDialog))
   );
+
+const shouldIgnore = (event: KeyboardEvent, allowedDialog?: string): boolean =>
+  isOtherTextField(event.target) || isDialogOpen(allowedDialog);
+
+// Mod+N works from any field, as in Slack: no field has a use for it
+const ignoresShortcut = (
+  event: KeyboardEvent,
+  shortcut: NavigationShortcut
+): boolean =>
+  shortcut.kind === "page" && shortcut.page === "newMessage"
+    ? isDialogOpen()
+    : shouldIgnore(event);
 
 /**
  * Slack's navigation keys: Mod+Shift+A Unreads, T Threads, M Your Mentions,
  * S Saved, D Drafts, K a direct message, L Browse channels, E People, Y Set a
- * status, Mod+, Preferences, and back and forward through the pages visited.
- * Captured, so they work
- * from the composer before Trix.
+ * status, Mod+, Preferences, Mod+N (or Mod+Alt+N) New message, and back and
+ * forward through the pages visited. Mod+G opens the message search, and
+ * Mod+F the same scoped to the open channel or DM; with none open Mod+F stays
+ * the browser's find. Captured, so they work from the composer before Trix.
  */
-export const useNavigationShortcuts = (paths: NavigationPaths) => {
+export const useNavigationShortcuts = (
+  paths: NavigationPaths,
+  searchScope: SearchScope = () => null
+) => {
   const navigate = useNavigate();
   const location = useLocation();
   const here = location.pathname + location.search;
@@ -140,6 +197,9 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     browseChannels,
     people,
   } = paths;
+  // Read at the key press, so a new function each render is no new listener
+  const searchScopeRef = useRef(searchScope);
+  searchScopeRef.current = searchScope;
 
   useEffect(() => {
     const pagePaths: NavigationPaths = {
@@ -155,7 +215,15 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       const shortcut = navigationShortcut(event, isMac);
-      if (!shortcut || shouldIgnore(event)) return;
+      if (!shortcut || ignoresShortcut(event, shortcut)) return;
+      if (shortcut.kind === "search") {
+        const scope = shortcut.scoped ? searchScopeRef.current() : "";
+        if (scope === null) return;
+        // Not the browser's find-next or find-in-page
+        event.preventDefault();
+        openMessageSearch(scope);
+        return;
+      }
 
       // Swallowed even at a history edge, so the browser's own back doesn't
       // leave the app
@@ -170,6 +238,9 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
       } else if (page === "status") {
         const state: FocusStatusState = { focusStatus: true };
         navigate(STATUS_SETTINGS_PATH, { state });
+      } else if (page === "newMessage") {
+        const state: NewMessageState = { newMessage: true };
+        navigate(pagePaths.directMessage, { state });
       } else if (page === "browseChannels") {
         // The quick switcher's page, so Escape goes back here as from Mod+K
         const state: QuickSwitcherState = { quickSwitcherFrom: here };
@@ -194,4 +265,49 @@ export const useNavigationShortcuts = (paths: NavigationPaths) => {
     browseChannels,
     people,
   ]);
+};
+
+/** Slack's keys for the conversation's details and the right-hand pane */
+export type PaneShortcut = "toggleDetails" | "closePane";
+
+/** Mod+Shift+I toggles the details, Mod+. closes the thread or details */
+export const paneShortcut = (
+  event: KeyboardEvent,
+  isMac: boolean
+): PaneShortcut | null => {
+  if (event.isComposing || event.altKey) return null;
+  const mod = isMac ? event.metaKey : event.ctrlKey;
+  const otherMod = isMac ? event.ctrlKey : event.metaKey;
+  if (!mod || otherMod) return null;
+  if (event.shiftKey) return letterOf(event) === "i" ? "toggleDetails" : null;
+  return event.key === "." || event.code === "Period" ? "closePane" : null;
+};
+
+/**
+ * Runs the handler given for Mod+Shift+I or Mod+. and swallows the key; one
+ * left out is passed on. The guard is the navigation keys': they work from
+ * the composer, but not in other text fields or with a dialog open, other
+ * than allowedDialog, the one these keys close.
+ */
+export const usePaneShortcuts = (
+  handlers: Partial<Record<PaneShortcut, () => void>>,
+  allowedDialog?: string
+) => {
+  const [isMac] = useState(isMacPlatform);
+  const handlersRef = useRef(handlers);
+  handlersRef.current = handlers;
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const shortcut = paneShortcut(event, isMac);
+      const handler = shortcut && handlersRef.current[shortcut];
+      if (!handler || shouldIgnore(event, allowedDialog)) return;
+      event.preventDefault();
+      handler();
+    };
+
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [isMac, allowedDialog]);
 };

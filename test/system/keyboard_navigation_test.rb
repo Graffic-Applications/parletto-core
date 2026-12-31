@@ -134,6 +134,34 @@ class KeyboardNavigationTest < ApplicationSystemTestCase
     assert_current_path organization_organization_channel_path(@organization, @alpha)
   end
 
+  # PCORE-949
+  test "Mod+N opens New message with To: focused, and again starts a blank one" do
+    bo = create_user("keyboard-nav-bo@example.com", "Bo Recipient")
+    OrganizationMembership.create!(user: bo, organization: @organization, role: "member")
+    ChannelMembership.find_or_create_by!(user: bo, channel: @alpha)
+    open_channel(@alpha)
+    mac = evaluate_script("/mac|iphone|ipad|ipod/i.test(navigator.userAgentData?.platform || navigator.platform)")
+    mod = mac ? :meta : :control
+
+    # From the composer
+    active_element.send_keys([ mod, "n" ])
+    assert_current_path organization_organization_new_dm_path(@organization)
+    to = find("input[placeholder='Type a name…']")
+    assert wait_until { page.active_element == to }, "To: has no focus"
+
+    to.send_keys("Bo")
+    find("[aria-label='People to message'] button", text: "Bo Recipient").click
+    within(to.find(:xpath, "..")) { assert_text "Bo Recipient" }
+    composer = find("trix-editor[input='message_content_new_dm']:not([contenteditable=false])")
+    composer.click
+
+    # The fallback where the browser keeps Mod+N, from the New message composer
+    composer.send_keys([ mod, :alt, "n" ])
+    within(to.find(:xpath, "..")) { assert_no_text "Bo Recipient" }
+    assert wait_until { page.active_element == to }, "To: has no focus after Mod+Alt+N"
+    assert_current_path organization_organization_new_dm_path(@organization)
+  end
+
   test "Escape closes the thread and puts focus back on Reply in thread" do
     open_channel(@alpha)
     message = find("#messages [data-message-id='#{@root.id}']")

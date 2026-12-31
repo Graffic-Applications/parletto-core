@@ -493,13 +493,14 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
   const barPinned = menuOpen || pickerOpen;
 
   return (
-    // Shown on hover, while a keyboard user is in it, and while its menu is open
+    // Shown on hover, while a keyboard user is in it or on its message, and
+    // while its menu is open
     <span
       className={`hidden sm:flex absolute ${
         placement === "corner"
           ? "right-4 top-0 -translate-y-1/2"
           : "ml-[50px] left-full top-1/2 -translate-y-1/2"
-      } pointer-events-none group-hover:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
+      } pointer-events-none group-hover:opacity-100 group-focus-visible:opacity-100 group-[.picker-open]:opacity-100 has-[:focus-visible]:opacity-100 transition-opacity duration-150 z-50 ${
         barPinned ? "opacity-100" : "opacity-0"
       }`}
     >

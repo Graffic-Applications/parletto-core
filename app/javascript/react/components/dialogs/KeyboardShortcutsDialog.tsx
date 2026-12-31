@@ -48,6 +48,10 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "S"]], description: "Open Saved" },
       { combos: [["Mod", "Shift", "D"]], description: "Open Drafts" },
       {
+        combos: [["Mod", "N"], ["Mod", "Alt", "N"]],
+        description: "New message",
+      },
+      {
         combos: [["Mod", "Shift", "K"]],
         description: "Open or start a direct message",
       },
@@ -55,6 +59,11 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "Y"]], description: "Set a status" },
       { combos: [["Mod", "Shift", "E"]], description: "Open People" },
       { combos: [["Mod", ","]], description: "Open Preferences" },
+      { combos: [["Mod", "G"]], description: "Search messages" },
+      {
+        combos: [["Mod", "F"]],
+        description: "Search the open channel or direct message",
+      },
       {
         combos: [["Alt", "←"]],
         macCombos: [["Mod", "["]],
@@ -64,6 +73,14 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
         combos: [["Alt", "→"]],
         macCombos: [["Mod", "]"]],
         description: "Go forward",
+      },
+      {
+        combos: [["Mod", "Shift", "I"]],
+        description: "Open or close the channel's or direct message's details",
+      },
+      {
+        combos: [["Mod", "."]],
+        description: "Close the thread or details",
       },
       { combos: [["Esc"]], description: "Mark the channel as read" },
       { combos: [["Shift", "Esc"]], description: "Mark all as read" },
@@ -119,6 +136,25 @@ export const KEYBOARD_SHORTCUTS: KeyboardShortcutSection[] = [
       { combos: [["Mod", "Shift", "8"]], description: "Bulleted list" },
       { combos: [["Mod", "Shift", "7"]], description: "Numbered list" },
       { combos: [["Mod", "Shift", "9"]], description: "Quote" },
+      { combos: [["Mod", "U"]], description: "Upload a file" },
+    ],
+  },
+  {
+    title: "Messages",
+    shortcuts: [
+      {
+        combos: [["Shift", "Tab"]],
+        description: "Focus the latest message, from the composer",
+      },
+      {
+        combos: [["↑"], ["↓"]],
+        description: "Move to the older or newer message",
+      },
+      {
+        combos: [["Home"], ["End"]],
+        description: "Move to the first or last loaded message",
+      },
+      { combos: [["Esc"], ["Tab"]], description: "Back to the composer" },
     ],
   },
   {
